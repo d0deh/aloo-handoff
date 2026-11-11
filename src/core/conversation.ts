@@ -46,6 +46,7 @@ type Turn = {
   firstAudio: number | null;
   lastEvent: number;
   lastVoice: number;
+  hasVoice: boolean;
   seconds: number;
   outputSeconds: number;
   muted: boolean;
@@ -148,11 +149,11 @@ export class ConversationController {
   }
   release(side: Side) {
     if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null) return;
-    this.endInput(this.now());
+    this.endInput(this.turn.hasVoice ? this.turn.lastVoice : this.now());
   }
   private beginTurn(side: Side | null) {
     const now = this.now();
-    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstCaption:null, firstAudio:null, lastEvent:now, lastVoice:now, seconds:0, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false };
+    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstCaption:null, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false };
     this.update({phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null});
     this.safetyTimer = setTimeout(() => {
       if (this.turn?.end === null) {
@@ -170,6 +171,7 @@ export class ConversationController {
       if (this.frameHistory.length > 3) this.frameHistory.shift();
       if (!voiced) return;
       this.beginTurn(null);
+      this.markVoice(frame,now);
       // Keep onset consonants without sending unrelated idle room audio.
       const history = this.frameHistory;
       this.frameHistory = [];
@@ -177,9 +179,18 @@ export class ConversationController {
       return;
     }
     if (!this.turn || this.turn.end !== null) return;
-    if (voiced) this.turn.lastVoice = now;
+    if (voiced) this.markVoice(frame,now);
     this.sendFrame(frame);
     if (this.state.mode === 'auto' && now - this.turn.lastVoice >= 600) this.endInput(this.turn.lastVoice);
+  }
+  private markVoice(frame: AudioFrame, now: number) {
+    if (!this.turn) return;
+    if (!this.turn.hasVoice) {
+      const onset = now - frame.samples.length / frame.sampleRate * 1000;
+      this.turn.start = this.turn.mode === 'auto' ? onset : Math.max(this.turn.start,onset);
+      this.turn.hasVoice = true;
+    }
+    this.turn.lastVoice = now;
   }
   private sendFrame(frame: AudioFrame) {
     if (!this.turn || this.turn.end !== null) return;
@@ -341,16 +352,18 @@ export class ConversationController {
     if (this.turn && muted) this.turn.muted = true;
     this.update({muted});
   }
-  setMode(mode: Mode) {
+  async setMode(mode: Mode) {
     if (this.state.mode === mode && !this.state.fallback) return;
-    this.capture(false);
-    this.options.audio.stopPlayback();
-    this.replaying = false;
-    const previousPhase = this.state.phase;
-    this.update({mode,fallback:mode === 'hold' ? null : this.state.fallback});
-    this.complete('cancelled',false);
-    this.update({fallback:null,phase:previousPhase === 'paused' || previousPhase === 'error' || previousPhase === 'ended' ? previousPhase : 'ready'});
-    if (this.state.phase === 'ready') this.enableIdleCapture();
+    const phase = this.state.phase;
+    if (phase === 'ended' || phase === 'error' || phase === 'paused') {
+      this.update({mode,fallback:null});
+      return;
+    }
+    // Old continuous-stream output has no utterance ID. Close it when changing
+    // modes so a fallback press cannot reassign its pending audio to a new turn.
+    this.pause();
+    this.update({mode,fallback:null});
+    await this.resume();
   }
   private fail(code: string) {
     if (this.state.phase === 'ended') return;

@@ -71,7 +71,7 @@ describe('half-duplex hold conversation',()=>{
     expect(sessions.a[0].sendAudio).toHaveBeenCalledTimes(1);
     expect(controller.getSnapshot().captions.a).toEqual({source:'السلام عليكم',translation:'Peace be upon you'});
     expect(controller.getSnapshot().captions.b).toEqual({source:'',translation:''});await settle(audio);
-    expect(metrics[0]).toMatchObject({firstCaptionMs:120,endToAudioMs:0,audioSecondsSent:.1,sourceLanguage:'ar',targetLanguage:'en',outcome:'completed'});controller.end();
+    expect(metrics[0]).toMatchObject({firstCaptionMs:120,endToAudioMs:300,audioSecondsSent:.1,sourceLanguage:'ar',targetLanguage:'en',outcome:'completed'});controller.end();
   });
   it('supports mute, replay with the same gate, and caption clearing for the next speaker',async()=>{
     const {controller,audio,sessions,getCredentials}=make();await controller.start();controller.hold('a');
@@ -103,6 +103,19 @@ describe('half-duplex hold conversation',()=>{
     await vi.advanceTimersByTimeAsync(12001);expect(metrics[0]).toMatchObject({outcome:'no_output',firstCaptionMs:null,endToAudioMs:null});
     expect(controller.getSnapshot()).toMatchObject({phase:'ready',error:'no_translation',micLive:false});controller.end();
   });
+  it('measures voice latency from detected speech end, including a delayed button release',async()=>{
+    const {controller,audio,sessions,metrics}=make();await controller.start();controller.hold('a');
+    await vi.advanceTimersByTimeAsync(1000);audio.frameHandler(frame());
+    await vi.advanceTimersByTimeAsync(200);sessions.a[0].source({text:'أهلا'});sessions.a[0].audio(frame());
+    await vi.advanceTimersByTimeAsync(1800);controller.release('a');await settle(audio);
+    expect(metrics[0]).toMatchObject({firstCaptionMs:300,endToAudioMs:2000});controller.end();
+  });
+  it('ignores provider events after the completed quiet boundary while no new turn exists',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].source({text:'أهلا'});sessions.a[0].audio(frame());controller.release('a');await settle(audio);
+    sessions.a[0].source({text:'late text'});sessions.a[0].audio(frame());
+    expect(audio.playCalls).toHaveLength(1);expect(controller.getSnapshot().captions.a.source).toBe('أهلا');controller.end();
+  });
 });
 
 describe('automatic turns and direction confidence',()=>{
@@ -124,7 +137,7 @@ describe('automatic turns and direction confidence',()=>{
     for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);audio.frameHandler(frame(0));}
     await vi.advanceTimersByTimeAsync(12000);expect(audio.playCalls).toHaveLength(0);expect(audio.capture).toBe(false);
     expect(controller.getSnapshot().fallback).toBe('ambiguous_direction');expect(metrics[0].outcome).toBe('ambiguous');
-    controller.setMode('hold');expect(controller.getSnapshot().fallback).toBeNull();controller.hold('a');expect(audio.capture).toBe(true);controller.end();
+    await controller.setMode('hold');expect(controller.getSnapshot().fallback).toBeNull();controller.hold('a');expect(audio.capture).toBe(true);controller.end();
   });
   it('rejects conflicting source language metadata without playing either candidate',async()=>{
     const {controller,audio,sessions}=make({mode:'auto'});await controller.start();audio.frameHandler(frame());
