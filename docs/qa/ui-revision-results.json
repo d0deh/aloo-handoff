@@ -1,0 +1,38 @@
+{
+  "fixtureOnly": true,
+  "browser": "Desktop Chromium 158, Playwright 1.65.0",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "durationSeconds": 14.7
+  },
+  "verified": [
+    "Fresh Home defaults to OpenAI English/Mandarin with provider controls absent",
+    "Provider change via /debug persists when navigating Home",
+    "Legacy Gemini settings migrate to OpenAI until explicit debug choice",
+    "Arabic UI brand and page title match; English UI retains Tarjimak",
+    "Mute translated audio accessible name and actual output gain zero",
+    "Arabic target on top half has RTL direction, Arabic language attribute and 180-degree transform",
+    "Arabic caption letters visually joined under rotated desktop Chromium rendering",
+    "Existing fixture capture/replay/reconnect/permission and Auto fallback checks pass"
+  ],
+  "screenshots": [
+    "home-ar-mobile.png",
+    "debug-provider-mobile.png",
+    "arabic-top-rotated-chromium-fixture.png"
+  ],
+  "debugWidth": {
+    "viewport": 390,
+    "documentWidth": 390
+  },
+  "limitations": [
+    "Synthetic microphone/audio and mocked Gemini provider",
+    "No real iOS/Android phone validation",
+    "Desktop WebKit not installed",
+    "No real provider credentials, translation quality or live latency validation"
+  ]
+}

@@ -9,10 +9,10 @@ This record distinguishes implementation checks from live provider and real-phon
 | App never translates its own playback, both modes | Unit/worklet gating tests pass; browser simulated-audio checks are recorded below. Physical acoustic echo and network-delay behavior remain phone tests. |
 | Pause, resume, end, replay, mute | State-machine tests pass; browser fixture checks recorded below. |
 | Captions remain on correct language side | Source-direction mapping unit tested; browser fixture checks recorded below. |
-| Both providers work and switch on Home | UI/protocol tested, including capability filtering. Live authenticated sessions pending both keys. |
+| Both providers work; switch moved to /debug per approved design | OpenAI is now default. Debug selection persists and Home filters languages accordingly. Live authenticated sessions pending both keys. |
 | No API key in client bundle/network | Server keys are only accessed in the server route; boundary tests reject key echo and sanitize errors. Browser carries ephemeral session credentials by design. No real-key network check was possible. |
 
-Build, lint, strict TypeScript and all 48 unit tests pass. All 6 Chromium browser tests pass against the local production build, using controlled microphone and Gemini WebSocket fixtures. These cover ar/en and ar/zh directions, caption sides, physical track gates during playback and replay, mute gain, pause/resume/new sessions, end/track cleanup, consent persistence, reconnect, Auto fallback and permission denial. Thirteen built client JavaScript files scanned: zero API-key variable names, OpenAI secret-key markers, or x-goog-api-key headers. This is structural/fixture evidence, not a scan with live credentials.
+Build, lint, strict TypeScript and all 48 unit tests pass. All 8 Chromium browser tests pass against the local production build, using controlled microphone and Gemini WebSocket fixtures. These cover ar/en and ar/zh directions, caption sides, physical track gates during playback and replay, mute gain, pause/resume/new sessions, end/track cleanup, consent persistence, reconnect, Auto fallback and permission denial. Thirteen built client JavaScript files scanned: zero API-key variable names, OpenAI secret-key markers, or x-goog-api-key headers. This is structural/fixture evidence, not a scan with live credentials.
 
 Screenshots: [Home](qa/home-ar-mobile.png), [Conversation fixture](qa/conversation-fixture-mobile.png).
 
@@ -32,3 +32,9 @@ Unverified device checks: iOS Safari and Android Chrome microphone permissions, 
 ## Responsive and debug verification
 
 Home and conversation checked at 320x568, 390x844, 844x390 and 1440x900. No horizontal overflow; all conversation controls remain accessible. The narrow debug Clear button issue was fixed and rechecked. CSV export and grouped median/p95 were validated using explicitly labeled fixtures; these are not live provider measurements. See [layout evidence](qa/layout-results.json).
+
+## Approved design revision
+
+Home no longer contains an AI-provider selector or provider limitation notice; both moved to `/debug`. There is no Provider/Pilgrim role toggle. OpenAI is the fresh-install default with a supported English/Mandarin pair. The previous implicit Gemini setting migrates to OpenAI; an explicit debug choice is retained. The Arabic app name has one runtime definition, `APP_NAME_AR` in `src/core/settings.ts`. Speaker/speaker-off icons and translated-playback accessibility labels identify Mute.
+
+Build, lint, TypeScript, 48 unit tests and 8 browser tests passed after these changes. Desktop Chromium confirms RTL Arabic, joined glyphs and the rotated upper panel using provider fixtures; see [revision evidence](qa/ui-revision-results.json). The user explicitly deferred real iOS Safari and Android Chrome verification after device-access discovery. See [device status](qa/real-device-status.md).

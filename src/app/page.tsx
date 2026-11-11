@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { languages, outputLanguages, supportsPair } from '@/providers/languages';
-import type { Language, Mode, ProviderId, Side } from '@/providers/types';
+import { languages, outputLanguages } from '@/providers/languages';
+import type { Language, Mode, Side } from '@/providers/types';
 import { GeminiProvider } from '@/providers/gemini';
 import { OpenAIProvider } from '@/providers/openai';
 import { createBrowserSocketTransport } from '@/browser/socket-transport';
@@ -12,14 +12,13 @@ import { BrowserAudio } from '@/browser/audio';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
+import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
 
 type Locale = 'ar'|'en';
-type Settings = {provider:ProviderId;a:Language;b:Language;mode:Mode};
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
-const defaults:Settings={provider:'gemini',a:'ar',b:'en',mode:'hold'};
 const copy={
-  ar:{name:'ترجمك',intro:'تحدّثا بلغتين، على هاتف واحد.',languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',provider:'خدمة الترجمة',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',listening:'يستمع',translating:'يترجم',speaking:'يتحدث',ready:'جاهز',paused:'متوقف مؤقتًا',pause:'إيقاف مؤقت',resume:'متابعة',end:'إنهاء',replay:'إعادة الصوت',mute:'كتم الصوت',unmute:'تشغيل الصوت',mic:'الميكروفون يعمل',micOff:'الميكروفون مغلق',holdButton:'اضغط مطولًا للتحدث',empty:'تحدث عندما تكون مستعدًا',wait:'انتظر الترجمة',reconnect:'إعادة الاتصال',fallback:'استخدم الضغط للتحدث',uncertain:'لم يتضح المتحدث.',consentTitle:'قبل أن تبدأ',consent:'يُعالَج صوتك لدى خدمة ذكاء اصطناعي خارج المملكة العربية السعودية. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع',openaiLimit:'خدمة OpenAI المختارة لا تدعم الترجمة الصوتية إلى العربية.',notConfigured:'خدمة الترجمة لم تُفعّل بعد. أضف مفتاح الخدمة في إعدادات الاستضافة.',denied:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.',unavailable:'تعذّر الاتصال بخدمة الترجمة. حاول مرة أخرى.',unsupported:'هذا الزوج من اللغات غير مدعوم.',noAudio:'لم يصل صوت مترجم. حاول التحدث مجددًا.',audioUnsupported:'هذا المتصفح لا يدعم الصوت المطلوب. افتح التطبيق في Safari أو Chrome محدث.',error:'انقطع الاتصال',swap:'تبديل اللغتين'},
-  en:{name:'Tarjimak',intro:'Two languages. One shared phone.',languageA:'Person A’s language',languageB:'Person B’s language',provider:'Translation service',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',listening:'Listening',translating:'Translating',speaking:'Speaking',ready:'Ready',paused:'Paused',pause:'Pause',resume:'Resume',end:'End',replay:'Replay',mute:'Mute',unmute:'Unmute',mic:'Microphone live',micOff:'Microphone off',holdButton:'Hold to talk',empty:'Speak when you’re ready',wait:'Wait for translation',reconnect:'Reconnect',fallback:'Use hold to talk',uncertain:'Speaker not identified.',consentTitle:'Before you start',consent:'Your audio is processed by a third-party AI service outside Saudi Arabia. Translations can be wrong. Do not rely on them for medical, legal, or emergency decisions.',agree:'Agree and start',cancel:'Go back',openaiLimit:'This OpenAI model cannot translate speech into Arabic.',notConfigured:'Translation is not configured yet. Add this provider’s key in the hosting settings.',denied:'Allow microphone access in your browser settings, then try again.',unavailable:'Could not connect to the translation service. Try again.',unsupported:'This language pair is not supported.',noAudio:'No translated audio arrived. Try speaking again.',audioUnsupported:'This browser does not support the required audio. Open a current Safari or Chrome browser.',error:'Connection lost',swap:'Swap languages'},
+  ar:{name:APP_NAME_AR,intro:'تحدّثا بلغتين، على هاتف واحد.',languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',listening:'يستمع',translating:'يترجم',speaking:'يتحدث',ready:'جاهز',paused:'متوقف مؤقتًا',pause:'إيقاف مؤقت',resume:'متابعة',end:'إنهاء',replay:'إعادة الصوت',mute:'كتم الصوت',unmute:'تشغيل الصوت',muteAudio:'كتم صوت الترجمة',unmuteAudio:'تشغيل صوت الترجمة',mic:'الميكروفون يعمل',micOff:'الميكروفون مغلق',holdButton:'اضغط مطولًا للتحدث',empty:'تحدث عندما تكون مستعدًا',wait:'انتظر الترجمة',reconnect:'إعادة الاتصال',fallback:'استخدم الضغط للتحدث',uncertain:'لم يتضح المتحدث.',consentTitle:'قبل أن تبدأ',consent:'يُعالَج صوتك لدى خدمة ذكاء اصطناعي خارج المملكة العربية السعودية. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع',notConfigured:'خدمة الترجمة لم تُفعّل بعد. أضف مفتاح الخدمة في إعدادات الاستضافة.',denied:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.',unavailable:'تعذّر الاتصال بخدمة الترجمة. حاول مرة أخرى.',unsupported:'هذا الزوج من اللغات غير مدعوم.',noAudio:'لم يصل صوت مترجم. حاول التحدث مجددًا.',audioUnsupported:'هذا المتصفح لا يدعم الصوت المطلوب. افتح التطبيق في Safari أو Chrome محدث.',error:'انقطع الاتصال',swap:'تبديل اللغتين'},
+  en:{name:APP_NAME_EN,intro:'Two languages. One shared phone.',languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',listening:'Listening',translating:'Translating',speaking:'Speaking',ready:'Ready',paused:'Paused',pause:'Pause',resume:'Resume',end:'End',replay:'Replay',mute:'Mute',unmute:'Unmute',muteAudio:'Mute translated audio',unmuteAudio:'Unmute translated audio',mic:'Microphone live',micOff:'Microphone off',holdButton:'Hold to talk',empty:'Speak when you’re ready',wait:'Wait for translation',reconnect:'Reconnect',fallback:'Use hold to talk',uncertain:'Speaker not identified.',consentTitle:'Before you start',consent:'Your audio is processed by a third-party AI service outside Saudi Arabia. Translations can be wrong. Do not rely on them for medical, legal, or emergency decisions.',agree:'Agree and start',cancel:'Go back',notConfigured:'Translation is not configured yet. Add this provider’s key in the hosting settings.',denied:'Allow microphone access in your browser settings, then try again.',unavailable:'Could not connect to the translation service. Try again.',unsupported:'This language pair is not supported.',noAudio:'No translated audio arrived. Try speaking again.',audioUnsupported:'This browser does not support the required audio. Open a current Safari or Chrome browser.',error:'Connection lost',swap:'Swap languages'},
 };
 function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* Private browsing/storage full: the session still works. */}}
 function errorText(code:string|null|undefined,t:typeof copy.en){
@@ -33,7 +32,7 @@ function errorText(code:string|null|undefined,t:typeof copy.en){
 
 export default function Home(){
   const [locale,setLocale]=useState<Locale>('ar');
-  const [settings,setSettings]=useState<Settings>(defaults);
+  const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [consent,setConsent]=useState(false);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [homeError,setHomeError]=useState<string>();
@@ -44,10 +43,9 @@ export default function Home(){
   const t=copy[locale];
   useEffect(()=>{
     try{
-      const stored=JSON.parse(localStorage.getItem('tarjimak.settings')||'null');
-      // Browser-only preferences are hydrated after the server-rendered Arabic defaults.
+      // Browser-only preferences are hydrated after the server-rendered defaults.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if(stored && (stored.provider==='openai'||stored.provider==='gemini') && supportsPair(stored.provider,stored.a,stored.b) && ['auto','hold'].includes(stored.mode))setSettings(stored);
+      setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));
       const language=localStorage.getItem('tarjimak.locale'); if(language==='en')setLocale('en');
     }catch{}
     if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
@@ -58,14 +56,8 @@ export default function Home(){
     return()=>{controller.current?.end();void wake.current?.release();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pagehide);};
   },[]);
   useEffect(()=>{document.documentElement.lang=locale;document.documentElement.dir=locale==='ar'?'rtl':'ltr';safeWrite('tarjimak.locale',locale);},[locale]);
-  useEffect(()=>{safeWrite('tarjimak.settings',JSON.stringify(settings));},[settings]);
+  useEffect(()=>{safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings]);
   async function lockScreen(){try{if('wakeLock'in navigator)wake.current=await navigator.wakeLock.request('screen');}catch{/* Optional API: denied/unsupported is not a session failure. */}}
-  function changeProvider(provider:ProviderId){
-    const allowed=outputLanguages[provider];
-    const a=allowed.includes(settings.a)?settings.a:allowed[0];
-    const b=allowed.includes(settings.b)&&settings.b!==a?settings.b:allowed.find(l=>l!==a)!;
-    setSettings({...settings,provider,a,b});setHomeError(undefined);
-  }
   async function begin(){
     if(starting.current)return;
     starting.current=true;
@@ -133,7 +125,7 @@ export default function Home(){
         <div className="session-controls">
           <button disabled={snapshot.phase==='connecting'||snapshot.phase==='error'} aria-label={snapshot.phase==='paused'?t.resume:t.pause} onClick={()=>snapshot.phase==='paused'?resume():controller.current?.pause()}><Icon name={snapshot.phase==='paused'?'play':'pause'}/><span>{snapshot.phase==='paused'?t.resume:t.pause}</span></button>
           <button aria-label={t.replay} disabled={!snapshot.canReplay||snapshot.phase==='listening'||snapshot.phase==='paused'||snapshot.phase==='error'} onClick={()=>controller.current?.replay()}><Icon name="replay"/><span>{t.replay}</span></button>
-          <button aria-label={snapshot.muted?t.unmute:t.mute} onClick={()=>controller.current?.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'volume-off':'volume'}/><span>{snapshot.muted?t.unmute:t.mute}</span></button>
+          <button aria-label={snapshot.muted?t.unmuteAudio:t.muteAudio} onClick={()=>controller.current?.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/><span>{snapshot.muted?t.unmute:t.mute}</span></button>
           <button className="end-button" aria-label={t.end} onClick={end}><Icon name="close"/><span>{t.end}</span></button>
         </div>
         <span className="mic-state"><i className={snapshot.micLive?'dot live':'dot'}/>{snapshot.micLive?t.mic:t.micOff}</span>
@@ -143,7 +135,7 @@ export default function Home(){
     </main>;
   }
   return <main className="home">
-    <header className="home-header" inert={consent}><Link href="/" className="brand" aria-label="Tarjimak"><Icon name="mark"/><span>{t.name}</span></Link><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
+    <header className="home-header" inert={consent}><Link href="/" className="brand" aria-label={APP_NAME_EN}><Icon name="mark"/><span>{t.name}</span></Link><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
     <div className="home-content" inert={consent}>
       <div className="introduction"><div className="conversation-mark" aria-hidden="true"><span>أ</span><Icon name="swap"/><span>A</span></div><h1>{t.name}</h1><p>{t.intro}</p></div>
       <div className="language-pair">
@@ -152,8 +144,6 @@ export default function Home(){
         </select><Icon name="chevron"/></label>)}
         <button className="swap-button" aria-label={t.swap} onClick={()=>setSettings({...settings,a:settings.b,b:settings.a})}><Icon name="swap"/></button>
       </div>
-      <fieldset><legend>{t.provider}</legend><div className="segmented" dir="ltr">{(['openai','gemini'] as ProviderId[]).map(p=><button key={p} type="button" aria-pressed={settings.provider===p} onClick={()=>changeProvider(p)}>{p==='openai'?'OpenAI':'Gemini'}</button>)}</div></fieldset>
-      {settings.provider==='openai'&&<p className="configuration-note" role="status">{t.openaiLimit}</p>}
       <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(m=><button key={m} type="button" aria-pressed={settings.mode===m} onClick={()=>setSettings({...settings,mode:m})}><Icon name={m==='hold'?'mic':'wave'}/>{m==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       <button className="start-button" onClick={start}><Icon name="mic"/>{t.start}</button>

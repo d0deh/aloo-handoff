@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';
+import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/settings';
 
 // Browser integration fixtures only. These tests do not measure model quality,
 // provider latency, acoustic echo, Safari hardware, or a real provider connection.
@@ -99,9 +100,19 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
   };
 }
 
-async function startEnglish(page: Page, auto = false) {
-  await page.goto('/');
+async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
+  await page.goto('/debug');
+  await page.getByRole('button', { name: 'Gemini', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Person A’s language' }).selectOption(pair.a);
+  await page.getByRole('combobox', { name: 'Person B’s language' }).selectOption(pair.b);
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
+}
+
+async function startEnglish(page: Page, auto = false) {
+  await configureGemini(page);
   if (auto) await page.getByRole('button', { name: 'Auto', exact: true }).click();
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -122,30 +133,56 @@ async function ready(page: Page) {
   await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
 }
 
-test('Arabic default, RTL, provider language restrictions and remembered choices', async ({ page }) => {
+test('Home defaults to OpenAI with supported languages and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'ترجمك', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('ar');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
+  await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await mkdir('docs/qa', { recursive: true });
   await page.screenshot({ path: 'docs/qa/home-ar-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(/ترجمك/);
   const a = page.getByRole('combobox', { name: 'Person A’s language' });
   const b = page.getByRole('combobox', { name: 'Person B’s language' });
   await expect(a.locator('option')).toHaveCount(6);
   await expect(a.locator('option[value="ar"]')).toHaveCount(0);
-  await expect(page.getByText('This OpenAI model cannot translate speech into Arabic.')).toBeVisible();
   await a.selectOption('fr');
   await b.selectOption('es');
   await page.reload();
   await expect(a).toHaveValue('fr');
   await expect(b).toHaveValue('es');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
+  await page.goto('/debug');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Gemini', exact: true }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(a.locator('option')).toHaveCount(10);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(a.locator('option')).toHaveCount(10);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
+});
+
+test('legacy Gemini default migrates to OpenAI until an explicit debug choice', async ({ page }) => {
+  await page.addInitScript(key => {
+    localStorage.setItem(key, JSON.stringify({ provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' }));
+  }, LEGACY_SETTINGS_STORAGE_KEY);
+  await page.goto('/');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
+  await configureGemini(page);
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Person A’s language' })).toHaveValue('ar');
+  await expect(page.getByRole('combobox', { name: 'Person B’s language' })).toHaveValue('en');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
 });
 
 test('hold fixture: both directions, caption sides, playback/replay gates, pause/resume, mute and end', async ({ page }) => {
@@ -174,8 +211,8 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
   await ready(page);
 
-  await page.getByRole('button', { name: 'Mute', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Mute translated audio', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unmute translated audio', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__tarjimakFixtureAudio.gains.some(gain => !window.__tarjimakFixtureAudio.microphoneContexts.includes(gain.context as AudioContext) && gain.gain.value === 0))).toBe(true);
   await hold(page, b);
   await expect.poll(() => fixture.countTarget('ar')).toBeGreaterThan(0);
@@ -195,8 +232,8 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await ready(page);
   expect(fixture.requests).toBe(2);
-  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Mute', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Unmute translated audio', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mute translated audio', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start conversation', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__tarjimakFixtureAudio.microphones.every(stream => stream.getTracks().every(track => track.readyState === 'ended')))).toBe(true);
@@ -212,9 +249,7 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
 
 test('Arabic/Mandarin fixture keeps source and translated captions on their language sides', async ({ page }) => {
   const fixture = await installFixture(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'English', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Person B’s language' }).selectOption('zh');
+  await configureGemini(page, { a: 'ar', b: 'zh' });
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await ready(page);
@@ -230,6 +265,28 @@ test('Arabic/Mandarin fixture keeps source and translated captions on their lang
   await page.keyboard.up('Space');
   await expect(page.getByTestId('source-b')).toHaveText('在这里。');
   await expect(page.getByTestId('translation-a')).toHaveText('إنه هنا.');
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+});
+
+test('Arabic top panel preserves RTL and joined text under 180-degree rotation', async ({ page }) => {
+  const fixture = await installFixture(page);
+  await configureGemini(page, { a: 'en', b: 'ar' });
+  await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
+  await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
+  await ready(page);
+  await hold(page, page.getByTestId('speaker-a').getByRole('button'));
+  await expect.poll(() => fixture.countTarget('ar')).toBeGreaterThan(0);
+  fixture.translate('ar', 'Peace be upon you. Where is the entrance?', 'السلام عليكم، أين المدخل؟', 'en', 0.3);
+  await page.keyboard.up('Space');
+  const top = page.getByTestId('speaker-b');
+  await expect(top).toHaveAttribute('dir', 'rtl');
+  await expect(top).toHaveCSS('direction', 'rtl');
+  await expect(top).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)');
+  await expect(page.getByTestId('translation-b')).toHaveAttribute('lang', 'ar');
+  await expect(page.getByTestId('translation-b')).toHaveText('السلام عليكم، أين المدخل؟');
+  await ready(page);
+  await mkdir('docs/qa', { recursive: true });
+  await page.screenshot({ path: 'docs/qa/arabic-top-rotated-chromium-fixture.png', fullPage: true });
   await page.getByRole('button', { name: 'End', exact: true }).click();
 });
 
@@ -275,8 +332,7 @@ test('Auto fixture detects direction, gates audio playback and offers manual fal
 
 test('microphone permission denial is actionable and creates no provider sessions', async ({ page }) => {
   const fixture = await installFixture(page, { denied: true });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await configureGemini(page);
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await expect(page.getByText('Allow microphone access in your browser settings, then try again.', { exact: true })).toBeVisible();

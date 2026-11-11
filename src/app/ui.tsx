@@ -8,8 +8,8 @@ export function Icon({name}:{name:string}){
     pause:<><path d="M8 5v14M16 5v14" strokeWidth="3"/></>,
     play:<path d="m8 4 12 8-12 8z"/>,
     replay:<><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></>,
-    volume:<><path d="m4 9 4 0 5-5v16l-5-5H4zM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"/></>,
-    'volume-off':<><path d="m4 9 4 0 5-5v16l-5-5H4zM17 9l5 6M22 9l-5 6"/></>,
+    speaker:<><path d="m4 9 4 0 5-5v16l-5-5H4zM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"/></>,
+    'speaker-off':<><path d="m4 9 4 0 5-5v16l-5-5H4zM17 9l5 6M22 9l-5 6"/></>,
     close:<path d="m6 6 12 12M18 6 6 18"/>,
     wave:<path d="M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4"/>,
   };

@@ -2,6 +2,8 @@
 
 Next.js App Router, TypeScript and Tailwind. Two public screens; /debug is local-only measurement UI. Arabic default; English switch; RTL.
 
+OpenAI is the default AI provider; its switch lives only on /debug. Arabic conversation pairs require Gemini. APP_NAME_AR in src/core/settings.ts is the only runtime definition of the Arabic app name. Mute affects translated playback and must use speaker icons. Real-phone Arabic rotation verification is explicitly pending; do not equate desktop fixtures with device acceptance.
+
 Commands: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
 
 Keep provider protocol code in src/providers plain TypeScript. Browser media belongs in src/browser. Never import DOM/Next.js into providers. All design tokens live in src/app/globals.css.

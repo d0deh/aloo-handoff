@@ -1,14 +1,16 @@
 # Tarjimak · ترجمك
 
-A shared-phone, two-way voice translation test app. Next.js App Router, TypeScript and Tailwind; Arabic and English interface. Gemini is the default because the specified OpenAI model cannot output Arabic.
+A shared-phone, two-way voice translation test app. Next.js App Router, TypeScript and Tailwind; Arabic and English interface. OpenAI is the default, with the AI-provider switch available only on `/debug`. The specified OpenAI model cannot output Arabic; choose Gemini on `/debug` to enable Arabic conversation pairs.
 
 Deployed test build: **https://tarjimak.vercel.app**. Vercel reports READY. The stable production alias and manifest return HTTP 200 without authentication; the individual deployment hostname is protected. Provider keys are still missing.
 
 ## Current status
 
-Implementation and local automated verification are recorded in [acceptance.md](docs/acceptance.md): build/lint/TypeScript, 48 unit tests and 6 browser tests passed. Live provider acceptance is **pending credentials**. The secure OpenAI setup destination was declined; no key was created or stored. No Gemini key is configured. The app reports this explicitly and does not return pretend translations.
+Implementation and local automated verification are recorded in [acceptance.md](docs/acceptance.md): build/lint/TypeScript, 48 unit tests and 8 browser tests passed. Live provider acceptance is **pending credentials**. The secure OpenAI setup destination was declined; no key was created or stored. No Gemini key is configured. The app reports this explicitly and does not return pretend translations.
 
-The exact requested OpenAI model cannot pass Arabic ↔ English or Arabic ↔ Mandarin: Arabic is supported as input, but not output. Both conversation languages must be output-capable, so Arabic is hidden when OpenAI is selected. No alternate model is silently substituted.
+The exact requested OpenAI model cannot pass Arabic ↔ English or Arabic ↔ Mandarin: Arabic is supported as input, but not output. Both conversation languages must be output-capable, so Arabic is hidden when OpenAI is selected. New sessions default to English/Mandarin and the Arabic interface. No alternate model is silently substituted.
+
+The Arabic name is defined once as `APP_NAME_AR` in `src/core/settings.ts`; Home, page metadata, Apple web-app metadata and the PWA manifest use that constant. English branding remains Tarjimak. Saved settings use `tarjimak.settings.v2`; the old implicit Gemini default migrates to OpenAI, retaining compatible language/mode choices. An explicit provider selection on `/debug` is remembered. Home has no role or provider toggle. The mute button uses speaker/speaker-off SVG icons and names translated-audio playback in its accessibility label.
 
 ## Setup and commands
 
@@ -68,7 +70,7 @@ The first Start requires consent to third-party audio processing outside Saudi A
 2. Both named translation models exist, but they use continuous translation rather than turn-commit assistant APIs.
 3. Gemini's translation guide contains raw payload examples inconsistent with its schema: REST uses `bidiGenerateContentSetup`, while `liveConnectConstraints` is SDK input. Transcript config is under `setup`; translation config is under `generationConfig`. The implementation follows the current discovery schema and official SDK converters, documented in [research](docs/gemini-research.md).
 4. Neither model accepts a translation system prompt for Saudi dialect tuning. Hijazi/Najdi recognition, translation adequacy, accents, noisy environments, multilingual switching and Mandarin pronunciation remain live acceptance work.
-5. Desktop fixtures do not validate iOS audio unlock, physical echo suppression, Wake Lock retention, phone speaker loudness, installation, background interruption or Android/Safari permissions. Wake Lock is best effort; backgrounding pauses the session.
+5. Desktop fixtures do not validate iOS audio unlock, physical echo suppression, Wake Lock retention, phone speaker loudness, installation, background interruption or Android/Safari permissions. Wake Lock is best effort; backgrounding pauses the session. Real iOS Safari and Android Chrome Arabic-shaping checks in the rotated upper panel are explicitly pending at the user's request after no accessible devices were found; see [device status](docs/qa/real-device-status.md).
 6. Development dependency audit: seven moderate findings currently trace to the same upstream `minimatch` advisory in the lint tooling. `npm audit --omit=dev` reports zero production vulnerabilities. No forced incompatible major override was applied.
 
 Design: a built-in imagegen concept informed the white/teal, facing-panel layout. No generated raster UI or text is shipped; text is real HTML, icons are SVG, and the PWA PNG icons are rendered from the SVG. No requested feature was removed for visual simplicity. Unsupported provider languages are hidden as required.
