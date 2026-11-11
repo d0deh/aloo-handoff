@@ -2,15 +2,17 @@
 
 A shared-phone, two-way voice translation test app. Next.js App Router, TypeScript and Tailwind; Arabic and English interface. Gemini is the default because the specified OpenAI model cannot output Arabic.
 
+Deployed test build: **https://tarjimak.vercel.app**. Vercel reports READY. The stable production alias and manifest return HTTP 200 without authentication; the individual deployment hostname is protected. Provider keys are still missing.
+
 ## Current status
 
-Implementation and local automated verification are complete or recorded in [acceptance.md](docs/acceptance.md). Live provider acceptance is **pending credentials**. The secure OpenAI setup destination was declined; no key was created or stored. No Gemini key is configured. The app reports this explicitly and does not return pretend translations.
+Implementation and local automated verification are recorded in [acceptance.md](docs/acceptance.md): build/lint/TypeScript, 48 unit tests and 6 browser tests passed. Live provider acceptance is **pending credentials**. The secure OpenAI setup destination was declined; no key was created or stored. No Gemini key is configured. The app reports this explicitly and does not return pretend translations.
 
 The exact requested OpenAI model cannot pass Arabic ↔ English or Arabic ↔ Mandarin: Arabic is supported as input, but not output. Both conversation languages must be output-capable, so Arabic is hidden when OpenAI is selected. No alternate model is silently substituted.
 
 ## Setup and commands
 
-Use Node.js 22.12 or newer. Install with `npm ci`. Copy `.env.example` to ignored `.env.local` and supply `OPENAI_API_KEY` and `GEMINI_API_KEY`. Never use a `NEXT_PUBLIC_` prefix for secrets. On Vercel, put them in the project's Environment Variables settings for the intended environment and redeploy.
+Use Node.js 22.12 or newer. Install with `npm ci`. Copy `.env.example` to ignored `.env.local` and supply `OPENAI_API_KEY` and `GEMINI_API_KEY`. Never use a `NEXT_PUBLIC_` prefix for secrets. On Vercel, put them in [Tarjimak's Environment Variables settings](https://vercel.com/d0deh7-6662s-projects/tarjimak/settings/environment-variables) for Production and redeploy. API funding/model access is separate from a ChatGPT subscription.
 
 | Command | Purpose |
 |---|---|
@@ -58,7 +60,7 @@ The unlinked `/debug` page shows per-utterance timings, median/p95 grouped by pr
 
 Metrics include caption latency, end-of-speech to scheduled audio onset, actual audio sample seconds sent, direction, mode, muted flag, and outcome. Auto's sent-audio figure includes both streams. Missing observations stay null, not zero. Only completed records enter summaries; muted records are excluded from audible-latency summaries. Audio onset is the WebAudio schedule, not an external acoustic measurement. Small-sample p95 is not a validated performance result.
 
-The first Start requires consent to third-party audio processing outside Saudi Arabia and a warning against reliance for medical, legal or emergency decisions. No account, payment, analytics or metering layer is included. The session route validates same-origin JSON requests and supported pairs and avoids caching/error-body leakage; this is not an account-based abuse-control system. Keep Vercel's test deployment protection when distributing a funded test to a bounded audience.
+The first Start requires consent to third-party audio processing outside Saudi Arabia and a warning against reliance for medical, legal or emergency decisions. No account, payment, analytics or metering layer is included. The session route validates same-origin JSON requests and supported pairs and avoids caching/error-body leakage; this is not an account-based abuse-control system.
 
 ## Documentation differences and verification limits
 
