@@ -1,0 +1,228 @@
+import type { AudioFrame, RealtimeTransport } from '../providers/types';
+
+const workletLoads = new WeakMap<AudioContext, Promise<void>>();
+const CALLS_ENDPOINT = 'https://api.openai.com/v1/realtime/translations/calls';
+
+function loadWorklets(context: AudioContext): Promise<void> {
+  let loaded = workletLoads.get(context);
+  if (!loaded) {
+    loaded = context.audioWorklet.addModule('/openai-audio-worklet.js').catch((error: unknown) => {
+      workletLoads.delete(context);
+      throw error;
+    });
+    workletLoads.set(context, loaded);
+  }
+  return loaded;
+}
+
+/** Never connects the microphone or remote translated track to the speakers. */
+export class OpenAIWebRTCTransport implements RealtimeTransport {
+  private generation = 0;
+  private peer?: RTCPeerConnection;
+  private channel?: RTCDataChannel;
+  private source?: AudioWorkletNode;
+  private destination?: MediaStreamAudioDestinationNode;
+  private remoteNodes: AudioNode[] = [];
+  private remoteStreams: MediaStream[] = [];
+  private abort?: AbortController;
+  private cancelConnect?: () => void;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
+  private connected = false;
+
+  constructor(private readonly context: AudioContext) {}
+
+  async connect(token: string, handlers: Parameters<RealtimeTransport['connect']>[1]): Promise<void> {
+    this.close();
+    const generation = this.generation;
+    const current = () => generation === this.generation;
+    const abort = new AbortController();
+    this.abort = abort;
+    let resolveReady!: () => void;
+    let rejectReady!: (error: Error) => void;
+    const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+    // Cancellation can occur during addModule or SDP fetch, before we await ready.
+    void ready.catch(() => {});
+    this.cancelConnect = () => rejectReady(new Error('session_cancelled'));
+    const fail = (code: string) => {
+      if (!current()) return;
+      const wasConnected = this.connected;
+      rejectReady(new Error(code));
+      this.close();
+      if (wasConnected) handlers.error(code);
+    };
+    const timeout = setTimeout(() => fail('connection_timeout'), 20_000);
+    this.timers.add(timeout);
+    const assertCurrent = () => {
+      if (!current()) throw new Error('session_cancelled');
+    };
+
+    try {
+      await loadWorklets(this.context);
+      assertCurrent();
+      const peer = new RTCPeerConnection();
+      this.peer = peer;
+      const source = new AudioWorkletNode(this.context, 'tarjimak-openai-source', {
+        numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
+      });
+      this.source = source;
+      const destination = this.context.createMediaStreamDestination();
+      this.destination = destination;
+      source.connect(destination);
+      peer.addTrack(destination.stream.getAudioTracks()[0], destination.stream);
+
+      source.port.onmessage = (event: MessageEvent<{ error?: string }>) => {
+        if (event.data.error) fail('audio_queue_overflow');
+      };
+      source.onprocessorerror = () => fail('audio_processing_failed');
+
+      peer.ontrack = ({ track, streams }) => {
+        if (!current()) { track.stop(); return; }
+        const stream = streams[0] ?? new MediaStream([track]);
+        this.remoteStreams.push(stream);
+        const remote = this.context.createMediaStreamSource(stream);
+        const capture = new AudioWorkletNode(this.context, 'tarjimak-openai-capture', {
+          numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1,
+        });
+        // A silent output connection keeps AudioWorklet processing on Safari.
+        // The worklet itself writes zeros and this gain is a second mute layer.
+        const silent = this.context.createGain();
+        silent.gain.value = 0;
+        remote.connect(capture).connect(silent).connect(this.context.destination);
+        this.remoteNodes.push(remote, capture, silent);
+        let trailingSilenceMs = Number.POSITIVE_INFINITY;
+        let lead: AudioFrame[] = [];
+        capture.port.onmessage = (event: MessageEvent<Float32Array>) => {
+          if (!current()) return;
+          const samples = event.data;
+          const frame: AudioFrame = { samples, sampleRate: this.context.sampleRate };
+          const durationMs = samples.length / frame.sampleRate * 1000;
+          const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+          if (rms > 0.0005) {
+            for (const prefix of lead) handlers.audio(prefix);
+            lead = [];
+            trailingSilenceMs = 0;
+            handlers.audio(frame);
+          } else if (trailingSilenceMs < 240) {
+            trailingSilenceMs += durationMs;
+            handlers.audio(frame);
+          } else {
+            // Preserve a short prefix while dropping unbounded idle remote silence.
+            lead.push(frame);
+            while (lead.length > 2) lead.shift();
+          }
+        };
+        capture.onprocessorerror = () => fail('audio_processing_failed');
+      };
+
+      const channel = peer.createDataChannel('oai-events');
+      this.channel = channel;
+      channel.onopen = () => { if (current()) resolveReady(); };
+      channel.onmessage = ({ data }) => {
+        if (!current() || typeof data !== 'string') return;
+        try { handlers.message(JSON.parse(data)); } catch { fail('invalid_provider_event'); }
+      };
+      channel.onerror = () => fail('connection_lost');
+      channel.onclose = () => fail('connection_lost');
+      let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
+      peer.onconnectionstatechange = () => {
+        if (!current()) return;
+        if (peer.connectionState === 'failed' || peer.connectionState === 'closed') fail('connection_lost');
+        else if (peer.connectionState === 'disconnected' && !disconnectTimer) {
+          disconnectTimer = setTimeout(() => {
+            if (peer.connectionState === 'disconnected') fail('connection_lost');
+          }, 4_000);
+          this.timers.add(disconnectTimer);
+        } else if (peer.connectionState === 'connected' && disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          this.timers.delete(disconnectTimer);
+          disconnectTimer = undefined;
+        }
+      };
+
+      const offer = await peer.createOffer();
+      assertCurrent();
+      await peer.setLocalDescription(offer);
+      assertCurrent();
+      const response = await fetch(CALLS_ENDPOINT, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/sdp' },
+        body: offer.sdp,
+        signal: abort.signal,
+      });
+      assertCurrent();
+      // Do not put upstream response bodies or credentials into error messages.
+      if (!response.ok) throw new Error(response.status === 401 ? 'session_expired' : 'provider_unavailable');
+      const answer = await response.text();
+      assertCurrent();
+      await peer.setRemoteDescription({ type: 'answer', sdp: answer });
+      await ready;
+      assertCurrent();
+      clearTimeout(timeout);
+      this.timers.delete(timeout);
+      this.cancelConnect = undefined;
+      this.connected = true;
+    } catch (error) {
+      if (current()) this.close();
+      throw error;
+    }
+  }
+
+  sendAudio(frame: AudioFrame): void {
+    if (!this.connected || !this.source || frame.samples.length === 0) return;
+    if (!Number.isFinite(frame.sampleRate) || frame.sampleRate <= 0) return;
+    // Copy before transfer: callers can send the same frame to both directions.
+    const samples = frame.samples.slice();
+    this.source.port.postMessage({ samples, sampleRate: frame.sampleRate }, [samples.buffer]);
+  }
+
+  sendEvent(event: unknown): void {
+    if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(event));
+  }
+
+  close(): void {
+    this.generation += 1;
+    this.connected = false;
+    this.cancelConnect?.();
+    this.cancelConnect = undefined;
+    this.abort?.abort();
+    this.abort = undefined;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+    if (this.channel) {
+      this.channel.onopen = null;
+      this.channel.onmessage = null;
+      this.channel.onerror = null;
+      this.channel.onclose = null;
+      this.channel.close();
+      this.channel = undefined;
+    }
+    if (this.peer) {
+      this.peer.ontrack = null;
+      this.peer.onconnectionstatechange = null;
+      this.peer.close();
+      this.peer = undefined;
+    }
+    if (this.source) {
+      this.source.port.onmessage = null;
+      this.source.port.close();
+      this.source.disconnect();
+      this.source = undefined;
+    }
+    for (const node of this.remoteNodes) {
+      if (node instanceof AudioWorkletNode) {
+        node.port.onmessage = null;
+        node.port.close();
+      }
+      node.disconnect();
+    }
+    this.remoteNodes = [];
+    for (const stream of this.remoteStreams) for (const track of stream.getTracks()) track.stop();
+    this.remoteStreams = [];
+    if (this.destination) {
+      for (const track of this.destination.stream.getTracks()) track.stop();
+      this.destination.disconnect();
+      this.destination = undefined;
+    }
+    // The shared AudioContext belongs to the conversation audio engine.
+  }
+}

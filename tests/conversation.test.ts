@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConversationController, type ConversationAudio, type ConversationSettings } from '../src/core/conversation';
+import type { AudioFrame, SessionCredential, Side, TextEvent, TranslationProvider } from '../src/providers/types';
+import type { UtteranceMetric } from '../src/core/metrics';
+
+const frame = (amplitude = .1): AudioFrame => ({samples:new Float32Array(1600).fill(amplitude),sampleRate:16000});
+
+class FakeAudio implements ConversationAudio {
+  capture = false;
+  muted = false;
+  closed = false;
+  playCalls: {frame:AudioFrame; captureAtPlay:boolean}[] = [];
+  frameHandler: (frame:AudioFrame)=>void = () => {};
+  drainHandler: ()=>void = () => {};
+  initialize = vi.fn(async () => {});
+  unlock = vi.fn(async () => {});
+  onFrame(callback:(frame:AudioFrame)=>void) {this.frameHandler=callback;}
+  onDrain(callback:()=>void) {this.drainHandler=callback;}
+  setCapture(value:boolean) {this.capture=value;}
+  play(value:AudioFrame, onStart?:()=>void) {this.playCalls.push({frame:value,captureAtPlay:this.capture});onStart?.();}
+  stopPlayback = vi.fn();
+  setMuted(value:boolean) {this.muted=value;}
+  close() {this.closed=true;this.capture=false;}
+}
+class FakeProvider implements TranslationProvider {
+  source: (event:TextEvent)=>void = () => {};
+  text: (event:TextEvent)=>void = () => {};
+  audio: (frame:AudioFrame)=>void = () => {};
+  error: (code:string)=>void = () => {};
+  done: ()=>void = () => {};
+  start = vi.fn(async () => {});
+  sendAudio = vi.fn();
+  endInput = vi.fn();
+  stop = vi.fn();
+  onSourceText(callback:(event:TextEvent)=>void) {this.source=callback;}
+  onTranslatedText(callback:(event:TextEvent)=>void) {this.text=callback;}
+  onTranslatedAudio(callback:(frame:AudioFrame)=>void) {this.audio=callback;}
+  onError(callback:(code:string)=>void) {this.error=callback;}
+  onTurnEnd(callback:()=>void) {this.done=callback;}
+}
+function make(settings: Partial<ConversationSettings> = {}) {
+  const audio = new FakeAudio();
+  const sessions: Record<Side, FakeProvider[]> = {a:[],b:[]};
+  const metrics: UtteranceMetric[] = [];
+  const getCredentials = vi.fn(async () => ({a:{token:'ephemeral-a',expiresAt:999999,target:'en'},b:{token:'ephemeral-b',expiresAt:999999,target:'ar'}} as Record<Side,SessionCredential>));
+  const controller = new ConversationController({settings:{provider:'gemini',a:'ar',b:'en',mode:'hold',...settings},audio,getCredentials,
+    createProvider:side => {const provider=new FakeProvider();sessions[side].push(provider);return provider;},onMetric:metric=>metrics.push(metric),now:()=>Date.now()});
+  return {controller,audio,sessions,metrics,getCredentials};
+}
+async function settle(audio:FakeAudio) {audio.drainHandler();await vi.advanceTimersByTimeAsync(1500);}
+
+beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
+afterEach(()=>{vi.useRealTimers();});
+
+describe('half-duplex hold conversation',()=>{
+  it('creates exactly two directions, keeps idle mic off, and routes only the held side',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();
+    expect(sessions.a).toHaveLength(1);expect(sessions.b).toHaveLength(1);expect(audio.capture).toBe(false);
+    controller.hold('a');controller.hold('b');audio.frameHandler(frame());controller.release('b');
+    expect(sessions.a[0].sendAudio).toHaveBeenCalledTimes(1);expect(sessions.b[0].sendAudio).not.toHaveBeenCalled();
+    expect(controller.getSnapshot().activeSide).toBe('a');expect(audio.capture).toBe(true);
+    controller.release('a');expect(audio.capture).toBe(false);expect(sessions.a[0].endInput).toHaveBeenCalledOnce();controller.end();
+  });
+  it('buffers early output, disables capture before playback, and rejects playback leaking into sendAudio',async()=>{
+    const {controller,audio,sessions,metrics}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    await vi.advanceTimersByTimeAsync(120);sessions.a[0].source({text:'السلام عليكم',language:'ar'});
+    sessions.a[0].text({text:'Peace be upon you',language:'en'});sessions.a[0].audio(frame(.25));
+    expect(audio.playCalls).toHaveLength(0);await vi.advanceTimersByTimeAsync(180);controller.release('a');
+    expect(audio.playCalls).toHaveLength(1);expect(audio.playCalls[0].captureAtPlay).toBe(false);
+    expect(controller.getSnapshot().speakingSide).toBe('b');audio.frameHandler(frame(.3));
+    expect(sessions.a[0].sendAudio).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot().captions.a).toEqual({source:'السلام عليكم',translation:'Peace be upon you'});
+    expect(controller.getSnapshot().captions.b).toEqual({source:'',translation:''});await settle(audio);
+    expect(metrics[0]).toMatchObject({firstCaptionMs:120,endToAudioMs:0,audioSecondsSent:.1,sourceLanguage:'ar',targetLanguage:'en',outcome:'completed'});controller.end();
+  });
+  it('supports mute, replay with the same gate, and caption clearing for the next speaker',async()=>{
+    const {controller,audio,sessions,getCredentials}=make();await controller.start();controller.hold('a');
+    sessions.a[0].source({text:'أهلا'});sessions.a[0].audio(frame());controller.release('a');await settle(audio);
+    controller.setMuted(true);expect(audio.muted).toBe(true);controller.replay();
+    expect(audio.capture).toBe(false);expect(audio.playCalls).toHaveLength(2);expect(getCredentials).toHaveBeenCalledTimes(1);
+    await settle(audio);controller.setMuted(false);controller.hold('b');
+    expect(controller.getSnapshot().captions).toEqual({a:{source:'',translation:''},b:{source:'',translation:''}});
+    sessions.b[0].source({text:'Hello'});sessions.b[0].text({text:'مرحبا'});
+    expect(controller.getSnapshot().captions.b).toEqual({source:'Hello',translation:'مرحبا'});controller.end();
+  });
+  it('pause discards queued output and resume gets fresh sessions, ignoring old callbacks',async()=>{
+    const {controller,audio,sessions,getCredentials,metrics}=make();await controller.start();controller.hold('a');sessions.a[0].audio(frame());
+    controller.pause();expect(audio.capture).toBe(false);expect(controller.getSnapshot().phase).toBe('paused');
+    expect(sessions.a[0].stop).toHaveBeenCalledOnce();expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(metrics[0].outcome).toBe('cancelled');
+    sessions.a[0].source({text:'late'});sessions.a[0].audio(frame());expect(audio.playCalls).toHaveLength(0);
+    await controller.resume();expect(getCredentials).toHaveBeenCalledTimes(2);expect(audio.initialize).toHaveBeenCalledTimes(1);
+    controller.hold('b');sessions.a[0].source({text:'stale'});expect(controller.getSnapshot().captions.a.source).toBe('');controller.end();
+    expect(audio.closed).toBe(true);expect(sessions.b[1].stop).toHaveBeenCalledOnce();
+  });
+  it('End during pending permission/initialization never starts provider sessions',async()=>{
+    const {controller,audio,sessions,getCredentials}=make();let resolve!:()=>void;
+    audio.initialize.mockImplementation(()=>new Promise<void>(done=>{resolve=done;}));
+    const starting=controller.start();await Promise.resolve();controller.end();resolve();await starting;
+    expect(audio.closed).toBe(true);expect(getCredentials).not.toHaveBeenCalled();expect(sessions.a).toHaveLength(0);expect(controller.getSnapshot().phase).toBe('ended');
+  });
+  it('records unavailable latency as null and releases pending state after no output',async()=>{
+    const {controller,audio,metrics}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());controller.release('a');
+    await vi.advanceTimersByTimeAsync(12001);expect(metrics[0]).toMatchObject({outcome:'no_output',firstCaptionMs:null,endToAudioMs:null});
+    expect(controller.getSnapshot()).toMatchObject({phase:'ready',error:'no_translation',micLive:false});controller.end();
+  });
+});
+
+describe('automatic turns and direction confidence',()=>{
+  it('uses provider language codes, counts both streams, buffers until VAD end, and gates playback',async()=>{
+    const {controller,audio,sessions,metrics}=make({mode:'auto'});await controller.start();expect(audio.capture).toBe(true);
+    audio.frameHandler(frame());expect(sessions.a[0].sendAudio).toHaveBeenCalledOnce();expect(sessions.b[0].sendAudio).toHaveBeenCalledOnce();
+    sessions.b[0].source({text:'مرحبا',language:'ar'});sessions.b[0].audio(frame(.9));
+    sessions.a[0].source({text:'مرحبا',language:'ar'});sessions.a[0].audio(frame(.25));
+    expect(audio.playCalls).toHaveLength(0);
+    for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);audio.frameHandler(frame(0));}
+    expect(audio.capture).toBe(false);expect(audio.playCalls).toHaveLength(1);expect(audio.playCalls[0].frame.samples[0]).toBe(.25);
+    audio.frameHandler(frame());expect(sessions.a[0].sendAudio).toHaveBeenCalledTimes(7);
+    await settle(audio);expect(metrics[0]).toMatchObject({mode:'auto',audioSecondsSent:1.4,sourceLanguage:'ar',endToAudioMs:600,outcome:'completed'});
+    expect(audio.capture).toBe(true);controller.end();
+  });
+  it('never plays an unresolved direction and offers hold fallback after timeout',async()=>{
+    const {controller,audio,sessions,metrics}=make({mode:'auto'});await controller.start();audio.frameHandler(frame());
+    sessions.a[0].audio(frame());sessions.b[0].audio(frame());
+    for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);audio.frameHandler(frame(0));}
+    await vi.advanceTimersByTimeAsync(12000);expect(audio.playCalls).toHaveLength(0);expect(audio.capture).toBe(false);
+    expect(controller.getSnapshot().fallback).toBe('ambiguous_direction');expect(metrics[0].outcome).toBe('ambiguous');
+    controller.setMode('hold');expect(controller.getSnapshot().fallback).toBeNull();controller.hold('a');expect(audio.capture).toBe(true);controller.end();
+  });
+  it('rejects conflicting source language metadata without playing either candidate',async()=>{
+    const {controller,audio,sessions}=make({mode:'auto'});await controller.start();audio.frameHandler(frame());
+    sessions.a[0].source({text:'مرحبا',language:'ar'});sessions.a[0].audio(frame());sessions.b[0].source({text:'hello',language:'en'});
+    expect(audio.playCalls).toHaveLength(0);expect(audio.capture).toBe(false);expect(controller.getSnapshot().fallback).toBe('ambiguous_direction');controller.end();
+  });
+  it('rejects a known out-of-pair language rather than inferring English from Latin letters',async()=>{
+    const {controller,audio,sessions}=make({mode:'auto'});await controller.start();audio.frameHandler(frame());
+    sessions.a[0].source({text:'Guten Morgen',language:'de'});expect(audio.playCalls).toHaveLength(0);
+    expect(controller.getSnapshot().fallback).toBe('ambiguous_direction');expect(audio.capture).toBe(false);controller.end();
+  });
+  it('proactively requests hold for unsupported OpenAI same-script detection',async()=>{
+    const {controller,audio,sessions}=make({provider:'openai',a:'en',b:'fr',mode:'auto'});await controller.start();
+    expect(controller.getSnapshot().fallback).toBe('ambiguous_direction');expect(audio.capture).toBe(false);audio.frameHandler(frame());
+    expect(sessions.a[0].sendAudio).not.toHaveBeenCalled();controller.end();
+  });
+  it('allows distinct-script OpenAI direction detection without pretending Latin languages are distinguishable',async()=>{
+    const {controller,audio,sessions}=make({provider:'openai',a:'en',b:'zh',mode:'auto'});await controller.start();audio.frameHandler(frame());
+    sessions.b[0].source({text:'你好'});sessions.b[0].audio(frame());
+    for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);audio.frameHandler(frame(0));}
+    expect(controller.getSnapshot().activeSide).toBe('b');expect(controller.getSnapshot().speakingSide).toBe('a');expect(audio.playCalls).toHaveLength(1);controller.end();
+  });
+  it('surfaces a lost connection, gates mic and blocks late packets',async()=>{
+    const {controller,audio,sessions}=make({mode:'auto'});await controller.start();audio.frameHandler(frame());sessions.a[0].error('connection_lost');
+    expect(controller.getSnapshot()).toMatchObject({phase:'error',micLive:false,error:'connection_lost'});sessions.a[0].audio(frame());
+    expect(audio.playCalls).toHaveLength(0);expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(audio.closed).toBe(true);controller.end();
+  });
+});
