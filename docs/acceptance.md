@@ -16,15 +16,19 @@ Build, lint, strict TypeScript and all 48 unit tests pass. All 6 Chromium browse
 
 Screenshots: [Home](qa/home-ar-mobile.png), [Conversation fixture](qa/conversation-fixture-mobile.png).
 
-Source commit deployed: `8cdf47ffeb008deffafdfc0b2601beb76213c066`. A later documentation-only commit may contain this completed record.
+Source commit deployed: `3b8244dda3b28b58259c30be8926ab70d01a27c1`. A later documentation-only commit may contain this completed record.
 
 ## Hosted verification
 
 - URL: https://tarjimak.vercel.app
-- Deployment: `dpl_J8KjH8MkTPypX7yqEKGy4k9pia6M`, production, READY; remote build succeeded.
+- Deployment: `dpl_FDJUzzEjwumP7i1bwS92BA3k7wTh`, production, READY; remote build succeeded.
 - Stable alias and `/manifest.webmanifest` return 200 without authentication. Service worker registers; Arabic/English interface switch hydrates and changes direction.
 - Hosted session route returns 503 `provider_not_configured` for both providers and 400 `unsupported_pair` for OpenAI Arabic; responses are `no-store, private`.
 - No unexpected production page errors observed; deliberately tested 503/400 requests produce expected browser network errors. The protected deployment hostname's manifest can hit Vercel SSO/CORS; use the stable production alias above for PWA tests.
 - Neither provider key is configured. No fabricated translation, latency statistics or live provider success is reported.
 
 Unverified device checks: iOS Safari and Android Chrome microphone permissions, user-gesture unlock, speaker/mic echo, mute/replay acoustics, Wake Lock and screen sleep, OS interruption/background behavior, installed-PWA behavior, Saudi dialects and crowded-Hajj noise. Target medians and p95 remain unmeasured with real providers.
+
+## Responsive and debug verification
+
+Home and conversation checked at 320x568, 390x844, 844x390 and 1440x900. No horizontal overflow; all conversation controls remain accessible. The narrow debug Clear button issue was fixed and rechecked. CSV export and grouped median/p95 were validated using explicitly labeled fixtures; these are not live provider measurements. See [layout evidence](qa/layout-results.json).
