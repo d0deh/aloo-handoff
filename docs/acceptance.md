@@ -16,12 +16,12 @@ Build, lint, strict TypeScript and all 48 unit tests pass. All 8 Chromium browse
 
 Screenshots: [Home](qa/home-ar-mobile.png), [Conversation fixture](qa/conversation-fixture-mobile.png).
 
-Source commit deployed: `3b8244dda3b28b58259c30be8926ab70d01a27c1`. A later documentation-only commit may contain this completed record.
+Source commit deployed: `761a5d6ba24ddee334f504bedc56f3e3a3eeda9b`. A later documentation-only commit may contain this completed record.
 
 ## Hosted verification
 
 - URL: https://tarjimak.vercel.app
-- Deployment: `dpl_FDJUzzEjwumP7i1bwS92BA3k7wTh`, production, READY; remote build succeeded.
+- Deployment: `dpl_G2v85iHwLP1ixk34TE1LtGKphwCm`, production, READY; remote build succeeded.
 - Stable alias and `/manifest.webmanifest` return 200 without authentication. Service worker registers; Arabic/English interface switch hydrates and changes direction.
 - Hosted session route returns 503 `provider_not_configured` for both providers and 400 `unsupported_pair` for OpenAI Arabic; responses are `no-store, private`.
 - No unexpected production page errors observed; deliberately tested 503/400 requests produce expected browser network errors. The protected deployment hostname's manifest can hit Vercel SSO/CORS; use the stable production alias above for PWA tests.
@@ -38,3 +38,5 @@ Home and conversation checked at 320x568, 390x844, 844x390 and 1440x900. No hori
 Home no longer contains an AI-provider selector or provider limitation notice; both moved to `/debug`. There is no Provider/Pilgrim role toggle. OpenAI is the fresh-install default with a supported English/Mandarin pair. The previous implicit Gemini setting migrates to OpenAI; an explicit debug choice is retained. The Arabic app name has one runtime definition, `APP_NAME_AR` in `src/core/settings.ts`. Speaker/speaker-off icons and translated-playback accessibility labels identify Mute.
 
 Build, lint, TypeScript, 48 unit tests and 8 browser tests passed after these changes. Desktop Chromium confirms RTL Arabic, joined glyphs and the rotated upper panel using provider fixtures; see [revision evidence](qa/ui-revision-results.json). The user explicitly deferred real iOS Safari and Android Chrome verification after device-access discovery. See [device status](qa/real-device-status.md).
+
+Hosted revision verified: Home contains zero provider buttons; debug defaults to OpenAI; choosing Gemini and following Home exposes all ten languages and persists the selection. The manifest uses the shared Arabic brand. The production browser check reported zero console errors.
