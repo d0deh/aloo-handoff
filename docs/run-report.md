@@ -75,8 +75,8 @@
 - M4 VERIFIED b4ba903: guarded fixture command passed six simulated sessions; 146 unit/36 browser tests pass. Authorized live/phone acceptance remains pending; production protocols/models unchanged.
 - M4 INCIDENT b4ba903: a colliding test import entered the CLI/live path twice. Four Gemini attempts are recorded; additional interrupted attempts cannot be excluded. No credentials/audio/transcripts logged. Processes stopped; docs/live-check-incident.md preserves evidence, excluded from acceptance.
 - M4 CORRECTED b4ba903: distinct runner/direct-entry guard, unknown-flag rejection, unit external-network block and subprocess tests prohibiting env/key reads plus networking. Final fixture report: docs/live-check.md.
-- M5 DONE M5_COMMIT: native-plan under60 lines covers TWA, wrapper/RN, owner accounts/fees/build options/review risk; README/AGENTS/acceptance current; no native build.
-- Verification: build, lint, typecheck, unit and E2E passed at each milestone; final delivery repeats all five. Normal screenshot writes preserve reviewed evidence.
+- M5 DONE 17540e1: native-plan under60 lines covers TWA, wrapper/RN, owner accounts/fees/build options/review risk; README/AGENTS/acceptance current; no native build.
+- Verification: build, lint, typecheck, 146 unit tests and 36 E2E pass at completion; all five repeat on the final delivery commit. Normal screenshot writes preserve reviewed evidence.
 - Decisions: no new dependency; existing Next sharp/ws and TypeScript reused. Static Next bootstrap needs unsafe-inline; production excludes unsafe-eval. No model substitution or automatic reconnect.
 - Removed: no user-facing feature/copy removed in this run. Pause no longer retains mic tracks; redundant initial audio-unlock await removed.
 - Limits: desktop installability is not phone acceptance; Android prompt timing is browser-controlled; OS status bars/permissions/mic indicators remain; first-visit offline is impossible; worker updates wait for all old clients; embedded-browser detection is heuristic.
