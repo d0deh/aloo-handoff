@@ -25,5 +25,5 @@ export async function readRequestBody(request: NextRequest): Promise<unknown> {
 }
 export function errorResponse(error: unknown) {
   const known = error instanceof SessionError;
-  return NextResponse.json({ error: known ? error.code : 'connection_failed' }, { status: known ? error.status : 502, headers: { ...noStore, ...(known && error.status === 429 ? { 'Retry-After': '600' } : {}) } });
+  return NextResponse.json({ error: known ? error.code : 'connection_failed' }, { status: known ? error.status : 502, headers: { ...noStore, ...(known && error.status === 429 ? { 'Retry-After': error.code === 'global_access_rate_limited' ? '3600' : '600' } : {}) } });
 }

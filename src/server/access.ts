@@ -69,6 +69,7 @@ export function rateStore(): RateLimitStore {
   return url && token ? new RedisRateLimitStore(url, token) : memory;
 }
 export async function limitAccess(request: NextRequest, store = rateStore()) {
+  if (!await store.take('access:global', 60, 3600)) throw new SessionError('global_access_rate_limited', 429);
   if (!await store.take(`access:${clientKey(request)}`, 6, 600)) throw new SessionError('rate_limited', 429);
 }
 export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now()) {

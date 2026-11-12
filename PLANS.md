@@ -32,3 +32,9 @@ Work locally on `codex/tarjimak`. No push, deployment, account changes, paid ser
 
 ## External acceptance pending
 Provider keys/live protocol, translation quality and physical iOS/Android verification require the owner. Automated fixtures do not establish those results.
+
+## Follow-up — Unattended cost guard and access hardening
+- [x] Add independent ten-minute screen-interaction guard in both modes and five-empty-turn Auto pause; localized idle notices and fake-clock regressions including repeated VAD.
+- [x] Authenticate session requests before reading/parsing the body; invalid unauthenticated body regression.
+- [x] Cap global access attempts at 60/hour using the same store, with 429/retry hint and multi-IP/reset regressions.
+- [x] Build, lint, typecheck, 92 unit and 19 E2E pass; report appended; one local commit, no push/deploy. Repeat all five on the final commit before delivery.

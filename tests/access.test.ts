@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitMint, rateStore, signAccess, validAccess } from '../src/server/access';
+import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitAccess, limitMint, rateStore, signAccess, validAccess } from '../src/server/access';
 import { POST as access } from '../src/app/api/access/route';
 import { POST as session } from '../src/app/api/session/route';
 import { checkRequest } from '../src/server/http';
@@ -31,6 +31,18 @@ describe('tester gate', () => {
     expect(validAccess(signAccess('pass', now + 100000), 'pass', now)).toBe(false);
     expect(equalSecret('short', 'different-length')).toBe(false);
   });
+  it('rejects unauthenticated invalid bodies before reading or validating them', async () => {
+    vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
+    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
+    for (const body of ['{broken', JSON.stringify({ provider: 'invalid' })]) {
+      const req = new NextRequest('https://test.example/api/session', { method: 'POST', headers: { origin: 'https://test.example', 'content-type': 'application/json' }, body });
+      const response = await session(req);
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: 'tester_access_required' });
+      expect(req.bodyUsed).toBe(false);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it('exchanges a passcode for an HttpOnly Secure Strict cookie and rate limits guesses', async () => {
     vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
     const response = await access(request('access', { passcode: 'fixture-pass' }));
@@ -43,6 +55,44 @@ describe('tester gate', () => {
     expect(limited.status).toBe(429); expect(limited.headers.get('retry-after')).toBe('600');
   });
 });
+describe('global access attempts', () => {
+  it('caps different IPs at sixty attempts and resets after one hour', async () => {
+    vi.stubEnv('VERCEL', '1');
+    let now = 0; const store = new MemoryRateLimitStore(() => now);
+    const req = (index: number) => {
+      const value = request('access', { passcode: 'wrong' });
+      value.headers.set('x-vercel-forwarded-for', `192.0.2.${index}`);
+      return value;
+    };
+    const attempts = await Promise.allSettled(Array.from({ length: 61 }, (_, index) => limitAccess(req(index), store)));
+    expect(attempts.filter(result => result.status === 'fulfilled')).toHaveLength(60);
+    expect(attempts[60]).toMatchObject({ status: 'rejected', reason: { code: 'global_access_rate_limited', status: 429 } });
+    now = 3599999;
+    await expect(limitAccess(req(100), store)).rejects.toMatchObject({ status: 429 });
+    now = 3600000;
+    await expect(limitAccess(req(100), store)).resolves.toBeUndefined();
+  });
+  it('also counts guesses already rejected by the per-IP cap', async () => {
+    const store = new MemoryRateLimitStore(); const req = request('access', { passcode: 'wrong' });
+    for (let index = 0; index < 60; index++) {
+      try { await limitAccess(req, store); } catch (error) { expect(error).toMatchObject({ code: 'rate_limited', status: 429 }); }
+    }
+    await expect(limitAccess(req, store)).rejects.toMatchObject({ code: 'global_access_rate_limited', status: 429 });
+  });
+  it('returns HTTP 429 and an hour retry hint when the shared global counter denies access', async () => {
+    vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fixture.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'fixture-token');
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: 0 })));
+    vi.stubGlobal('fetch', fetcher);
+    const response = await access(request('access', { passcode: 'fixture-pass' }));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: 'global_access_rate_limited' });
+    expect(response.headers.get('retry-after')).toBe('3600');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).slice(2)).toEqual([1, 'tarjimak:access:global', 1, 60, 3600]);
+  });
+});
+
 describe('mint limits', () => {
   it('atomically allows six credential mints per IP and resets after ten minutes', async () => {
     let now = 0; const store = new MemoryRateLimitStore(() => now);

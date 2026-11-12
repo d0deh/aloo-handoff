@@ -39,3 +39,14 @@
 - Run authenticated provider checks, including Gemini setup/transcription constraints and exact Mandarin languageCode; measure speech quality, late output, latency and billing.
 - Verify real iOS Safari and Android Chrome: joined RTL Arabic in rotated half, permission/unlock, interruption, echo, loudness, replay/mute, Wake Lock and installed-PWA behavior.
 - Review and authorize any future push/deployment separately; existing hosted builds were not updated.
+
+
+## Follow-up — Cost guard and access hardening (12 November 2026)
+- Fixed: ten-minute screen-interaction deadline in both modes, independent of turn/idle/VAD timers; pause closes provider sessions and Resume is explicit.
+- Fixed: five consecutive empty Auto turns pause; translated text/audio resets the streak, including muted or unresolved output. Empty noise turns retry up to four times; ambiguous output retains its existing manual fallback.
+- Fixed: session authorization runs before body consumption/pair parsing; unauthenticated invalid JSON/pairs return 401 without reading the body.
+- Fixed: global access cap 60/hour across IPs, before per-IP filtering, via existing memory/Redis store; global 429 advertises 3600 seconds, per-IP 600, with matching bilingual UI.
+- Decisions: pointer down/up, keyboard and accessible clicks anywhere in conversation count as interaction; provider events never do. Resume resets the interaction deadline/streak. All inactivity pauses show each participant a native notice.
+- Regression evidence: old code failed the new no-touch/no-output and access tests; review caught and tests reproduced unresolved-output miscount before correction.
+- Verification: build, lint, typecheck, 92 unit and 19 Chromium E2E pass; all five repeat on the final commit before delivery. Browser idle notice inspected; live provider and real-phone checks remain pending.
+- No dependencies or features removed; no provider calls, push or deployment. One local follow-up commit contains this section (git log -1 -- docs/run-report.md).

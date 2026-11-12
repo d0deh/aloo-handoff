@@ -8,7 +8,7 @@ import { messageFor } from '@/core/messages';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
-type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
 function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'|'settings'|'controller'> & {side:Side}) {
   const language=languages.find(value=>value.code===settings[side])!;
   const copy=panelCopy[language.code];
@@ -23,9 +23,10 @@ function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
     <div className="speaker-top"><span>{language.native}</span><span className="microphone-indicator" aria-label={listening?copy.mic:copy.micOff}><Icon name={listening?'mic':'mic-off'}/></span><span className="speaker-status sr-only" role="status">{status}</span></div>
     <div className="captions" aria-live="polite" aria-atomic="false" tabIndex={0}>
+      {snapshot.error==='idle'&&<p className="idle-notice" role="status">{copy.idle}</p>}
       {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}</p>}
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}</p>}
-      {!own&&!incoming&&<p className="processing-notice">{copy.notice}</p>}
+      {!own&&!incoming&&snapshot.error!=='idle'&&<p className="processing-notice">{copy.notice}</p>}
     </div>
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} disabled={blocked} aria-label={`${copy.hold} · ${language.native}`}
       onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);controller.hold(side);}}
@@ -39,11 +40,11 @@ function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'
 export function ConversationView({snapshot,settings,locale,controller,onEnd,onResume,onReconnect,onManual}:Props) {
   const ar=locale==='ar';
   const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',continue:'متابعة',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use hold to talk',continue:'Continue',home:'Home',mic:'Microphone live',off:'Microphone off'};
-  const issue=snapshot.error??snapshot.fallback;
+  const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
   const needsHome=issue==='tester_access_required'||issue==='rate_limited'||issue==='daily_budget_exhausted';
   const action=needsHome?onEnd:snapshot.phase==='paused'?onResume:snapshot.phase==='error'?onReconnect:onManual;
   const actionLabel=needsHome?labels.home:snapshot.phase==='paused'?labels.resume:snapshot.phase==='error'?labels.reconnect:snapshot.fallback==='long_utterance'?labels.continue:labels.manual;
-  return <main className="conversation" dir={ar?'rtl':'ltr'}>
+  return <main className="conversation" onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
     <Speaker side="b" snapshot={snapshot} settings={settings} controller={controller}/>
     <div className="conversation-center">
       {issue&&<div className="session-message" role="status"><p>{messageFor(issue,locale)}</p><button onClick={action}>{actionLabel}</button></div>}

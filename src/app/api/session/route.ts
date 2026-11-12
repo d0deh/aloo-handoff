@@ -8,8 +8,8 @@ export const maxDuration = 30;
 export async function POST(request: NextRequest) {
   try {
     checkRequest(request);
-    const { provider, a, b } = parsePair(await readRequestBody(request));
     requireAccess(request);
+    const { provider, a, b } = parsePair(await readRequestBody(request));
     const key = provider === 'openai' ? process.env.OPENAI_API_KEY : process.env.GEMINI_API_KEY;
     if (!key) throw new SessionError('provider_not_configured', 503);
     await limitMint(request);

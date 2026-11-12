@@ -235,3 +235,78 @@ describe('automatic turns and direction confidence',()=>{
     expect(audio.playCalls).toHaveLength(0);expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(audio.closed).toBe(true);controller.end();
   });
 });
+
+
+describe('unattended session cost guards',()=>{
+  async function autoTurn(f:ReturnType<typeof make>, output:'none'|'audio'|'text'='none', known=true) {
+    f.audio.frameHandler(frame());
+    if(known)f.sessions.a.at(-1)!.source({text:'noise',language:'ar'});
+    if(output==='audio')f.sessions.a.at(-1)!.audio(frame());
+    if(output==='text')f.sessions.a.at(-1)!.text({text:'translation'});
+    await vi.advanceTimersByTimeAsync(600);f.audio.frameHandler(frame(0));
+    if(output==='audio'){f.sessions.a.at(-1)!.done();f.audio.drainHandler();await vi.advanceTimersByTimeAsync(1150);}
+    else await vi.advanceTimersByTimeAsync(12000);
+  }
+  it.each(['hold','auto'] as const)('pauses %s after ten minutes without touch even while turns keep firing',async mode=>{
+    const f=make({mode});await f.controller.start();
+    for(let index=0;index<10;index++){
+      const start=Date.now();
+      if(mode==='auto')await autoTurn(f,'audio');
+      else {f.controller.hold('a');f.audio.frameHandler(frame());f.sessions.a[0].audio(frame());f.controller.release('a');await settle(f.audio);}
+      await vi.advanceTimersByTimeAsync(59999-(Date.now()-start));
+    }
+    expect(f.controller.getSnapshot().phase).toBe('ready');
+    // A new VAD/hold turn cannot extend the independent touch deadline.
+    if(mode==='hold')f.controller.hold('a');f.audio.frameHandler(frame());
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'paused',error:'idle',micLive:false});
+    expect(f.sessions.a[0].stop).toHaveBeenCalledOnce();expect(f.sessions.b[0].stop).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(600000);expect(f.getCredentials).toHaveBeenCalledTimes(1);
+    await f.controller.resume();expect(f.controller.getSnapshot().phase).toBe('ready');expect(f.getCredentials).toHaveBeenCalledTimes(2);
+    f.controller.end();expect(vi.getTimerCount()).toBe(0);
+  });
+  it('only explicit interaction extends the touch deadline and cannot resume a paused session',async()=>{
+    const f=make({mode:'auto'});await f.controller.start();
+    for(let index=0;index<9;index++){await autoTurn(f,'audio');await vi.advanceTimersByTimeAsync(58000);}
+    f.controller.recordInteraction();const touched=Date.now();
+    while(Date.now()<touched+599999){await autoTurn(f,'audio');await vi.advanceTimersByTimeAsync(Math.min(58000,touched+599999-Date.now()));}
+    expect(f.controller.getSnapshot().phase).toBe('ready');
+    await vi.advanceTimersByTimeAsync(1);expect(f.controller.getSnapshot()).toMatchObject({phase:'paused',error:'idle'});
+    f.controller.recordInteraction();await vi.advanceTimersByTimeAsync(600000);
+    expect(f.getCredentials).toHaveBeenCalledTimes(1);expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+  it.each([true,false])('pauses on exactly five empty Auto turns (known direction: %s)',async known=>{
+    const f=make({mode:'auto'});await f.controller.start();
+    for(let index=0;index<4;index++){await autoTurn(f,'none',known);expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',micLive:true,error:null});}
+    await autoTurn(f,'none',known);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'paused',micLive:false,error:'idle'});
+    expect(f.metrics).toHaveLength(5);expect(f.metrics.every(metric=>metric.outcome==='no_output')).toBe(true);
+    expect(f.sessions.a[0].stop).toHaveBeenCalledOnce();
+    await f.controller.resume();await autoTurn(f,'none',known);expect(f.controller.getSnapshot().phase).toBe('ready');f.controller.end();
+  });
+  it('translated output breaks the empty-turn streak, including muted audio',async()=>{
+    const f=make({mode:'auto'});await f.controller.start();f.controller.setMuted(true);
+    for(let index=0;index<4;index++)await autoTurn(f);
+    await autoTurn(f,'audio');
+    for(let index=0;index<4;index++){await autoTurn(f);expect(f.controller.getSnapshot().phase).toBe('ready');}
+    await autoTurn(f);expect(f.controller.getSnapshot().phase).toBe('paused');f.controller.end();
+  });
+  it.each(['audio','text'] as const)('preserves the ambiguity fallback when an unresolved turn contains translated %s',async output=>{
+    const f=make({mode:'auto'});await f.controller.start();
+    for(let index=0;index<4;index++)await autoTurn(f);
+    await autoTurn(f,output,false);await vi.advanceTimersByTimeAsync(12000);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',fallback:'ambiguous_direction',error:null,micLive:false});
+    expect(f.audio.playCalls).toHaveLength(0);f.controller.end();
+  });
+  it('translated text counts as output, while retaining the existing missing-audio fallback',async()=>{
+    const f=make({mode:'auto'});await f.controller.start();
+    for(let index=0;index<4;index++)await autoTurn(f);
+    await autoTurn(f,'text');expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',fallback:'no_translation'});f.controller.end();
+  });
+  it('does not apply the five-empty-turn guard to Hold mode and clears timers on failure',async()=>{
+    const f=make();await f.controller.start();
+    for(let index=0;index<5;index++){f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(12500);}
+    expect(f.controller.getSnapshot().phase).toBe('ready');f.sessions.a[0].error('connection_lost');
+    expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+});

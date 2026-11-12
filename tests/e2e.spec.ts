@@ -61,10 +61,11 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
   await page.route('**/api/session', async route => {
     const settings = route.request().postDataJSON() as { a: string; b: string; provider: string };
     requests++;
+    const clientNow=await page.evaluate(()=>Date.now());
     const credential = (target: string) => {
       const token = `auth_tokens/fixture-${requests}-${target}`;
       credentials.set(token, target);
-      return { token, target, expiresAt: Date.now() + 60_000 };
+      return { token, target, expiresAt: clientNow + 60_000 };
     };
     await route.fulfill({ json: { toA: credential(settings.a), toB: credential(settings.b) } });
   });
@@ -438,4 +439,37 @@ test('custom not found screen contains Arabic and English and returns Home',asyn
   await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   if(process.env.UPDATE_QA==='1'||!existsSync('docs/qa/overhaul/not-found.png'))await page.screenshot({path:'docs/qa/overhaul/not-found.png'});
   await page.getByRole('link',{name:'الرئيسية / Home',exact:true}).click();await expect(page.locator('.home')).toBeVisible();
+});
+
+
+test('idle pause shows each participant a native notice and resumes only on demand',async({page})=>{
+  await page.clock.install();
+  const fixture=await installFixture(page);await startEnglish(page);
+  await page.clock.fastForward(180000);
+  await expect(page.getByTestId('speaker-a').locator('.idle-notice')).toHaveText('توقفت المحادثة لعدم النشاط. اضغط متابعة.');
+  await expect(page.getByTestId('speaker-b').locator('.idle-notice')).toHaveText('Paused due to inactivity. Tap Resume.');
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  await expect(page.locator('.session-message')).toHaveCount(0);
+  await page.screenshot({path:'test-results/idle-notice.png'});
+  await page.clock.fastForward(600000);expect(fixture.requests).toBe(1);
+  await page.getByRole('button',{name:'Mute translated audio',exact:true}).click();
+  expect(fixture.requests).toBe(1);await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled();
+  await page.getByRole('button',{name:'Resume',exact:true}).click();await ready(page);
+  expect(fixture.requests).toBe(2);await expect(page.locator('.idle-notice')).toHaveCount(0);
+  await page.getByRole('button',{name:'End',exact:true}).click();
+});
+
+test('tester gate distinguishes hourly global exhaustion from the per-IP wait',async({page})=>{
+  await page.route('**/api/access',route=>route.request().method()==='GET'?route.fulfill({json:{access:false}}):route.fulfill({status:429,headers:{'Retry-After':'3600'},json:{error:'global_access_rate_limited'}}));
+  await page.goto('/');await page.getByRole('button',{name:'English',exact:true}).click();
+  await page.getByRole('button',{name:'Start conversation',exact:true}).click();
+  await page.getByLabel('Passcode',{exact:true}).fill('fixture-only');
+  await page.getByRole('button',{name:'Continue',exact:true}).click();
+  await expect(page.locator('form').getByRole('alert')).toHaveText('Access attempt limit reached. Try in one hour.');
+  await page.getByRole('button',{name:'Go back',exact:true}).click();
+  await page.getByRole('button',{name:'العربية',exact:true}).click();
+  await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();
+  await page.getByLabel('رمز الدخول',{exact:true}).fill('fixture-only');
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  await expect(page.locator('form').getByRole('alert')).toHaveText('بلغنا حد محاولات الدخول. حاول بعد ساعة.');
 });

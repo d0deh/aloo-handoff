@@ -70,6 +70,8 @@ const LATE_OUTPUT_GUARD_MS = 800;
 const NO_OUTPUT_MS = 12000;
 const MAX_AUTO_TURN_MS = 20000;
 const MAX_HOLD_TURN_MS = 60000;
+const NO_INTERACTION_MS = 10 * 60 * 1000;
+const MAX_EMPTY_AUTO_TURNS = 5;
 
 /** No network, storage, DOM or React dependency: deterministic turn/audio state machine. */
 export class ConversationController {
@@ -83,6 +85,8 @@ export class ConversationController {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private safetyTimer: ReturnType<typeof setTimeout> | null = null;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private interactionTimer: ReturnType<typeof setTimeout> | null = null;
+  private emptyAutoTurns = 0;
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
   private initialized = false;
   private initialization: Promise<void> | null = null;
@@ -105,12 +109,23 @@ export class ConversationController {
     this.state = {...this.state, ...patch};
     if (patch.phase && (previous !== patch.phase || !this.idleTimer)) {
       if (this.idleTimer) clearTimeout(this.idleTimer);
-      this.idleTimer = patch.phase === 'ready' ? setTimeout(() => { if (this.state.phase === 'ready' && !this.turn) this.pause(); }, 180000) : null;
+      this.idleTimer = patch.phase === 'ready' ? setTimeout(() => { if (this.state.phase === 'ready' && !this.turn) this.pause('idle'); }, 180000) : null;
+    }
+    if (patch.phase === 'paused' || patch.phase === 'ended' || patch.phase === 'error') {
+      if (this.interactionTimer) clearTimeout(this.interactionTimer);
+      this.interactionTimer = null;
     }
     for (const callback of this.listeners) callback(this.state);
   }
   private capture(enabled: boolean) { this.options.audio.setCapture(enabled); if (this.state.micLive !== enabled) this.update({micLive:enabled}); }
   private clearTimers() { if (this.timer) clearTimeout(this.timer); if (this.safetyTimer) clearTimeout(this.safetyTimer); if (this.releaseTimer) clearTimeout(this.releaseTimer); this.timer = this.safetyTimer = this.releaseTimer = null; }
+
+  /** Called by the host only for screen interaction, never by VAD/provider events. */
+  recordInteraction() {
+    if (this.state.phase === 'paused' || this.state.phase === 'error' || this.state.phase === 'ended') return;
+    if (this.interactionTimer) clearTimeout(this.interactionTimer);
+    this.interactionTimer = setTimeout(() => this.pause('idle'), NO_INTERACTION_MS);
+  }
 
   async start() { await this.connect(); }
   private async connect() {
@@ -119,6 +134,8 @@ export class ConversationController {
     if (!supportsPair(provider,a,b)) { this.fail('unsupported_pair'); return; }
     const epoch = ++this.epoch;
     this.update({phase:'connecting',error:null});
+    this.emptyAutoTurns = 0;
+    this.recordInteraction();
     this.capture(false);
     try {
       await this.options.audio.unlock();
@@ -329,6 +346,12 @@ export class ConversationController {
     this.timer = setTimeout(() => {
       if (this.turn !== turn) return;
       if (turn.playing) return;
+      // Noise can produce neither a direction nor a translation. Retry only a
+      // bounded number of empty Auto turns; ambiguous output still needs a user.
+      if (turn.mode === 'auto' && !hasTranslatedOutput(turn)) {
+        this.complete('no_output');
+        return;
+      }
       if (!turn.side) { this.rejectAmbiguous(); return; }
       if (!turn.replay.length) { if (turn.mode === 'auto') this.update({fallback:'no_translation'}); this.complete('no_output'); this.update({error:'no_translation'}); return; }
       this.complete('completed');
@@ -363,6 +386,13 @@ export class ConversationController {
     }
     this.turn = null;
     this.frameHistory = [];
+    if (turn?.mode === 'auto' && allowCapture && outcome !== 'cancelled' && outcome !== 'error') {
+      this.emptyAutoTurns = hasTranslatedOutput(turn) ? 0 : this.emptyAutoTurns + 1;
+      if (this.emptyAutoTurns >= MAX_EMPTY_AUTO_TURNS) {
+        this.pause('idle');
+        return;
+      }
+    }
     const ready = () => { this.update({phase:'ready',activeSide:null,speakingSide:null,canReplay:!!this.lastReplay}); if (allowCapture) this.enableIdleCapture(); };
     if (outcome === 'completed' && allowCapture) {
       // Continuous provider streams do not carry our utterance IDs. Keep both
@@ -382,7 +412,7 @@ export class ConversationController {
     this.complete('cancelled',false);
     for (const session of Object.values(this.providers)) session.stop();
     this.providers = {};
-    this.update({phase:'paused',micLive:false,error:reason,fallback:this.state.fallback === 'paused' ? null : this.state.fallback});
+    this.update({phase:'paused',micLive:false,error:reason,fallback:reason === 'idle' || this.state.fallback === 'paused' ? null : this.state.fallback});
   }
   async resume() { if (this.state.phase === 'paused') await this.connect(); }
   replay() {
@@ -438,6 +468,10 @@ export class ConversationController {
   }
 }
 
+function hasTranslatedOutput(turn: Turn) {
+  const hasOutput = (side: Side) => !!turn.translated[side].trim() || turn.firstReceived[side] !== null;
+  return turn.side ? hasOutput(turn.side) : sides.some(hasOutput);
+}
 function rms(samples: Float32Array) { let energy = 0; for (const sample of samples) energy += sample * sample; return Math.sqrt(energy / Math.max(1,samples.length)); }
 function script(language: Language) { return language === 'zh' ? 'han' : language === 'hi' ? 'devanagari' : language === 'bn' ? 'bengali' : language === 'ar' || language === 'ur' ? 'arabic' : 'latin'; }
 function inferDistinctLanguage(text: string, a: Language, b: Language): Language | undefined {

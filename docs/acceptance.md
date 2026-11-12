@@ -35,3 +35,12 @@ The generated concept informed layout/color/mood only. All shipped UI text is re
 - Test real iOS Safari and Android Chrome: rotated joined Arabic/RTL, microphone permissions, audio unlock/loudness, interruptions, echo, mute/replay, backgrounding, Wake Lock and installed-PWA behavior. Real-phone verification remains pending as requested.
 
 No production latency, live translation quality or physical acoustic acceptance is inferred from fixtures. Review minor findings outside the requested C/S scope separately before a wider release.
+
+
+## Follow-up: unattended cost and access hardening
+
+The independent ten-minute no-interaction guard is fake-clock tested in Hold and Auto, including repeated noise/VAD turns and expiry mid-turn. Tests verify touch resets, paused/ended/error cleanup, explicit fresh-session Resume, exactly five empty Auto turns with/without known direction, translated-output counter resets and preservation of unresolved-output fallbacks. Browser tests verify Arabic/English panel idle notices and Resume, plus bilingual hourly rate-limit copy. The idle screenshot was visually inspected locally; it is not phone evidence.
+
+Session regressions assert malformed unauthenticated JSON/pairs return 401 without consuming the body. Access tests cover 61 concurrent attempts across distinct IPs (60 allowed), hour-boundary reset, counting per-IP-rejected attempts globally and a mocked Redis global denial returning HTTP 429/Retry-After 3600. No real Redis service or provider was contacted. Shared enforcement still requires both Redis settings.
+
+Verification: build, lint, strict TypeScript, 92 unit tests and 19 Chromium E2E pass. All five repeat on the final commit before delivery; one local commit only, no push/deployment.
