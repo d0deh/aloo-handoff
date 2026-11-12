@@ -22,7 +22,7 @@ export function parseArguments(args) {
     if (!options.diagnostic || !experiments.has(options.experiment) || options.source !== 'en' ||
       (options.experiment === 'target-control' ? !['es','fr'].includes(options.target) : options.experiment === 'long-speech' ? !['ar','zh'].includes(options.target) : options.target !== 'ar')) throw new Error('invalid_arguments');
   }
-  if (options.saveSpeech && (options.fixture || !options.diagnostic || options.experiment !== 'long-speech' || options.source !== 'en' || !['ar','zh'].includes(options.target))) throw new Error('invalid_arguments');
+  if (options.saveSpeech && (options.fixture || !options.diagnostic || (options.experiment && options.experiment !== 'long-speech') || options.source !== 'en' || !['ar','zh'].includes(options.target))) throw new Error('invalid_arguments');
   return options;
 }
 

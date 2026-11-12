@@ -1,13 +1,19 @@
-import {afterEach,expect,it} from 'vitest';
-import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
+import {afterEach,expect,it,vi} from 'vitest';
+import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync,renameSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {acquireTaskLease,initializeTaskBudget,readTaskBudget,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
+vi.mock('node:fs',async importOriginal=>{
+ const actual=await importOriginal<typeof import('node:fs')>();
+ return {...actual,renameSync:vi.fn(actual.renameSync)};
+});
+const actualFs=await vi.importActual<typeof import('node:fs')>('node:fs');
 const directories:string[]=[];
 function ledger(){const directory=mkdtempSync(join(tmpdir(),'tarjimak-budget-test-'));directories.push(directory);return join(directory,'ledger.json');}
 afterEach(()=>{
+ vi.mocked(renameSync).mockReset().mockImplementation(actualFs.renameSync);
  const temporary=resolve(tmpdir())+sep;
  for(const directory of directories){if(!resolve(directory).startsWith(temporary))throw new Error('test cleanup outside temporary directory');rmSync(directory,{recursive:true,force:true});}
  directories.length=0;
@@ -72,4 +78,51 @@ it('refuses unfinished crash entries and invalid finishes without refunding a re
  expect(()=>lease.finish(id+1)).toThrow('budget_invalid_finish');expect(readTaskBudget(path).used).toBe(1);
  lease.finish(id);lease.release();const data=JSON.parse(readFileSync(path,'utf8'));data.entries[0].outcome='reserved';delete data.entries[0].finishedAt;writeFileSync(path,JSON.stringify(data));
  expect(()=>acquireTaskLease(path)).toThrow('budget_incomplete');expect(readTaskBudget(path).used).toBe(1);
+});
+it.runIf(process.platform==='win32')('retries only the same temporary file after transient Windows replacement contention',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
+ const denied=()=>{throw Object.assign(new Error('fixture storage failure'),{code:'EPERM'});};
+ vi.mocked(renameSync).mockImplementationOnce(denied).mockImplementationOnce(denied);
+ const id=lease.reserve('transient');
+ expect(id).toBe(1);expect(readTaskBudget(path).used).toBe(1);
+ expect(renameSync).toHaveBeenCalledTimes(3);
+ expect(new Set(vi.mocked(renameSync).mock.calls.map(call=>call[0])).size).toBe(1);
+ lease.finish(id);lease.release();
+ expect(readdirSync(resolve(path,'..'))).toEqual(['ledger.json']);
+});
+it('fails closed after permanent replacement failure with the old ledger and no leaked temporary file',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const before=readFileSync(path,'utf8');
+ vi.mocked(renameSync).mockImplementation(()=>{throw Object.assign(new Error('fixture storage failure'),{code:'EPERM'});});
+ expect(()=>lease.reserve('blocked')).toThrow('budget_storage_error');
+ expect(renameSync).toHaveBeenCalledTimes(process.platform==='win32'?5:1);
+ expect(readFileSync(path,'utf8')).toBe(before);expect(readTaskBudget(path).used).toBe(0);
+ expect(readdirSync(resolve(path,'..')).sort()).toEqual(['ledger.json','ledger.json.lock']);
+ lease.release();expect(existsSync(path+'.lock')).toBe(false);
+});
+it.runIf(process.platform==='win32')('rechecks ownership and ledger contents before a replacement retry',()=>{
+ for(const changed of ['owner','ledger']){
+  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const before=readFileSync(path,'utf8');
+  vi.mocked(renameSync).mockClear().mockImplementationOnce(()=>{
+   if(changed==='owner'){
+    const lock=JSON.parse(readFileSync(path+'.lock','utf8'));writeFileSync(path+'.lock',JSON.stringify({...lock,owner:'changed-owner'}));
+   }else{
+    const value=JSON.parse(before);writeFileSync(path,JSON.stringify({...value,scope:'changed-scope'}));
+   }
+   throw Object.assign(new Error('fixture storage failure'),{code:'EPERM'});
+  });
+  expect(()=>lease.reserve('changed')).toThrow('budget_storage_error');
+  expect(renameSync).toHaveBeenCalledTimes(1);expect(existsSync(path+'.lock')).toBe(true);
+  expect(readdirSync(resolve(path,'..')).sort()).toEqual(['ledger.json','ledger.json.lock']);
+  if(changed==='owner')expect(readFileSync(path,'utf8')).toBe(before);
+ }
+});
+it('keeps a consumed reservation and exclusive lease when finishing cannot replace the ledger',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const id=lease.reserve('already-consumed');
+ const before=readFileSync(path,'utf8');
+ vi.mocked(renameSync).mockClear().mockImplementation(()=>{throw Object.assign(new Error('fixture disk full'),{code:'ENOSPC'});});
+ expect(()=>lease.finish(id)).toThrow('budget_storage_error');expect(renameSync).toHaveBeenCalledTimes(1);
+ expect(readFileSync(path,'utf8')).toBe(before);expect(readTaskBudget(path).used).toBe(1);
+ expect(()=>lease.reserve('must-not-continue')).toThrow('budget_session_active');
+ expect(()=>acquireTaskLease(path)).toThrow('budget_lease_busy');
+ expect(readdirSync(resolve(path,'..')).sort()).toEqual(['ledger.json','ledger.json.lock']);
 });

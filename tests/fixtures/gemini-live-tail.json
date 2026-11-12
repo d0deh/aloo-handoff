@@ -1,0 +1,15 @@
+{
+  "description": "Sanitized representative Gemini Live output sequence: captions, speech, an interior pause, quiet PCM, then continuing exact-zero frames.",
+  "provenance": "Based on LIVE_FIX diagnostics observing 250 ms output packets and indefinite terminal zeros. Timings are normalized; this is not a literal recording.",
+  "containsRecordedAudio": false,
+  "sampleRate": 24000,
+  "samplesPerPacket": 6000,
+  "events": [
+    { "atMs": 0, "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "$zero" } }] } } },
+    { "atMs": 250, "serverContent": { "inputTranscription": { "text": "fixture source", "languageCode": "en" }, "outputTranscription": { "text": "fixture translation", "languageCode": "ar" }, "modelTurn": { "parts": [{ "inlineData": { "data": "$speech" } }] } } },
+    { "atMs": 500, "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "$zero" } }] } } },
+    { "atMs": 750, "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "$zero" } }] } } },
+    { "atMs": 1000, "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "$quiet" } }] } } },
+    { "atMs": 1250, "repeat": 32, "everyMs": 250, "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "data": "$zero" } }] } } }
+  ]
+}

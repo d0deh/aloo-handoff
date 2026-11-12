@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Experiment, type Speech } from '../scripts/live-check-runner';
+import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, resolveFixtureMode, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Experiment, type Speech } from '../scripts/live-check-runner';
 import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import { parseArguments } from '../scripts/live-check.mjs';
 import type { TaskLease } from '../scripts/live-budget';
@@ -161,7 +161,7 @@ describe('credential-free live harness', () => {
         expect(rejected.stderr).not.toContain('env file touched'); expect(rejected.stdout).toBe('');
       }
       const before = readFileSync('docs/live-check.md', 'utf8');
-      const fixture = spawnSync(process.execPath, ['--import', pathToFileURL(guard).href, 'scripts/live-check.mjs', '--fixture', '--report', destination], { cwd: process.cwd(), encoding: 'utf8', timeout: 10_000 });
+      const fixture = spawnSync(process.execPath, ['--import', pathToFileURL(guard).href, 'scripts/live-check.mjs', '--fixture', '--report', destination], { cwd: process.cwd(), encoding: 'utf8', timeout: 20_000 });
       expect(fixture.status, fixture.stderr).toBe(0);
       const report = readFileSync(destination, 'utf8');
       expect(report).toContain('Mode: **fixture**'); expect(report).toContain('Sessions attempted: 6/12');
@@ -172,7 +172,7 @@ describe('credential-free live harness', () => {
       if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-harness-test-')) throw new Error('unsafe_temp_cleanup');
       rmSync(target, { recursive: true, force: true });
     }
-  }, 15_000);
+  }, 25_000);
 
   it('does not count output before sample input and fails audio-only output', async () => {
     vi.useFakeTimers();
@@ -338,12 +338,13 @@ describe('credential-free live harness', () => {
       return { attempt: report.attempts[0], packets };
     };
     const baseline = await evidence();
-    expect(baseline.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 12000, drainElapsedMs: 12000 });
+    expect(baseline.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, wireAudioSentMs: 2200, providerPaddingMs: 2000,
+      endInputCalledAtMs: 200, endInputAtMs: 2200, endInput: 'sent', drainLimitMs: 12000, drainElapsedMs: 12000 });
     const long = await evidence('long-speech');
     expect(long.attempt.sample.file).toBe('en-long.wav');
     expect(long.attempt.inputPattern).toMatchObject({ speechSentMs: 7000, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 12000 });
     const trailing = await evidence('trailing-silence');
-    expect(trailing.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 2000, endInput: 'sent', drainLimitMs: 12000 });
+    expect(trailing.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 2000, wireAudioSentMs: 2200, providerPaddingMs: 0, endInput: 'sent', drainLimitMs: 12000 });
     expect(trailing.attempt.inputPattern.endInputAtMs! - trailing.attempt.inputPattern.speechEndedAtMs!).toBe(2000);
     const tailAudio = trailing.packets.filter(packet => packet.value.realtimeInput?.audio).slice(2);
     expect(tailAudio).toHaveLength(20);
@@ -405,7 +406,7 @@ describe('credential-free live harness', () => {
     expect(attempt.firstAudioMs).toBe(0);
   });
 
-  it.each(['speech-then-zero','only-zero','low-noise'] as const)('measures %s without logging PCM and distinguishes observed output from completion', async mode => {
+  it.each(['speech-then-zero','continuous-speech','only-zero','low-noise'] as const)('measures %s without logging PCM and distinguishes filtered silence from completion', async mode => {
     vi.useFakeTimers();
     const socketFactory: CheckOptions['socketFactory'] = () => {
       let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
@@ -419,25 +420,30 @@ describe('credential-free live harness', () => {
         if ((value as { setup?: unknown }).setup) { handlers?.message({ setupComplete: {} }); return; }
         if (!emitted) {
           emitted = true;
-          sendAudio(mode === 'speech-then-zero' ? 0.05 : mode === 'low-noise' ? 0.0005 : 0, true);
-          interval = setInterval(() => sendAudio(mode === 'low-noise' ? 0.0005 : 0),250);
+          sendAudio(mode === 'speech-then-zero' || mode === 'continuous-speech' ? 0.05 : mode === 'low-noise' ? 0.0005 : 0, true);
+          interval = setInterval(() => sendAudio(mode === 'continuous-speech' ? 0.05 : mode === 'low-noise' ? 0.0005 : 0),250);
         }
       }, close: () => { clearInterval(interval); handlers = undefined; } };
     };
     const report = await settle(runLiveCheck(options({ diagnostic: 'audio-measurement', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
       socketFactory, timings: { setup: 100, drain: 1000, quiet: 400, pace: 100 } })));
     const result = report.attempts[0];
-    expect(result.firstAudioMs).toBe(0); expect(result.audioOutput.frameCount).toBe(5); expect(result.audioOutput.durationMs).toBe(50);
-    expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainElapsedMs: 1000 });
+    const frames = mode === 'speech-then-zero' ? 9 : 13;
+    expect(result.firstAudioMs).toBe(0); expect(result.audioOutput.frameCount).toBe(frames); expect(result.audioOutput.durationMs).toBe(frames*10);
+    expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, providerPaddingMs: 2000, endInput: 'sent', drainElapsedMs: mode === 'speech-then-zero' ? 0 : 1000 });
     if (mode === 'speech-then-zero') {
-      expect(result.completion).toBe('output_observed_at_deadline'); expect(result.errors).toEqual([]); expect(checkFailed(report)).toBe(false);
-      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 1, exactZeroFrameCount: 4, firstNonSilentAudioMs: 0, lastNonSilentAudioAtMs: 0, lastNonZeroAtMs: 0 });
+      expect(result.completion).toBe('output_quiet'); expect(result.errors).toEqual([]); expect(checkFailed(report)).toBe(false);
+      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 1, exactZeroFrameCount: 8, deliveredFrameCount: 1, firstNonSilentAudioMs: 0, lastNonSilentAudioAtMs: 0, lastNonZeroAtMs: 0 });
       expect(result.audioOutput.peak).toBeGreaterThan(0.04); expect(result.audioOutput.maxRms).toBeGreaterThan(0.04);
+    } else if (mode === 'continuous-speech') {
+      expect(result.completion).toBe('output_observed_at_deadline'); expect(checkFailed(report)).toBe(false);
+      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 13, exactZeroFrameCount: 0, deliveredFrameCount: 13, lastNonZeroAtMs: 3000 });
     } else {
       expect(result.completion).toBe('drain_timeout'); expect(checkFailed(report)).toBe(true);
       expect(result.audioOutput.nonSilentFrameCount).toBe(0); expect(result.audioOutput.firstNonSilentAudioMs).toBeNull();
-      expect(result.audioOutput.exactZeroFrameCount).toBe(mode === 'only-zero' ? 5 : 0);
-      expect(result.audioOutput.lastNonZeroAtMs).toBe(mode === 'only-zero' ? null : 1000);
+      expect(result.audioOutput.exactZeroFrameCount).toBe(mode === 'only-zero' ? 13 : 0);
+      expect(result.audioOutput.deliveredFrameCount).toBe(mode === 'only-zero' ? 0 : 13);
+      expect(result.audioOutput.lastNonZeroAtMs).toBe(mode === 'only-zero' ? null : 3000);
     }
     const text = renderReport(report);
     expect(text).toContain('full completion was not confirmed');
@@ -466,11 +472,18 @@ describe('credential-free live harness', () => {
     expect(checkFailed(report)).toBe(false);
     expect(renderReport(report)).not.toContain('Fixture translation');
     expect(renderReport(report)).toContain('Explicit sample saving was requested');
+    const shortReport = await settle(runLiveCheck(options({ ...base, experiment: undefined, saveSpeech: true })));
+    expect(shortReport.attempts[0].capture?.status).toBe('saved');
+    expect(save.mock.calls.at(-1)?.[3].sourceFixture).toBe('en.wav');
     await expect(runLiveCheck(options({ ...base, saveSpeech: true, saveTranslatedSpeech: undefined }))).rejects.toThrow('invalid_capture');
     await expect(runLiveCheck(options({ ...base, saveSpeech: true, directions: [{ provider: 'gemini', source: 'ar', target: 'en' }] }))).rejects.toThrow();
     expect(parseArguments(['--diagnostic','capture-zh','--source','en','--target','zh','--experiment','long-speech','--save-speech'])).toMatchObject({ target: 'zh', saveSpeech: true });
     expect(() => parseArguments(['--fixture','--diagnostic','capture','--source','en','--target','ar','--experiment','long-speech','--save-speech'])).toThrow('invalid_arguments');
-    expect(() => parseArguments(['--diagnostic','capture','--source','en','--target','ar','--save-speech'])).toThrow('invalid_arguments');
+    expect(parseArguments(['--diagnostic','capture','--source','en','--target','ar','--save-speech'])).toMatchObject({ saveSpeech: true, source: 'en', target: 'ar' });
+    expect(() => resolveFixtureMode(false,false,true)).toThrow('capture_requires_live_key');
+    expect(() => resolveFixtureMode(true,true,true)).toThrow('capture_requires_live_key');
+    expect(resolveFixtureMode(false,false,false)).toBe(true);
+    expect(resolveFixtureMode(false,true,true)).toBe(false);
   });
 
   it.each(['long-caption','secret-caption','wrong-language','audio-limit','zero-only'] as const)('does not persist rejected capture: %s', async scenario => {
@@ -495,5 +508,56 @@ describe('credential-free live harness', () => {
     expect(report.attempts[0].capture).toEqual({ status: 'not_saved', reason: reasons[scenario] });
     const text = renderReport(report);
     for (const value of ['PRIVATE_SHORT_CAPTION','PRIVATE_SOURCE','SECRET_GEMINI','x'.repeat(401)]) expect(text).not.toContain(value);
+  });
+
+  it.each(['audio','end'] as const)('records only successful wire sends when %s send throws', async failure => {
+    vi.useFakeTimers();
+    const socketFactory: CheckOptions['socketFactory'] = () => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        const event = value as { setup?: unknown; realtimeInput?: { audio?: unknown; audioStreamEnd?: boolean } };
+        if (event.setup) { handlers?.message({ setupComplete: {} }); return; }
+        if ((failure === 'audio' && event.realtimeInput?.audio) || (failure === 'end' && event.realtimeInput?.audioStreamEnd)) throw new Error('connection_lost');
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ diagnostic: 'send-failure', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], socketFactory })));
+    const input = report.attempts[0].inputPattern;
+    expect(input.wireAudioSentMs).toBe(failure === 'audio' ? 0 : 2200);
+    expect(input.providerPaddingMs).toBe(failure === 'audio' ? 0 : 2000);
+    expect(input.endInput).toBe('omitted'); expect(input.endInputAtMs).toBeUndefined();
+    expect(checkFailed(report)).toBe(true);
+  });
+
+  it('waits through a long interior zero pause and captures the resumed complete short sentence', async () => {
+    vi.useFakeTimers();
+    const save = vi.fn<NonNullable<CheckOptions['saveTranslatedSpeech']>>((language, frames, caption, provenance) => {
+      expect(frames.length).toBeGreaterThanOrEqual(3);
+      expect(frames.some(frame => frame.samples.every(sample => sample === 0))).toBe(true);
+      expect(caption).toBe('المدخل قريب');
+      return { file: `${language}-live.wav`, durationSeconds: 4.5,
+        sample: { requestedLanguage: language, spokenLanguage: language, fallback: false, voice: 'fixture', sentence: caption, file: `${language}-live.wav`, provenance } };
+    });
+    const socketFactory: CheckOptions['socketFactory'] = () => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      let emitted = false; let interval: ReturnType<typeof setInterval> | undefined; let resumed: ReturnType<typeof setTimeout> | undefined;
+      const audio = (value: number, text?: string) => handlers?.message({ serverContent: {
+        ...(text ? { inputTranscription: { text: 'PRIVATE_SOURCE', languageCode: 'en' }, outputTranscription: { text, languageCode: 'ar' } } : {}),
+        modelTurn: { parts: [{ inlineData: { data: encodePcm16(new Float32Array(6000).fill(value)), mimeType: 'audio/pcm;rate=24000' } }] },
+      } });
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) { handlers?.message({ setupComplete: {} }); return; }
+        if (emitted) return; emitted = true;
+        audio(0.1,'المدخل ');
+        interval = setInterval(() => audio(0),250);
+        resumed = setTimeout(() => audio(0.1,'قريب'),4000);
+      }, close: () => { clearInterval(interval); clearTimeout(resumed); handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ diagnostic: 'complete-short', saveSpeech: true, saveTranslatedSpeech: save,
+      directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], socketFactory, timings: { setup: 100, drain: 12000, pace: 100 } })));
+    const attempt = report.attempts[0];
+    expect(attempt.audioOutput.nonSilentFrameCount).toBe(2); expect(attempt.audioOutput.lastNonSilentAudioAtMs).toBe(4000);
+    expect(attempt.inputPattern.drainElapsedMs).toBeGreaterThanOrEqual(7800);
+    expect(attempt.completion).toBe('output_quiet'); expect(attempt.capture?.status).toBe('saved'); expect(save).toHaveBeenCalledOnce();
+    expect(renderReport(report)).not.toContain('المدخل قريب'); expect(checkFailed(report)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeminiProvider } from '../src/providers/gemini';
 import { decodeBase64, decodePcm16, encodeBase64, encodePcm16, PcmResampler } from '../src/providers/pcm';
 import type { SessionCredential, SocketTransport } from '../src/providers/types';
+import liveTail from './fixtures/gemini-live-tail.json';
 
 class TestSocket implements SocketTransport {
   url = '';
@@ -28,12 +29,21 @@ async function connect() {
   return { socket, provider };
 }
 
+function sendInput(provider: GeminiProvider) {
+  provider.sendAudio({ samples: new Float32Array(1600).fill(0.25), sampleRate: 16000 });
+}
+
+function audioContent(samples: Float32Array) {
+  return { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: encodePcm16(samples) } }] } };
+}
+
 afterEach(() => vi.useRealTimers());
 
 describe('Gemini protocol', () => {
   it('recognizes generation completion and impending expiry without exposing provider content', async () => {
     const { socket, provider } = await connect(); const done = vi.fn(); const error = vi.fn();
     provider.onTurnEnd(done); provider.onError(error);
+    sendInput(provider);
     socket.receive({ serverContent: { generationComplete: true } }); expect(done).toHaveBeenCalledOnce();
     socket.receive({ goAway: { timeLeft: '30s' } }); expect(error).toHaveBeenCalledWith('session_expired');provider.stop();
   });
@@ -72,6 +82,7 @@ describe('Gemini protocol', () => {
     const { socket, provider } = await connect();
     const source = vi.fn(); const translated = vi.fn(); const audio = vi.fn(); const end = vi.fn();
     provider.onSourceText(source); provider.onTranslatedText(translated); provider.onTranslatedAudio(audio); provider.onTurnEnd(end);
+    sendInput(provider);
     socket.receive({ serverContent: {
       inputTranscription: { text: 'السلام عليكم', languageCode: 'ar-SA' },
       outputTranscription: { text: 'Hello', languageCode: 'en' },
@@ -89,18 +100,162 @@ describe('Gemini protocol', () => {
     provider.stop();
   });
 
-  it('resamples input and flushes a hold only once, then allows another hold', async () => {
+  it('resamples input and paces one two-second tail before ending each hold', async () => {
+    vi.useFakeTimers();
     const { socket, provider } = await connect();
     provider.sendAudio({ samples: new Float32Array(4800).fill(0.5), sampleRate: 48000 });
     const packet = socket.sent[1] as { realtimeInput: { audio: { data: string; mimeType: string } } };
     expect(packet.realtimeInput.audio.mimeType).toBe('audio/pcm;rate=16000');
     expect(decodeBase64(packet.realtimeInput.audio.data)).toHaveLength(3200);
     provider.endInput(); provider.endInput();
-    expect(socket.sent).toHaveLength(3);
-    expect(socket.sent[2]).toEqual({ realtimeInput: { audioStreamEnd: true } });
+    expect(socket.sent).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(99);
+    expect(socket.sent).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    const firstTail = socket.sent[2] as typeof packet;
+    expect(decodePcm16(firstTail.realtimeInput.audio.data).samples).toEqual(new Float32Array(1600));
+    await vi.advanceTimersByTimeAsync(1899);
+    expect(socket.sent).toHaveLength(21);
+    expect(socket.sent).not.toContainEqual({ realtimeInput: { audioStreamEnd: true } });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(socket.sent).toHaveLength(23);
+    expect(socket.sent[22]).toEqual({ realtimeInput: { audioStreamEnd: true } });
+    expect(provider.getInputSecondsSent()).toBeCloseTo(2.1);
+    provider.endInput();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(socket.sent).toHaveLength(23);
     provider.sendAudio({ samples: new Float32Array(1600), sampleRate: 16000 });
     provider.endInput();
-    expect(socket.sent).toHaveLength(5);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(socket.sent).toHaveLength(45);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(4.2);
+    provider.stop();
+  });
+
+  it('cancels an old input tail when real input resumes and counts only sent PCM', async () => {
+    vi.useFakeTimers();
+    const { socket, provider } = await connect();
+    sendInput(provider); provider.endInput();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(0.4);
+    sendInput(provider);
+    const count = socket.sent.length;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(socket.sent).toHaveLength(count);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(0.5);
+    expect(socket.sent).not.toContainEqual({ realtimeInput: { audioStreamEnd: true } });
+    provider.endInput();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(2.5);
+    expect(socket.sent.filter(packet => JSON.stringify(packet).includes('audioStreamEnd'))).toHaveLength(1);
+    provider.stop();
+  });
+
+  it.each(['finish', 'stop', 'failure', 'interruption'] as const)('cancels a pending input tail on %s without resetting its sent counter', async action => {
+    vi.useFakeTimers();
+    const { socket, provider } = await connect();
+    sendInput(provider); provider.endInput();
+    await vi.advanceTimersByTimeAsync(250);
+    if (action === 'finish') provider.finishTurn();
+    if (action === 'stop') provider.stop();
+    if (action === 'failure') socket.handlers?.error('connection_lost');
+    if (action === 'interruption') socket.receive({ serverContent: { interrupted: true } });
+    const count = socket.sent.length;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(socket.sent).toHaveLength(count);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(0.3);
+    provider.stop();
+    expect(provider.getInputSecondsSent()).toBeCloseTo(0.3);
+  });
+
+  it('replays the sanitized 250 ms live sequence without treating terminal zeros as audio', async () => {
+    vi.useFakeTimers();
+    const { socket, provider } = await connect();
+    const audio = vi.fn(); const source = vi.fn(); const translated = vi.fn(); const end = vi.fn();
+    provider.onTranslatedAudio(audio); provider.onSourceText(source); provider.onTranslatedText(translated); provider.onTurnEnd(end);
+    sendInput(provider);
+    let elapsed = 0;
+    for (const event of liveTail.events) {
+      for (let repeat = 0; repeat < (event.repeat ?? 1); repeat++) {
+        const at = event.atMs + repeat * (event.everyMs ?? 0);
+        await vi.advanceTimersByTimeAsync(at - elapsed); elapsed = at;
+        const content = { ...event.serverContent, modelTurn: { parts: event.serverContent.modelTurn.parts.map(part => {
+          const samples = new Float32Array(liveTail.samplesPerPacket);
+          if (part.inlineData.data === '$speech') samples[0] = 0.5;
+          if (part.inlineData.data === '$quiet') { samples[0] = 1 / 32768; samples[1] = -1 / 32768; }
+          return { inlineData: { mimeType: `audio/pcm;rate=${liveTail.sampleRate}`, data: encodePcm16(samples) } };
+        }) } };
+        socket.receive({ serverContent: content });
+      }
+    }
+    expect(source).toHaveBeenCalledExactlyOnceWith({ text: 'fixture source', language: 'en' });
+    expect(translated).toHaveBeenCalledExactlyOnceWith({ text: 'fixture translation', language: 'ar' });
+    expect(audio).toHaveBeenCalledTimes(3);
+    expect(audio.mock.calls[1][0].samples).toEqual(new Float32Array(12000));
+    expect([...audio.mock.calls[2][0].samples.slice(0, 2)]).toEqual([1 / 32768, -1 / 32768]);
+    expect(end).not.toHaveBeenCalled();
+    // Even an eight-second zero stream retains at most six seconds if speech resumes.
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    expect(audio).toHaveBeenCalledTimes(5);
+    expect(audio.mock.calls[3][0].samples).toHaveLength(6 * 24000);
+    provider.finishTurn();
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    expect(audio).toHaveBeenCalledTimes(5);
+    provider.stop();
+  });
+
+  it('keeps captions and completion on a zero-only packet, and gates finished turns until input', async () => {
+    const { socket, provider } = await connect();
+    const audio = vi.fn(); const source = vi.fn(); const translated = vi.fn(); const end = vi.fn();
+    provider.onTranslatedAudio(audio); provider.onSourceText(source); provider.onTranslatedText(translated); provider.onTurnEnd(end);
+    sendInput(provider);
+    const content = { ...audioContent(new Float32Array(6000)), inputTranscription: { text: 'fixture source' },
+      outputTranscription: { text: 'fixture translation' }, generationComplete: true };
+    socket.receive({ serverContent: content });
+    expect(audio).not.toHaveBeenCalled();
+    expect(source).toHaveBeenCalledOnce(); expect(translated).toHaveBeenCalledOnce(); expect(end).toHaveBeenCalledOnce();
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    socket.receive({ serverContent: audioContent(new Float32Array(6000)) });
+    provider.finishTurn();
+    socket.receive({ serverContent: content });
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    expect(audio).toHaveBeenCalledOnce(); expect(source).toHaveBeenCalledOnce(); expect(translated).toHaveBeenCalledOnce(); expect(end).toHaveBeenCalledOnce();
+    sendInput(provider);
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    expect(audio).toHaveBeenCalledTimes(2);
+    expect(audio.mock.calls[1][0].samples).toHaveLength(1);
+    provider.stop();
+  });
+
+  it('stops the remainder of a packet if finishing during a deferred silence callback', async () => {
+    const { socket, provider } = await connect(); const audio = vi.fn();
+    provider.onTranslatedAudio(frame => { audio(frame); if (frame.samples.every(sample => sample === 0)) provider.finishTurn(); });
+    sendInput(provider);
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    socket.receive({ serverContent: audioContent(new Float32Array(6000)) });
+    socket.receive({ serverContent: audioContent(new Float32Array([0.5])) });
+    expect(audio).toHaveBeenCalledTimes(2);
+    provider.stop();
+  });
+
+  it.each(['stop', 'failure', 'interruption'] as const)('discards deferred output silence on %s before a new turn', async action => {
+    const { socket, provider } = await connect(); const audio = vi.fn();
+    provider.onTranslatedAudio(audio); sendInput(provider);
+    socket.receive({ serverContent: audioContent(new Float32Array([0.25])) });
+    socket.receive({ serverContent: audioContent(new Float32Array(6000)) });
+    if (action === 'stop') provider.stop();
+    if (action === 'failure') socket.handlers?.error('connection_lost');
+    if (action === 'interruption') socket.receive({ serverContent: { interrupted: true } });
+    socket.receive({ serverContent: audioContent(new Float32Array([0.5])) });
+    expect(audio).toHaveBeenCalledOnce();
+    if (action !== 'interruption') {
+      const started = provider.start(credential());
+      await Promise.resolve(); socket.receive({ setupComplete: {} }); await started;
+    }
+    sendInput(provider);
+    socket.receive({ serverContent: audioContent(new Float32Array([0.5])) });
+    expect(audio).toHaveBeenCalledTimes(2);
+    expect(audio.mock.calls[1][0].samples).toHaveLength(1);
     provider.stop();
   });
 
@@ -108,6 +263,7 @@ describe('Gemini protocol', () => {
     const { socket, provider } = await connect();
     const audio = vi.fn(); const error = vi.fn(); const end = vi.fn();
     provider.onTranslatedAudio(audio); provider.onError(error); provider.onTurnEnd(end);
+    sendInput(provider);
     socket.receive({ serverContent: { interrupted: true, modelTurn: { parts: [{ inlineData: { data: 'AAA=' } }] } } });
     expect(error).toHaveBeenCalledWith('interrupted');
     expect(audio).not.toHaveBeenCalled(); expect(end).toHaveBeenCalledOnce();

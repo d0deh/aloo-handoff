@@ -53,6 +53,7 @@ type Turn = {
   lastVoice: number;
   hasVoice: boolean;
   seconds: number;
+  inputSecondsAtStart: Record<Side, number | null>;
   outputSeconds: number;
   muted: boolean;
   pending: Record<Side, AudioFrame[]>;
@@ -60,6 +61,7 @@ type Turn = {
   translated: Record<Side, string>;
   replay: AudioFrame[];
   playing: boolean;
+  lastDrainAt: number | null;
   finished: Record<Side, boolean>;
 };
 const sides: Side[] = ['a', 'b'];
@@ -198,7 +200,7 @@ export class ConversationController {
   }
   private beginTurn(side: Side | null) {
     const now = this.now();
-    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, finished:{a:false,b:false} };
+    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false} };
     this.update({phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null});
     this.safetyTimer = setTimeout(() => {
       if (this.turn?.end === null) {
@@ -223,10 +225,11 @@ export class ConversationController {
       for (const item of history) this.sendFrame(item);
       return;
     }
-    if (!this.turn || this.turn.end !== null) return;
+    const turn = this.turn;
+    if (!turn || turn.end !== null) return;
     if (voiced) this.markVoice(frame,now);
     this.sendFrame(frame);
-    if (this.state.mode === 'auto' && now - this.turn.lastVoice >= 600) this.endInput(this.turn.lastVoice);
+    if (this.turn === turn && this.state.mode === 'auto' && now - turn.lastVoice >= 600) this.endInput(turn.lastVoice);
   }
   private markVoice(frame: AudioFrame, now: number) {
     if (!this.turn) return;
@@ -238,9 +241,14 @@ export class ConversationController {
     this.turn.lastVoice = now;
   }
   private sendFrame(frame: AudioFrame) {
-    if (!this.turn || this.turn.end !== null) return;
-    const destinations = this.turn.mode === 'auto' ? sides : [this.turn.side!];
-    for (const side of destinations) { this.providers[side]?.sendAudio(frame); this.turn.seconds += frame.samples.length / frame.sampleRate; }
+    const turn = this.turn;
+    if (!turn || turn.end !== null) return;
+    const destinations = turn.mode === 'auto' ? sides : [turn.side!];
+    for (const side of destinations) {
+      this.providers[side]?.sendAudio(frame);
+      if (this.turn !== turn) return; // A synchronous transport error may complete the turn.
+      turn.seconds += frame.samples.length / frame.sampleRate;
+    }
   }
   private endInput(end: number) {
     const turn = this.turn;
@@ -312,12 +320,23 @@ export class ConversationController {
     turn.pending[opposite(turn.side)] = [];
     if (!pending.length) return;
     this.capture(false);
-    turn.playing = true;
-    this.update({phase:'speaking',speakingSide:opposite(turn.side)});
     while (pending.length) {
       const frame = pending.shift()!;
       turn.replay.push(frame);
-      this.options.audio.play(frame, () => {
+      let playback = frame;
+      if (this.options.settings.provider === 'gemini' && !turn.playing && turn.lastDrainAt !== null && frame.samples.every(sample => sample === 0)) {
+        // Deferred digital silence may already have elapsed after playback drained.
+        // Spend that credit once across the batch; replay keeps the original frame.
+        const elapsedSamples = Math.floor(Math.max(0,this.now()-turn.lastDrainAt)*frame.sampleRate/1000);
+        const skipped = Math.min(frame.samples.length,elapsedSamples);
+        turn.lastDrainAt += skipped/frame.sampleRate*1000;
+        if (skipped === frame.samples.length) continue;
+        playback = {...frame,samples:frame.samples.subarray(skipped)};
+      }
+      turn.playing = true;
+      turn.lastDrainAt = null;
+      this.update({phase:'speaking',speakingSide:opposite(turn.side)});
+      this.options.audio.play(playback, () => {
         if (this.turn === turn && turn.firstAudio === null) turn.firstAudio = this.now();
       });
     }
@@ -328,7 +347,11 @@ export class ConversationController {
       this.timer = setTimeout(() => { if (this.state.phase !== 'ended' && this.state.phase !== 'paused' && !this.turn) { this.update({phase:'ready',speakingSide:null}); this.enableIdleCapture(); } }, 350);
       return;
     }
-    if (this.turn) { this.turn.playing = false; this.scheduleFinish(); }
+    if (this.turn) {
+      if (this.turn.playing) this.turn.lastDrainAt = this.now();
+      this.turn.playing = false;
+      this.scheduleFinish();
+    }
   }
   private scheduleFinish() {
     const turn = this.turn;
@@ -362,8 +385,15 @@ export class ConversationController {
   private complete(outcome: UtteranceMetric['outcome'], allowCapture = true) {
     const turn = this.turn;
     this.clearTimers();
+    for (const side of sides) this.providers[side]?.finishTurn?.();
     if (turn) {
       if (outcome === 'completed' && turn.side && turn.replay.length) this.lastReplay = {side:turn.side,frames:turn.replay};
+      const destinations = turn.mode === 'auto' ? sides : [turn.side!];
+      const wireSeconds = destinations.map(side => {
+        const start = turn.inputSecondsAtStart[side], end = this.providers[side]?.getInputSecondsSent?.();
+        return start !== null && end !== undefined && Number.isFinite(end) ? Math.max(0,end-start) : null;
+      });
+      const seconds = wireSeconds.every(value => value !== null) ? wireSeconds.reduce((sum,value) => sum+value,0) : turn.seconds;
       const metric: UtteranceMetric = {
         id:`${turn.wallStart}-${turn.id}`, startedAt:turn.wallStart, provider:this.options.settings.provider,
         languageA:this.options.settings.a, languageB:this.options.settings.b,
@@ -375,7 +405,7 @@ export class ConversationController {
         firstAudioReceivedMs:turn.side && turn.firstReceived[turn.side] !== null ? Math.max(0,turn.firstReceived[turn.side]!-turn.start) : null,
         playbackOnsetMs:turn.firstAudio === null ? null : Math.max(0,turn.firstAudio-turn.start),
         endToAudioMs:turn.firstAudio === null || turn.end === null ? null : Math.max(0,turn.firstAudio-turn.end),
-        audioSecondsSent:Math.round(turn.seconds*10000)/10000, muted:turn.muted, outcome,
+        audioSecondsSent:Math.round(seconds*10000)/10000, muted:turn.muted, outcome,
       };
       try { this.options.onMetric?.(metric); } catch { /* Local storage may be full/disabled; audio state must still settle safely. */ }
     }

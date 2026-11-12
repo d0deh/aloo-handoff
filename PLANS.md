@@ -20,9 +20,9 @@ Hard limit: 40 Gemini sessions total for this brief, enforced by a persistent le
 - [x] All five checks pass (173 unit, 37 E2E), including explicit browser/API/server external network blocking; step 3 commit.
 
 ## 4. App behavior
-- [ ] Match the measured successful pattern in Hold and Auto; regression fixtures reproduce the original failure.
-- [ ] Preserve capture gating, pause/resume, release tail and existing guards.
-- [ ] All five checks pass; commit.
+- [x] Sessions 11–12 confirm two-second synthetic padding; default provider sessions 13–16 pass English↔Arabic and English↔Mandarin on short real speech.
+- [x] Preserve capture gating, pause/resume, release tail/guards, interior pauses/replay, quiet phonemes and actual sent-audio accounting; terminal zeros cannot keep a turn active.
+- [x] All five checks pass (208 unit, 37 E2E); step 4 commit. Budget 16/40. Windows ledger writes retry local contention only, never provider traffic.
 
 ## 5. Final evidence
 - [ ] Run npm run live:check once against final code within the shared budget.

@@ -1,5 +1,27 @@
 # LIVE_FIX progress — 12 November 2026
 
+## Step 4: app behavior verified
+
+| Task session | Default production path | Returned source / output codes | First non-silent audio | Result |
+|---|---|---|---|---|
+| 13 | Short English → Arabic | en / ar | 3423 ms | Complete sample caption saved: فين المدخل؟ |
+| 14 | Short English → Mandarin | en / zh-Hans | 3524 ms | Complete sample caption saved: 入口在哪里？ |
+| 15 | Actual 1.75 s Arabic sample → English | ar / en | 3448 ms | Captions and speech; output_quiet |
+| 16 | Actual 1.50 s Mandarin sample → English | zh / en | 3520 ms | Captions and speech; output_quiet |
+
+These runs used the updated `GeminiProvider.endInput()` directly, with no experimental input flag. The wire records confirm 2000 ms of provider-generated PCM silence before audioStreamEnd. Capture remains gated; Hold retains its 250 ms release/flush and Auto its local VAD. The provider suppresses terminal exact-zero output, preserves bounded interior pauses and nonzero word tails, and clears both directions on turn completion. Quiet completion is the app's six-second fallback, not a server completion event. The 12-second no-output guard remains sufficient for these measurements.
+
+Current `ar-live.wav` and `zh-live.wav` now contain the complete short question with sessions 13–14 provenance. The longer excerpts reported in Step 3 remain available in commit `125e6c4`. Sent-audio metrics count actual synthetic padding, including cancelled partial tails. Real-provider fixtures and browser tests cover both modes, pause/error/cancellation, replay pause timing, mute, idle/empty-turn guards and synchronous send failures. The budget ledger also handles reproduced Windows atomic-rename contention with at most 150 ms of file-only retries; provider calls never retry automatically. Checks: **208 unit tests and 37 E2E tests**, build/lint/typecheck passed. Budget: **16/40**.
+
+## Step 4: short-input confirmation before app changes
+
+| Task session | Change from the short baseline | Returned codes | First non-silent audio | Result |
+|---|---|---|---|---|
+| 11 | 2000 ms of paced synthetic silence, then audioStreamEnd | en / ar | 3243 ms | Captions and speech observed |
+| 12 | Identical repeat | en / ar | 3365 ms | Captions and speech observed |
+
+The original 1.9995-second English fixture now produces Arabic in two consecutive sessions with the existing credential/setup shape. This supports adding a bounded synthetic tail after capture stops; it does not justify leaving the microphone open. Continuous zero-filled output still arrived afterward in both runs, independently confirming the completion problem. Budget at this checkpoint: **12/40**.
+
 ## Step 3: real speech inputs
 
 | Task session | Input → target | Returned source / output codes | First non-silent audio | Saved evidence |
@@ -8409,6 +8431,4060 @@ No audio or transcripts are saved.
     ],
     "closes": [],
     "clientClosedAtMs": 19523
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — short-padding-1 — 2026-11-12T06:24:16.349Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 11/40 consumed; 29 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini en→ar | trailing-silence; production / production | true | true / true | true / 3243 | en / ar | output_observed_at_deadline |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+No audio or transcripts are saved.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "en",
+    "spokenLanguage": "en",
+    "fallback": false,
+    "file": "en.wav"
+  },
+  "configuredTarget": "ar",
+  "taskSession": 11,
+  "experiment": "trailing-silence",
+  "inputPattern": {
+    "sampleDurationMs": 1999.5,
+    "speechSentMs": 1999.5,
+    "silenceSentMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 12030,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 1513,
+    "speechEndedAtMs": 3692,
+    "endInputAtMs": 5855
+  },
+  "audioOutput": {
+    "frameCount": 54,
+    "durationMs": 13500,
+    "nonSilentFrameCount": 6,
+    "exactZeroFrameCount": 47,
+    "firstNonSilentAudioMs": 3243,
+    "lastNonSilentAudioAtMs": 5649,
+    "lastNonZeroAtMs": 5898,
+    "maxRms": 0.18463586559894568,
+    "peak": 0.644439697265625
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T06:54:16.355Z",
+    "newSessionExpireTime": "2026-11-12T06:25:16.355Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 1512,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 4523,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 4683,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 4,
+        "atMs": 4729,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 4729,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 4754,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 7,
+        "atMs": 4810,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 4898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5192,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5386,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 12,
+        "atMs": 5386,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 5399,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 5401,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 15,
+        "atMs": 5649,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 5651,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 5898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 6398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 6501,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 6648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 6898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 7398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 7650,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 7899,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 8398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 8648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 8898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 9400,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 9653,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 9898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 10457,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 10648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 10898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 11398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 41,
+        "atMs": 11648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 42,
+        "atMs": 11898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 43,
+        "atMs": 12148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 44,
+        "atMs": 12399,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 45,
+        "atMs": 12648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 46,
+        "atMs": 12898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 47,
+        "atMs": 13148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 48,
+        "atMs": 13398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 49,
+        "atMs": 13648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 50,
+        "atMs": 13898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 51,
+        "atMs": 14148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 52,
+        "atMs": 14398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 53,
+        "atMs": 14648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 54,
+        "atMs": 14898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 55,
+        "atMs": 15150,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 56,
+        "atMs": 15399,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 57,
+        "atMs": 15648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 58,
+        "atMs": 15898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 59,
+        "atMs": 16148,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 60,
+        "atMs": 16398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 61,
+        "atMs": 16648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 62,
+        "atMs": 16898,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 63,
+        "atMs": 17149,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 64,
+        "atMs": 17398,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 65,
+        "atMs": 17648,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 17885
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — short-padding-2 — 2026-11-12T06:25:46.026Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 12/40 consumed; 28 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini en→ar | trailing-silence; production / production | true | true / true | true / 3365 | en / ar | output_observed_at_deadline |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+No audio or transcripts are saved.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "en",
+    "spokenLanguage": "en",
+    "fallback": false,
+    "file": "en.wav"
+  },
+  "configuredTarget": "ar",
+  "taskSession": 12,
+  "experiment": "trailing-silence",
+  "inputPattern": {
+    "sampleDurationMs": 1999.5,
+    "speechSentMs": 1999.5,
+    "silenceSentMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 12013,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 2072,
+    "speechEndedAtMs": 4254,
+    "endInputAtMs": 6404
+  },
+  "audioOutput": {
+    "frameCount": 54,
+    "durationMs": 13500,
+    "nonSilentFrameCount": 7,
+    "exactZeroFrameCount": 46,
+    "firstNonSilentAudioMs": 3365,
+    "lastNonSilentAudioAtMs": 6552,
+    "lastNonZeroAtMs": 6803,
+    "maxRms": 0.2031077055518735,
+    "peak": 0.760986328125
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T06:55:46.031Z",
+    "newSessionExpireTime": "2026-11-12T06:26:46.031Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 2071,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 5153,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 5330,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 4,
+        "atMs": 5406,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 5406,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 5435,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 7,
+        "atMs": 5483,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 5553,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5784,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5992,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 12,
+        "atMs": 6038,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 6038,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 6052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 15,
+        "atMs": 6213,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 6302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 6552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 7052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 7138,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 7302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 7553,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7803,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 8052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 8302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 8553,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 9052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 9302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 9552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 10052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 10302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 10552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 11052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 11302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 11552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 12052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 41,
+        "atMs": 12302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 42,
+        "atMs": 12552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 43,
+        "atMs": 12802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 44,
+        "atMs": 13052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 45,
+        "atMs": 13302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 46,
+        "atMs": 13552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 47,
+        "atMs": 13802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 48,
+        "atMs": 14053,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 49,
+        "atMs": 14302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 50,
+        "atMs": 14552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 51,
+        "atMs": 14802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 52,
+        "atMs": 15052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 53,
+        "atMs": 15302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 54,
+        "atMs": 15552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 55,
+        "atMs": 15802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 56,
+        "atMs": 16052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 57,
+        "atMs": 16302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 58,
+        "atMs": 16552,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 59,
+        "atMs": 16802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 60,
+        "atMs": 17052,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 61,
+        "atMs": 17302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 62,
+        "atMs": 17553,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 63,
+        "atMs": 17802,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 64,
+        "atMs": 18053,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 65,
+        "atMs": 18302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 18417
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — app-short-ar — 2026-11-12T06:38:36.205Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 13/40 consumed; 27 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Frame/zero/RMS counts measure wire PCM; delivered counts measure provider callbacks after filtering. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound. Input reports distinguish harness speech/silence from provider padding and record the actual wire end event; the drain begins after that event.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini en→ar | baseline; production / production | true | true / true | true / 3423 | en / ar | output_quiet |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+Explicit sample saving was requested. Only a verified, bounded translated WAV and its short caption/provenance in the speech manifest may be saved; each capture outcome and artifact path is recorded below. No audio or caption content appears in this report.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "en",
+    "spokenLanguage": "en",
+    "fallback": false,
+    "file": "en.wav"
+  },
+  "configuredTarget": "ar",
+  "taskSession": 13,
+  "experiment": "baseline",
+  "inputPattern": {
+    "sampleDurationMs": 1999.5,
+    "speechSentMs": 1999.5,
+    "silenceSentMs": 0,
+    "wireAudioSentMs": 3999.5,
+    "providerPaddingMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 6221,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 1553,
+    "speechEndedAtMs": 3733,
+    "endInputCalledAtMs": 3733,
+    "endInputAtMs": 5896
+  },
+  "audioOutput": {
+    "frameCount": 31,
+    "durationMs": 7750,
+    "deliveredFrameCount": 7,
+    "deliveredDurationMs": 1750,
+    "nonSilentFrameCount": 6,
+    "exactZeroFrameCount": 24,
+    "firstNonSilentAudioMs": 3423,
+    "lastNonSilentAudioAtMs": 5866,
+    "lastNonZeroAtMs": 6115,
+    "maxRms": 0.2089503972679948,
+    "peak": 0.713592529296875
+  },
+  "capture": {
+    "status": "saved",
+    "file": "ar-live.wav",
+    "durationSeconds": 1.75,
+    "manifest": "tests/fixtures/speech/manifest.json"
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T07:08:36.212Z",
+    "newSessionExpireTime": "2026-11-12T06:39:36.212Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 1552,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 4731,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 4898,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 4,
+        "atMs": 4949,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 4950,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 4974,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 7,
+        "atMs": 5026,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 5115,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5328,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5365,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5529,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 12,
+        "atMs": 5603,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 5603,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 5615,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 15,
+        "atMs": 5801,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 5865,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 6115,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6365,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 6616,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 6787,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 6865,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 7116,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7366,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 7616,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 7865,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 8115,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8365,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 8617,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 8866,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 9115,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9365,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 9615,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 9865,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 10117,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10365,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 10670,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 10865,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 11115,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11366,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 11619,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 41,
+        "atMs": 11866,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 42,
+        "atMs": 12116,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 12134
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — app-short-zh — 2026-11-12T06:39:12.796Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 14/40 consumed; 26 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Frame/zero/RMS counts measure wire PCM; delivered counts measure provider callbacks after filtering. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound. Input reports distinguish harness speech/silence from provider padding and record the actual wire end event; the drain begins after that event.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini en→zh | baseline; production / production | true | true / true | true / 3524 | en / zh-Hans | output_quiet |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+Explicit sample saving was requested. Only a verified, bounded translated WAV and its short caption/provenance in the speech manifest may be saved; each capture outcome and artifact path is recorded below. No audio or caption content appears in this report.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "en",
+    "spokenLanguage": "en",
+    "fallback": false,
+    "file": "en.wav"
+  },
+  "configuredTarget": "zh-Hans",
+  "taskSession": 14,
+  "experiment": "baseline",
+  "inputPattern": {
+    "sampleDurationMs": 1999.5,
+    "speechSentMs": 1999.5,
+    "silenceSentMs": 0,
+    "wireAudioSentMs": 3999.5,
+    "providerPaddingMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 6074,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 1897,
+    "speechEndedAtMs": 4067,
+    "endInputCalledAtMs": 4067,
+    "endInputAtMs": 6212
+  },
+  "audioOutput": {
+    "frameCount": 29,
+    "durationMs": 7250,
+    "deliveredFrameCount": 6,
+    "deliveredDurationMs": 1500,
+    "nonSilentFrameCount": 6,
+    "exactZeroFrameCount": 23,
+    "firstNonSilentAudioMs": 3524,
+    "lastNonSilentAudioAtMs": 6299,
+    "lastNonZeroAtMs": 6299,
+    "maxRms": 0.17732588881338068,
+    "peak": 0.736480712890625
+  },
+  "capture": {
+    "status": "saved",
+    "file": "zh-live.wav",
+    "durationSeconds": 1.5,
+    "manifest": "tests/fixtures/speech/manifest.json"
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T07:09:12.803Z",
+    "newSessionExpireTime": "2026-11-12T06:40:12.803Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "zh-Hans",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "zh-Hans",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 1896,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 5187,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 5395,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 4,
+        "atMs": 5396,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 5420,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 5422,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 7,
+        "atMs": 5477,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 5549,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5712,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5924,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 12,
+        "atMs": 6034,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 6034,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 6049,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 15,
+        "atMs": 6299,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 6335,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 6549,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 7048,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 7298,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 7327,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 7550,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 8049,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 8298,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 8549,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8799,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 9048,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 9298,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 9549,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 10048,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 10299,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 10548,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 11048,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 11298,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 11548,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11798,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 12048,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 12316
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — app-arabic-source — 2026-11-12T06:39:58.081Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 15/40 consumed; 25 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Frame/zero/RMS counts measure wire PCM; delivered counts measure provider callbacks after filtering. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound. Input reports distinguish harness speech/silence from provider padding and record the actual wire end event; the drain begins after that event.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini ar→en | baseline; production / production | true | true / true | true / 3448 | ar / en | output_quiet |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+No audio or transcripts are saved.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "ar",
+    "spokenLanguage": "ar",
+    "fallback": false,
+    "file": "ar-live.wav"
+  },
+  "configuredTarget": "en",
+  "taskSession": 15,
+  "experiment": "baseline",
+  "inputPattern": {
+    "sampleDurationMs": 1750,
+    "speechSentMs": 1750,
+    "silenceSentMs": 0,
+    "wireAudioSentMs": 3750,
+    "providerPaddingMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 6692,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 1340,
+    "speechEndedAtMs": 3304,
+    "endInputCalledAtMs": 3304,
+    "endInputAtMs": 5482
+  },
+  "audioOutput": {
+    "frameCount": 32,
+    "durationMs": 8000,
+    "deliveredFrameCount": 8,
+    "deliveredDurationMs": 2000,
+    "nonSilentFrameCount": 7,
+    "exactZeroFrameCount": 24,
+    "firstNonSilentAudioMs": 3448,
+    "lastNonSilentAudioAtMs": 5921,
+    "lastNonZeroAtMs": 6171,
+    "maxRms": 0.18715261201861255,
+    "peak": 0.71783447265625
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T07:09:58.088Z",
+    "newSessionExpireTime": "2026-11-12T06:40:58.088Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 1340,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 4581,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 4761,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 4,
+        "atMs": 4762,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 4787,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 4789,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 7,
+        "atMs": 4847,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 4925,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5172,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5302,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5410,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 12,
+        "atMs": 5410,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 5424,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 5507,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 15,
+        "atMs": 5656,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 5671,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 5921,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 6426,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 6618,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 6671,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 6921,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 7421,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 7671,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 7921,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 8421,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 8671,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 8921,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 9422,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 9672,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 9923,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 10424,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 10672,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 10921,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11171,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 11421,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 41,
+        "atMs": 11671,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 42,
+        "atMs": 11923,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 43,
+        "atMs": 12172,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 12189
+  }
+}
+```
+
+## Still needs live evidence
+
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
+
+The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
+
+
+---
+
+# Live check — app-mandarin-source — 2026-11-12T06:40:42.365Z
+
+Mode: **live**. Sessions attempted: 1/1.
+
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
+
+Skipped for missing key: none.
+Budget reached: no.
+
+Task budget: 16/40 consumed; 24 remain. No automatic live retry.
+
+The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
+
+Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.
+
+Audio metrics contain numbers only. Frame/zero/RMS counts measure wire PCM; delivered counts measure provider callbacks after filtering. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound. Input reports distinguish harness speech/silence from provider padding and record the actual wire end event; the drain begins after that event.
+
+Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.
+
+## Attempts
+
+| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | gemini zh→en | baseline; production / production | true | true / true | true / 3520 | zh / en | output_quiet |
+
+## Configuration and sanitized errors
+
+Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.
+
+No audio or transcripts are saved.
+
+### Attempt 1
+
+```json
+{
+  "sample": {
+    "requestedLanguage": "zh",
+    "spokenLanguage": "zh",
+    "fallback": false,
+    "file": "zh-live.wav"
+  },
+  "configuredTarget": "en",
+  "taskSession": 16,
+  "experiment": "baseline",
+  "inputPattern": {
+    "sampleDurationMs": 1500,
+    "speechSentMs": 1500,
+    "silenceSentMs": 0,
+    "wireAudioSentMs": 3500,
+    "providerPaddingMs": 2000,
+    "endInput": "sent",
+    "drainLimitMs": 12000,
+    "drainElapsedMs": 7083,
+    "chunkMs": 100,
+    "paceMs": 100,
+    "speechStartedAtMs": 1569,
+    "speechEndedAtMs": 3202,
+    "endInputCalledAtMs": 3202,
+    "endInputAtMs": 5380
+  },
+  "audioOutput": {
+    "frameCount": 32,
+    "durationMs": 8000,
+    "deliveredFrameCount": 8,
+    "deliveredDurationMs": 2000,
+    "nonSilentFrameCount": 7,
+    "exactZeroFrameCount": 24,
+    "firstNonSilentAudioMs": 3520,
+    "lastNonSilentAudioAtMs": 6225,
+    "lastNonZeroAtMs": 6473,
+    "maxRms": 0.18922921681712637,
+    "peak": 0.608428955078125
+  },
+  "credentialRequest": {
+    "uses": 1,
+    "expireTime": "2026-11-12T07:10:42.373Z",
+    "newSessionExpireTime": "2026-11-12T06:41:42.373Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [],
+  "diagnostics": {
+    "messages": [
+      {
+        "sequence": 1,
+        "atMs": 1569,
+        "topLevelKeys": [
+          "setupComplete"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 2,
+        "atMs": 4895,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 3,
+        "atMs": 5062,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 4,
+        "atMs": 5062,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 5,
+        "atMs": 5088,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 6,
+        "atMs": 5090,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 50,
+          "responseTokenCount": 50,
+          "totalTokenCount": 100,
+          "promptTokensDetails[0].tokenCount": 50,
+          "responseTokensDetails[0].tokenCount": 50
+        }
+      },
+      {
+        "sequence": 7,
+        "atMs": 5146,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 8,
+        "atMs": 5224,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 9,
+        "atMs": 5474,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 10,
+        "atMs": 5476,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "inputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 11,
+        "atMs": 5690,
+        "topLevelKeys": [
+          "serverContent",
+          "usageMetadata"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {
+          "promptTokenCount": 25,
+          "responseTokenCount": 25,
+          "totalTokenCount": 50,
+          "promptTokensDetails[0].tokenCount": 25,
+          "responseTokensDetails[0].tokenCount": 25
+        }
+      },
+      {
+        "sequence": 12,
+        "atMs": 5711,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "outputTranscription"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 13,
+        "atMs": 5712,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 14,
+        "atMs": 5726,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 15,
+        "atMs": 5921,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 16,
+        "atMs": 5977,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 17,
+        "atMs": 6225,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 18,
+        "atMs": 6473,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 19,
+        "atMs": 6723,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 20,
+        "atMs": 6974,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 21,
+        "atMs": 7126,
+        "topLevelKeys": [
+          "sessionResumptionUpdate"
+        ],
+        "serverContentKeys": [],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 22,
+        "atMs": 7224,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 23,
+        "atMs": 7473,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 24,
+        "atMs": 7724,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 25,
+        "atMs": 7975,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 26,
+        "atMs": 8224,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 27,
+        "atMs": 8473,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 28,
+        "atMs": 8723,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 29,
+        "atMs": 8973,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 30,
+        "atMs": 9225,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 31,
+        "atMs": 9477,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 32,
+        "atMs": 9724,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 33,
+        "atMs": 9978,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 34,
+        "atMs": 10235,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 35,
+        "atMs": 10477,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 36,
+        "atMs": 10724,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 37,
+        "atMs": 10975,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 38,
+        "atMs": 11225,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 39,
+        "atMs": 11477,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 40,
+        "atMs": 11724,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 41,
+        "atMs": 11974,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 42,
+        "atMs": 12224,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      },
+      {
+        "sequence": 43,
+        "atMs": 12477,
+        "topLevelKeys": [
+          "serverContent"
+        ],
+        "serverContentKeys": [
+          "modelTurn"
+        ],
+        "usageNumbers": {}
+      }
+    ],
+    "closes": [],
+    "clientClosedAtMs": 12478
   }
 }
 ```

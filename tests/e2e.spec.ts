@@ -24,7 +24,7 @@ function tone(seconds = 1.2): string {
 
 async function installFixture(page: Page, options: { denied?: boolean } = {}) {
   await page.route('**/api/access', route => route.fulfill({ json: { access: true } }));
-  const sessions: { socket: WebSocketRoute; target: string; audioFrames: number; setup?: Record<string, unknown> }[] = [];
+  const sessions: { socket: WebSocketRoute; target: string; audioFrames: number; nonzeroFrames: number; setup?: Record<string, unknown> }[] = [];
   const credentials = new Map<string, string>();
   let requests = 0;
   await page.addInitScript(({ denied }) => {
@@ -71,12 +71,15 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
   });
   await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//, socket => {
     const token = new URL(socket.url()).searchParams.get('access_token') ?? '';
-    const session = { socket, target: credentials.get(token) ?? 'unknown', audioFrames: 0, setup: undefined as Record<string, unknown> | undefined };
+    const session = { socket, target: credentials.get(token) ?? 'unknown', audioFrames: 0, nonzeroFrames: 0, setup: undefined as Record<string, unknown> | undefined };
     sessions.push(session);
     socket.onMessage(message => {
       const data = JSON.parse(typeof message === 'string' ? message : message.toString());
       if (data.setup) { session.setup = data.setup; socket.send(JSON.stringify({ setupComplete: {} })); }
-      if (data.realtimeInput?.audio) session.audioFrames++;
+      if (data.realtimeInput?.audio) {
+        session.audioFrames++;
+        if (Buffer.from(data.realtimeInput.audio.data, 'base64').some(byte => byte !== 0)) session.nonzeroFrames++;
+      }
     });
   });
   const latest = (target: string) => {
@@ -88,6 +91,7 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
     sessions,
     get requests() { return requests; },
     count: () => sessions.reduce((total, session) => total + session.audioFrames, 0),
+    nonzeroCount: () => sessions.reduce((total, session) => total + session.nonzeroFrames, 0),
     countTarget: (target: string) => latest(target).audioFrames,
     voice: (enabled: boolean) => page.evaluate(value => window.__tarjimakFixtureAudio.voice(value), enabled),
     source: (target: string, text: string, languageCode: string) => latest(target).socket.send(JSON.stringify({ serverContent: { inputTranscription: { text, languageCode } } })),
@@ -208,14 +212,17 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await page.keyboard.up('Space');
   await expect(page.locator('.speaker-status').filter({ hasText: /^Speaking$/ })).toHaveCount(1);
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  const duringPlayback = fixture.count();
+  const duringPlayback = fixture.nonzeroCount();
+  const beforePadding = fixture.count();
   await page.waitForTimeout(350);
-  expect(fixture.count()).toBe(duringPlayback);
+  expect(fixture.nonzeroCount()).toBe(duringPlayback); // Live microphone stays gated; only synthetic zeros may continue.
+  expect(fixture.count()).toBeGreaterThan(beforePadding);
   await ready(page);
+  const beforeReplay = fixture.count();
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
   await expect(page.locator('.speaker-status').filter({ hasText: /^Speaking$/ })).toHaveCount(1);
   await page.waitForTimeout(250);
-  expect(fixture.count()).toBe(duringPlayback);
+  expect(fixture.count()).toBe(beforeReplay);
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
   await ready(page);
 
@@ -330,12 +337,14 @@ test('Auto fixture detects direction, gates audio playback and offers manual fal
   await expect(page.getByTestId('translation-b')).toHaveText('Hello');
   await expect(page.locator('.speaker-status').filter({ hasText: /^Speaking$/ })).toHaveCount(1);
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  const sent = fixture.count();
+  const sent = fixture.nonzeroCount();
+  await fixture.voice(true); // Signal is present at the microphone while playback has capture gated.
   await page.waitForTimeout(300);
-  expect(fixture.count()).toBe(sent);
+  expect(fixture.nonzeroCount()).toBe(sent);
+  await fixture.voice(false);
   await expect(page.locator('.mic-state')).toHaveText('Microphone live');
   await fixture.voice(true);
-  await expect.poll(() => fixture.count()).toBeGreaterThan(sent);
+  await expect.poll(() => fixture.nonzeroCount()).toBeGreaterThan(sent);
   fixture.source('en', 'bonjour', 'fr-FR');
   await expect(page.getByText('Speaker not identified.', { exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');

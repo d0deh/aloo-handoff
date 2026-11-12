@@ -61,11 +61,21 @@ function createLock(path:string):Lock {
  return lock;
 }
 function removeLock(path:string,lock:Lock){assertOwner(path,lock);try{unlinkSync(path);}catch{fail('budget_storage_error');}}
-function writeAtomic(path:string,value:Ledger){
+function writeAtomic(path:string,value:Ledger,verify:()=>void){
  const temporary=`${path}.tmp-${randomUUID()}`;let fd:number|undefined;
  try{
   fd=openSync(temporary,'wx',0o600);writeFileSync(fd,JSON.stringify(value,null,2)+'\n');fsyncSync(fd);closeSync(fd);fd=undefined;
-  renameSync(temporary,path);
+  const delays=[10,20,40,80];
+  for(let attempt=0;;attempt++){
+   // Windows scanners can briefly deny replacing a closed file. Retry only
+   // this same durable temporary file, with a fresh lease/ledger check each time.
+   verify();
+   try{renameSync(temporary,path);break;}
+   catch(error){
+    if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes((error as NodeJS.ErrnoException).code??'')||attempt>=delays.length)throw error;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,delays[attempt]);
+   }
+  }
  }catch{fail('budget_storage_error');}
  finally{if(fd!==undefined)closeSync(fd);try{unlinkSync(temporary);}catch{/* Rename consumed it, or the write never created it. */}}
 }
@@ -93,7 +103,7 @@ export function acquireTaskLease(path=DEFAULT_LEDGER):TaskLease {
   if(released)fail('budget_lease_closed');assertOwner(lockPath,lock);
   const disk=readLedger(ledgerPath);if(fingerprint(disk)!==fingerprint(ledger))fail('budget_changed');
  };
- const persist=(next:Ledger)=>{writeAtomic(ledgerPath,next);ledger=next;};
+ const persist=(next:Ledger)=>{writeAtomic(ledgerPath,next,check);ledger=next;};
  const finish=(id:number,outcome:Outcome='finished')=>{
   check();if(pending!==id||!['finished','failed','abandoned'].includes(outcome))fail('budget_invalid_finish');
   const entries=ledger.entries.map(entry=>entry.id===id?{...entry,outcome,finishedAt:new Date(Math.max(Date.now(),Date.parse(entry.reservedAt))).toISOString()}:entry);

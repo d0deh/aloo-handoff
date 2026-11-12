@@ -10,6 +10,10 @@ export interface TranslationProvider {
   start(credential: SessionCredential): Promise<void>;
   sendAudio(frame: AudioFrame): void;
   endInput(): void;
+  /** Discard pending local turn data without closing the connection. */
+  finishTurn?(): void;
+  /** Cumulative successfully sent PCM duration, including provider input tails. */
+  getInputSecondsSent?(): number;
   onSourceText(callback: (event: TextEvent) => void): void;
   onTranslatedText(callback: (event: TextEvent) => void): void;
   onTranslatedAudio(callback: (frame: AudioFrame) => void): void;
