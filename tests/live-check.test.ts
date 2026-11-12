@@ -146,7 +146,7 @@ describe('credential-free live harness', () => {
   });
 
   it('imports the launcher without env access or execution and fixture CLI cannot touch keys/network', () => {
-    const folder = mkdtempSync(join(tmpdir(), 'tarjimak-harness-test-'));
+    const folder = mkdtempSync(join(tmpdir(), 'alo-harness-test-'));
     const guard = join(folder, 'guard.mjs');
     const destination = join(folder, 'report.md');
     const guardedImport = join(folder, 'import.mjs');
@@ -169,7 +169,7 @@ describe('credential-free live harness', () => {
       expect(readFileSync('docs/live-check.md', 'utf8')).toBe(before);
     } finally {
       const target = resolve(folder);
-      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-harness-test-')) throw new Error('unsafe_temp_cleanup');
+      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('alo-harness-test-')) throw new Error('unsafe_temp_cleanup');
       rmSync(target, { recursive: true, force: true });
     }
   }, 25_000);
@@ -304,7 +304,7 @@ describe('credential-free live harness', () => {
     vi.useFakeTimers();
     const report = await settle(runLiveCheck(options({ diagnostic: 'baseline-1', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
     vi.useRealTimers();
-    const folder = mkdtempSync(join(tmpdir(), 'tarjimak-history-test-')); const destination = join(folder, 'report.md');
+    const folder = mkdtempSync(join(tmpdir(), 'alo-history-test-')); const destination = join(folder, 'report.md');
     try {
       writeFileSync(destination, 'Earlier measured evidence\n');
       await appendCheckReport(report, destination);
@@ -314,7 +314,7 @@ describe('credential-free live harness', () => {
       expect(text.indexOf('baseline-1')).toBeLessThan(text.indexOf('baseline-2'));
     } finally {
       const target = resolve(folder);
-      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-history-test-')) throw new Error('unsafe_temp_cleanup');
+      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('alo-history-test-')) throw new Error('unsafe_temp_cleanup');
       rmSync(target, { recursive: true, force: true });
     }
   });

@@ -4,7 +4,7 @@ The exact requested model exists: `gemini-3.5-live-translate-preview`. It is an 
 
 ## Confirmed output language codes
 
-The guide lists 78 language/script/region entries, with two Norwegian codes. All ten Tarjimak languages are included. Use `zh-Hans` for Mandarin with simplified Chinese captions; the documented name is Chinese (Simplified), not a separate Mandarin dialect guarantee. Saudi Hijazi/Najdi quality is not separately certified by the table.
+The guide lists 78 language/script/region entries, with two Norwegian codes. All ten Alo languages are included. Use `zh-Hans` for Mandarin with simplified Chinese captions; the documented name is Chinese (Simplified), not a separate Mandarin dialect guarantee. Saudi Hijazi/Najdi quality is not separately certified by the table.
 
 | Code | Language | Code | Language |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-# Tarjimak
+# Alo
 
 Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/provider selection and bilingual `/privacy`/`/terms`. Arabic default; English switch. Debug is publicly reachable but reads only the current browser's local metrics.
 
@@ -25,7 +25,7 @@ Use Impeccable for visual work and Superpowers for planning, test-first work and
 
 CSS tokens (palette, five type sizes, spacing, radius, stroke, motion) live only in `src/app/globals.css`. Use logical properties. Self-host IBM Plex Sans/Arabic; retain font license. Arabic/Urdu line height 1.7, Latin 1.5; system fallback for Hindi/Bengali/Chinese. Do not ship generated raster UI or text. Every panel uses that participant's language via `src/core/panel-copy.ts`.
 
-`APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name. Provider switch lives only on `/debug`, default OpenAI. Exact models: `gpt-realtime-translate`, `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic/Urdu/Turkish/Bengali: never silently substitute a model. Read both provider research files and current official docs before protocol changes.
+`APP_NAME_AR` / `APP_NAME_EN` in `src/core/settings.ts` are the single runtime name definitions. Keep the one-time local-storage migration and completion markers; clearing data must never resurrect old records. Cookie rename requires one sign-in. Existing folder/Git/hosting names and historical QA are intentional exceptions, documented in `docs/rename-notes.md`. Provider switch lives only on `/debug`, default OpenAI. Exact models: `gpt-realtime-translate`, `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic/Urdu/Turkish/Bengali: never silently substitute a model. Read both provider research files and current official docs before protocol changes.
 
 Never log credentials, audio or transcripts. Only ephemeral provider credentials reach clients. Metrics contain timings and language codes only, persisted locally. Secrets belong in ignored `.env.local` or deployment environment settings. Production requires a tester passcode. Shared deployments need both Redis variables; the memory fallback resets and is per process. A conversation consumes two credential-budget units. Access attempts are capped globally at 60/hour after the per-IP check. Authenticate session requests before consuming the body.
 

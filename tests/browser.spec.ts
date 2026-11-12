@@ -29,7 +29,7 @@ test('tester passcode UI obtains a secure cookie before sessions can be minted',
   await page.getByLabel('Passcode', { exact: true }).fill('local-e2e-passcode');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  const cookie = (await context.cookies()).find(cookie => cookie.name === '__Host-tarjimak-access');
+  const cookie = (await context.cookies()).find(cookie => cookie.name === '__Host-alo-access');
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict' });
 });
 

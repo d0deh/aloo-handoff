@@ -1,3 +1,5 @@
+Rename note — 12 November 2026: the product is now Alo / ألو; this earlier review is retained as historical evidence.
+
 # Real-device Arabic rendering check
 
 Checked on 2026-11-12 (Asia/Riyadh).

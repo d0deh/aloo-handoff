@@ -51,11 +51,17 @@ it('does not intercept API, credential, audio, cross-origin or non-GET requests'
   expect(w.request('https://api.openai.com/v1/realtime','cors')).toBeUndefined();
   expect(w.fetcher).not.toHaveBeenCalled();
 });
-it('deletes only superseded offline caches when browser lifecycle eventually activates the worker',async()=>{
-  const w=worker();w.entries.set('tarjimak-offline-older',new Map());w.entries.set('other-app',new Map());
-  await w.lifecycle('install');await w.lifecycle('activate');
-  expect(w.entries.has('tarjimak-offline-older')).toBe(false);expect(w.entries.has('other-app')).toBe(true);
-  expect(w.entries.size).toBe(2);
+it('removes only obsolete Alo and pre-rename offline caches upon normal activation',async()=>{
+  const w=worker();
+  for(const name of ['alo-offline-older','tarjimak-offline-older','other-app','tarjimak-other-data','other-alo-offline-data'])w.entries.set(name,new Map());
+  await w.lifecycle('install');
+  const current=[...w.entries.keys()].find(name=>name.startsWith('alo-offline-')&&name!=='alo-offline-older');
+  expect(current).toBeDefined();
+  expect(w.entries.has('alo-offline-older')).toBe(true);expect(w.entries.has('tarjimak-offline-older')).toBe(true);
+  await w.lifecycle('activate');
+  expect(w.entries.has('alo-offline-older')).toBe(false);expect(w.entries.has('tarjimak-offline-older')).toBe(false);
+  expect([...w.entries.keys()].sort()).toEqual([current,'other-app','tarjimak-other-data','other-alo-offline-data'].sort());
+  expect(w.skipWaiting).not.toHaveBeenCalled();expect(w.claim).not.toHaveBeenCalled();
 });
 it('registers once per launch without messaging a waiting worker or reloading a page',async()=>{
   const postMessage=vi.fn();const register=vi.fn(async()=>({waiting:{postMessage}}));

@@ -8,10 +8,10 @@ Execute NEXT_PROMPT.md after completed LIVE_FIX commit ce6f8fc. Four milestones,
 - [x] Record source/commit/location/removal and precedence in AGENTS; build/lint/typecheck, 208 unit and 37 E2E pass; milestone commit.
 
 ## 2. Rename
-- [ ] Single Arabic/English product-name constants: ألو / Alo; update current UI, metadata, assets, internals and docs.
-- [ ] Migrate local preferences/metrics once; retain folder, branch, remote, hosting and historical QA evidence.
-- [ ] Verify no former product name in src/public/build; enumerate intentional historical/infrastructure leftovers.
-- [ ] Regression tests, all five checks and commit.
+- [x] Single Arabic/English product-name constants: ألو / Alo; current UI, metadata, assets, internals and docs updated.
+- [x] Migrate all six local keys once, preserving failures/new values; retain folder, branch, remote, hosting and historical QA evidence.
+- [x] Zero old-name matches in src/public/production server+static output. Required absolute folder paths in two generated manifests and blocked stale-dev-cache cleanup are explicit exceptions in docs/rename-notes.md.
+- [x] Regression tests, build/lint/typecheck, 227 unit and 39 E2E pass; milestone commit.
 
 ## 3. Identity
 - [ ] Generate reference concept; draw three paired path-only wordmark/icon directions, palettes and honest weaknesses before implementation.

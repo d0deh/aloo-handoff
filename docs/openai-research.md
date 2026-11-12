@@ -4,7 +4,7 @@ Checked official documentation on 2026-11-12. No live API call was made.
 
 ## Capability mismatch
 
-The exact requested model, `gpt-realtime-translate`, exists. Its documented output languages are **Spanish, Portuguese, French, Japanese, Russian, Chinese, German, Korean, Hindi, Indonesian, Vietnamese, Italian, English**. Arabic is an input language, but is not an output language. Urdu, Turkish, and Bengali are also absent from the output list. For Tarjimak's requested two-way selection, the supported intersection is English, Chinese, Hindi, Indonesian, French, and Spanish. Both selected languages must be valid output languages because each becomes a target in one direction.
+The exact requested model, `gpt-realtime-translate`, exists. Its documented output languages are **Spanish, Portuguese, French, Japanese, Russian, Chinese, German, Korean, Hindi, Indonesian, Vietnamese, Italian, English**. Arabic is an input language, but is not an output language. Urdu, Turkish, and Bengali are also absent from the output list. For Alo's requested two-way selection, the supported intersection is English, Chinese, Hindi, Indonesian, French, and Spanish. Both selected languages must be valid output languages because each becomes a target in one direction.
 
 Source: https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide#supported-languages
 

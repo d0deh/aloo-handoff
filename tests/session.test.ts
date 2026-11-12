@@ -79,8 +79,8 @@ describe('session boundary',()=>{
 });
 
 function request(body: string, headers: Record<string,string> = {}) {
-  return new NextRequest('https://tarjimak.example/api/session',{
-    method:'POST',headers:{origin:'https://tarjimak.example','content-type':'application/json',...headers},body,
+  return new NextRequest('https://alo.example/api/session',{
+    method:'POST',headers:{origin:'https://alo.example','content-type':'application/json',...headers},body,
   });
 }
 

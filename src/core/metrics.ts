@@ -19,7 +19,7 @@ export type UtteranceMetric = {
   outcome: 'completed' | 'cancelled' | 'no_output' | 'ambiguous' | 'error';
 };
 
-export const METRICS_STORAGE_KEY = 'tarjimak.metrics.v1';
+export const METRICS_STORAGE_KEY = 'alo.metrics.v1';
 export const MAX_METRICS = 1000;
 
 export function percentile(values: readonly number[], percentileValue: number): number | null {

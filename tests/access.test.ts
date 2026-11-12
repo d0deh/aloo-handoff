@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitAccess, limitMint, rateStore, signAccess, validAccess } from '../src/server/access';
+import { createHmac } from 'node:crypto';
+import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitAccess, limitMint, rateStore, requireAccess, signAccess, validAccess } from '../src/server/access';
 import { POST as access } from '../src/app/api/access/route';
 import { POST as session } from '../src/app/api/session/route';
 import { checkRequest } from '../src/server/http';
@@ -31,6 +32,21 @@ describe('tester gate', () => {
     expect(validAccess(signAccess('pass', now + 100000), 'pass', now)).toBe(false);
     expect(equalSecret('short', 'different-length')).toBe(false);
   });
+  it('requires an Alo cookie and signature instead of accepting a pre-rename tester session', () => {
+    const passcode = 'fixture-pass'; const now = Date.now();
+    vi.stubEnv('TESTER_PASSCODE', passcode);
+    const expires = String(Math.floor(now / 1000) + ACCESS_SECONDS);
+    const legacySignature = createHmac('sha256', passcode).update(`tarjimak-access:${expires}`).digest('base64url');
+    const legacy = `${expires}.${legacySignature}`;
+    expect(ACCESS_COOKIE).toBe('__Host-alo-access');
+    expect(validAccess(legacy, passcode, now)).toBe(false);
+    expect(() => requireAccess(request('session', pair, legacy))).toThrow('tester_access_required');
+    const signed = signAccess(passcode, now);
+    const oldName = new NextRequest('https://test.example/api/session', { headers: { cookie: `__Host-tarjimak-access=${signed}` } });
+    expect(oldName.cookies.get('__Host-tarjimak-access')?.value).toBe(signed);
+    expect(() => requireAccess(oldName)).toThrow('tester_access_required');
+    expect(() => requireAccess(request('session', pair, signed))).not.toThrow();
+  });
   it('rejects unauthenticated invalid bodies before reading or validating them', async () => {
     vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
     const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
@@ -48,6 +64,7 @@ describe('tester gate', () => {
     const response = await access(request('access', { passcode: 'fixture-pass' }));
     expect(response.status).toBe(200);
     const cookie = response.headers.get('set-cookie')!;
+    expect(cookie).toMatch(/^__Host-alo-access=/);
     expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('Secure'); expect(cookie).toContain('SameSite=strict');
     expect(response.headers.get('cache-control')).toContain('no-store');
     for (let i = 0; i < 5; i++) expect((await access(request('access', { passcode: 'wrong' }))).status).toBe(401);
@@ -93,7 +110,7 @@ describe('global access attempts', () => {
     expect(await response.json()).toEqual({ error: 'global_access_rate_limited' });
     expect(response.headers.get('retry-after')).toBe('3600');
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetcher.mock.calls[1][1].body).slice(2)).toEqual([1, 'tarjimak:access:global', 1, 60, 3600]);
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).slice(2)).toEqual([1, 'alo:access:global', 1, 60, 3600]);
   });
 });
 
@@ -126,7 +143,7 @@ describe('mint limits', () => {
     const store = new RedisRateLimitStore('https://fixture.upstash.io', 'fixture-token', fetcher);
     expect(await store.take('mint:hash', 6, 600, 2)).toBe(true);
     const payload = JSON.parse(fetcher.mock.calls[0][1].body);
-    expect(payload[0]).toBe('EVAL'); expect(payload[1]).toContain('EXPIRE'); expect(payload.slice(2)).toEqual([1, 'tarjimak:mint:hash', 2, 6, 600]);
+    expect(payload[0]).toBe('EVAL'); expect(payload[1]).toContain('EXPIRE'); expect(payload.slice(2)).toEqual([1, 'alo:mint:hash', 2, 6, 600]);
     fetcher.mockResolvedValue(new Response(JSON.stringify({ result: 0 })));
     expect(await store.take('mint:hash', 6, 600, 2)).toBe(false);
     fetcher.mockRejectedValue(new Error('private upstream details'));

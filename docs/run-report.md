@@ -118,8 +118,13 @@ Needs the owner:
 
 ## Alo identity run — 12 November 2026
 - Prerequisite: LIVE_FIX completed in ce6f8fc; NEXT_PROMPT then read in full. No further provider calls, push, deploy, account or paid service.
-- M1 DONE (this section's initial commit): both skill packs reviewed and skipped under the owner's pre-install rule; AGENTS sets intended use and precedence without pretending they are installed.
+- M1 DONE 32d6e98: both skill packs reviewed and skipped under the owner's pre-install rule; AGENTS sets intended use and precedence without pretending they are installed.
 - Impeccable 4.8.2, official pbakaus/impeccable at b4bff1626c344067788c2679f048a20057c7cc5a: external catalog/context requests and telemetry instructions.
 - Superpowers 7.0.2, official obra/superpowers at 22f0b463e7a5e579904dd6211a520321035526f7: global Codex configuration and visual-companion telemetry instructions.
 - Installed location/removal: none/nothing to uninstall. Inert review clones are in the chat workspace's work/alo-skill-review/{impeccable,superpowers}; delete those review folders to remove them. Exact sources/steps/evidence: docs/skill-review.md.
 - M1 verification: build, lint, typecheck, 208 unit tests and 37 Chromium E2E passed; no application behavior changed.
+- M2 DONE (this milestone's commit): Alo / ألو shared constants, metadata/offline/accessibility, package/cookie/counters/worklets/caches/downloads, current docs and fixtures renamed.
+- All six local keys migrate once; explicit Gemini, English locale, consent, dismissal and measurements survive. New values win; failed copies retain old data; Clear cannot resurrect it. Old cookie/signature rejection requires one sign-in.
+- M2 verification: build, lint, typecheck, 227 unit tests and 39 E2E pass. Twelve migration cases failed before implementation; browser coverage verifies direct Home/debug and CSV paths. Fixed initial preference overwrite and a test-loader alias failure.
+- Old-name scan: zero in src/public and production .next/server + .next/static. Two required-server-files manifests retain the unchanged absolute folder path; old ignored .next/dev remains because automatic approval review blocked deletion (“blocked by policy”). Literal all-build-file zero cannot coexist with the required unchanged folder.
+- Intentional leftovers: folder/Git/remote/Vercel identifiers; untouched owner briefs; historical QA JSON/design/device records and concept images; legacy-input tests; rename notes and this report. Every path/category is listed in docs/rename-notes.md. Vercel's existing production domain supplies canonical metadata; no new hostname was invented.

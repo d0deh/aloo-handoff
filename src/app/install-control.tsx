@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {phonePlatform} from '@/browser/platform';
+import {INSTALL_STORAGE_KEY,readStoredValue} from '@/browser/storage';
 import {Icon} from './ui';
 type InstallEvent=Event&{prompt:()=>Promise<void>;userChoice:Promise<{outcome:'accepted'|'dismissed'}>};
 export function InstallControl({locale}:{locale:'ar'|'en'}) {
@@ -13,13 +14,13 @@ export function InstallControl({locale}:{locale:'ar'|'en'}) {
     const sync=()=>{setPlatform({...phonePlatform(navigator.userAgent,navigator.maxTouchPoints),standalone:media.matches||!!(navigator as Navigator&{standalone?:boolean}).standalone});};
     // Hydrate browser-only install preferences after matching SSR markup.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    sync();try{setDismissed(localStorage.getItem('tarjimak.install-dismissed')==='yes');}catch{}
+    sync();try{setDismissed(readStoredValue(INSTALL_STORAGE_KEY)==='yes');}catch{}
     const before=(event:Event)=>{event.preventDefault();setPrompt(event as InstallEvent);};
     const installed=()=>{setPlatform(value=>({...value,standalone:true}));setOpen(false);setPrompt(null);};
     window.addEventListener('beforeinstallprompt',before);window.addEventListener('appinstalled',installed);media.addEventListener('change',sync);
     return()=>{window.removeEventListener('beforeinstallprompt',before);window.removeEventListener('appinstalled',installed);media.removeEventListener('change',sync);};
   },[]);
-  function dismiss(){setOpen(false);setDismissed(true);try{localStorage.setItem('tarjimak.install-dismissed','yes');}catch{}}
+  function dismiss(){setOpen(false);setDismissed(true);try{localStorage.setItem(INSTALL_STORAGE_KEY,'yes');}catch{}}
   async function install(){
     setError(false);
     if(platform.ios||!prompt){setOpen(true);return;}

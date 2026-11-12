@@ -1,6 +1,8 @@
-# Tarjimak · ترجمك
+# Alo · ألو
 
 A shared-phone voice translation test app: two people face each other, with one rotated panel each. Next.js App Router and TypeScript. Arabic/English app navigation; conversation controls and processing notices use each speaker's language.
+
+Renamed to Alo / ألو on 12 November 2026. `APP_NAME_AR` and `APP_NAME_EN` in `src/core/settings.ts` are the single runtime name definitions. Existing preferences, consent, install dismissal and timing records migrate once to `alo.*`; a fresh access-cookie name requires testers to sign in once. The folder, Git branch/remote and Vercel project are unchanged. Historical QA remains labeled as such.
 
 ## Status
 
@@ -18,6 +20,7 @@ Use Node.js 22.12 or newer and `npm ci`. Copy `.env.example` to ignored `.env.lo
 | `OPENAI_API_KEY` / `GEMINI_API_KEY` | Server-only provider credentials; configure the provider being tested |
 | `DAILY_SESSION_BUDGET` | Global daily credential mint budget, default 300, resets at UTC midnight |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Set both for shared atomic counters; otherwise counters are in-process and reset on restart |
+| `SITE_URL` | Optional public canonical origin on other hosts; Vercel uses its existing production-domain system variable, local builds use localhost |
 
 `/api/access` exchanges the passcode for a signed eight-hour HttpOnly, Secure, SameSite=Strict cookie. It allows six attempts per IP per ten minutes and 60 attempts globally per hour. The per-IP check runs first, so rejected guesses from one IP do not consume the global allowance; its window starts at the first attempt. Global exhaustion returns 429 with a one-hour retry hint (per-IP: ten minutes). `/api/session` checks that cookie before reading or validating the JSON body and allows six credential mints per IP per ten minutes; a two-way connection costs two units. Failed provider attempts remain counted. Rate exhaustion returns 429, daily exhaustion 503. Store failures deny minting. Only Vercel's overwritten IP header is trusted; other hosts share one bucket until a trusted proxy adapter is added. IPs are hashed before use as counter keys.
 
@@ -30,8 +33,8 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | 208 unit/regression tests; external network blocked |
-| `npm run test:e2e` | 37 Chromium tests; run build first and leave port 3000 free |
+| `npm test` | 227 unit/regression tests; external network blocked |
+| `npm run test:e2e` | 39 Chromium tests; run build first and leave port 3000 free |
 | `npm run assets` | Regenerate SVG/icon exports, token-derived theme and offline worker |
 | `npm run live:check -- --fixture` | Credential-free protocol harness; skips environment/key reads and external networking |
 | `npm run live:check` | Authorized Gemini live check; shared 40-session task budget, no automatic retries; may incur charges |

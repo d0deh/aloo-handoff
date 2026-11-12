@@ -10,7 +10,7 @@ function worklet(file: string, name: string) {
   return new processors[name]();
 }
 it('flushes partial microphone samples before acknowledging the release tail', () => {
-  const capture = worklet('public/capture-worklet.js', 'tarjimak-capture');
+  const capture = worklet('public/capture-worklet.js', 'alo-capture');
   capture.port.onmessage({ data: { enabled: true, generation: 1 } });
   const output = new Float32Array(1280);
   capture.process([[new Float32Array(1280).fill(0.25)]], [[output]]);
@@ -22,7 +22,7 @@ it('flushes partial microphone samples before acknowledging the release tail', (
   expect(output.every(value => value === 0)).toBe(true);
 });
 it('primes outgoing WebRTC audio for sixty milliseconds and preserves every queued sample', () => {
-  const source = worklet('public/openai-audio-worklet.js', 'tarjimak-openai-source');
+  const source = worklet('public/openai-audio-worklet.js', 'alo-openai-source');
   source.port.onmessage({ data: { samples: new Float32Array(1600).fill(0.5), sampleRate: 16000 } });
   const prefix = new Float32Array(960); source.process([], [[prefix]]);
   expect(prefix.every(value => value === 0)).toBe(true);

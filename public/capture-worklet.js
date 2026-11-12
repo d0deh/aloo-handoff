@@ -1,4 +1,4 @@
-class TarjimakCapture extends AudioWorkletProcessor {
+class AloCapture extends AudioWorkletProcessor {
   constructor() {
     super();
     this.enabled = false;
@@ -37,4 +37,4 @@ class TarjimakCapture extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor('tarjimak-capture', TarjimakCapture);
+registerProcessor('alo-capture', AloCapture);

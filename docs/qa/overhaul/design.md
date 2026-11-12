@@ -1,3 +1,5 @@
+Rename note — 12 November 2026: the product is now Alo / ألو; this earlier review is retained as historical evidence.
+
 # Overhaul direction
 
 Purpose: two people sharing one phone face to face, with legible captions and unmistakable capture state.

@@ -1,3 +1,5 @@
+Rename note — 12 November 2026: the product is now Alo / ألو; this earlier review is retained as historical evidence.
+
 # Visual review
 
 Reviewed locally on 12 November 2026 using desktop Chromium and controlled microphone/provider fixtures. All 43 application PNGs were opened individually and inspected; the separate generated concept was also inspected before implementation.

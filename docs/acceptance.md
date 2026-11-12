@@ -1,10 +1,12 @@
-# Local acceptance — 12 November 2026
+# Alo local acceptance — 12 November 2026
+
+The product was renamed to Alo / ألو in this run. Saved preferences, consent, installation dismissal and timing records migrate to the new namespace; the new cookie requires one sign-in. Hosting/repository/folder identifiers are unchanged. Canonical metadata uses the existing production domain supplied by Vercel, or SITE_URL on another host, with localhost for local builds. [Vercel system-variable documentation](https://vercel.com/docs/environment-variables/system-environment-variables) confirms the production domain is available at build and runtime.
 
 Changes are local only; nothing was pushed or deployed. Authorized live Gemini checks now pass short English↔Arabic and English↔Mandarin; physical iOS/Android, OpenAI live checks and broad translation/dialect quality remain pending. The [live report](live-check.md) records 20 of 40 authorized task sessions, including the failed baselines. The earlier [test-import incident](live-check-incident.md) is historical and excluded from acceptance.
 
 ## Current automated gate
 
-Production build, ESLint, strict TypeScript, **208 unit/regression tests (21 files)** and **37 Chromium E2E tests** pass. Unit tests block external fetch/socket access; CLI subprocess fixtures also block environment/key reads and networking. E2E blocks unmocked external browser HTTP/WebSocket traffic and test-server/API requests, with empty provider keys and a fixture passcode. No native client was built.
+Production build, ESLint, strict TypeScript, **227 unit/regression tests (23 files)** and **39 Chromium E2E tests** pass. Unit tests block external fetch/socket access; CLI subprocess fixtures also block environment/key reads and networking. E2E blocks unmocked external browser HTTP/WebSocket traffic and test-server/API requests, with empty provider keys and a fixture passcode. No native client was built.
 
 | Area | Evidence and limit |
 |---|---|

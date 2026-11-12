@@ -7,6 +7,7 @@ import {METRICS_STORAGE_KEY,parseMetrics,summarizeMetrics,metricsToCsv,type Utte
 import {usePageMetadata} from '../page-metadata';
 import {useLocale} from '../locale';
 import {Icon} from '../ui';
+import {readStoredValue} from '@/browser/storage';
 const timing=(value:number|null)=>value===null?'—':`${Math.round(value)} ms`;
 export default function Debug(){
   const [locale,setLocale]=useLocale();const ar=locale==='ar';usePageMetadata('debug',locale);
@@ -14,9 +15,9 @@ export default function Debug(){
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [storageError,setStorageError]=useState(false);
   const [loading,setLoading]=useState(true);
-  useEffect(()=>{const read=()=>{try{setRows(parseMetrics(localStorage.getItem(METRICS_STORAGE_KEY)));setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));setStorageError(false);}catch{setStorageError(true);}finally{setLoading(false);}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
+  useEffect(()=>{const read=()=>{try{setRows(parseMetrics(readStoredValue(METRICS_STORAGE_KEY)));setSettings(readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)));setStorageError(false);}catch{setStorageError(true);}finally{setLoading(false);}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
   function selectProvider(provider:ProviderId){const next=changeProvider(settings,provider);try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
-  function download(){try{const url=URL.createObjectURL(new Blob(['\uFEFF'+metricsToCsv(rows)],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`tarjimak-${new Date().toISOString().slice(0,10)}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setStorageError(true);}}
+  function download(){try{const url=URL.createObjectURL(new Blob(['\uFEFF'+metricsToCsv(rows)],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`alo-${new Date().toISOString().slice(0,10)}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setStorageError(true);}}
   const t=ar?{title:'القياسات',home:'الرئيسية',export:'تصدير CSV',clear:'مسح',provider:'خدمة الذكاء الاصطناعي',source:'النص الأصلي',translated:'النص المترجم',received:'وصول الصوت',playback:'بدء التشغيل',summary:'مقارنة الخدمات',turns:'الأدوار',empty:'لا توجد قياسات بعد. ابدأ محادثة لتسجيل القياسات.',error:'تعذّر الوصول إلى بيانات المتصفح. اسمح بالتخزين وحاول مجددًا.',unsupported:'نموذج OpenAI لا يترجم إلى العربية. اختر Gemini للمحادثات العربية.',loading:'جارٍ تحميل القياسات…',sent:'الصوت المرسل',muted:'مكتوم',audible:'مسموع',hold:'ضغط',auto:'تلقائي',median:'الوسيط',count:'أدوار',end:'نهاية الكلام إلى التشغيل'}:{title:'Measurements',home:'Home',export:'Export CSV',clear:'Clear',provider:'AI provider',source:'Source caption',translated:'Translated caption',received:'Audio received',playback:'Playback onset',summary:'Provider comparison',turns:'Utterances',empty:'No utterances recorded. Start a conversation to measure a provider.',error:'Browser data could not be accessed. Allow storage and try again.',unsupported:'This OpenAI model cannot translate speech into Arabic. Choose Gemini for Arabic conversation pairs.',loading:'Loading measurements…',sent:'Audio sent',muted:'Muted',audible:'Audible',hold:'Hold',auto:'Auto',median:'Median',count:'turns',end:'Speech end to playback'};
   const labels=[t.source,t.translated,t.received,t.playback];
   const outcomes=ar?{completed:'مكتمل',cancelled:'ملغى',no_output:'لا صوت',ambiguous:'غير محدد',error:'خطأ'}:{completed:'Completed',cancelled:'Cancelled',no_output:'No audio',ambiguous:'Uncertain',error:'Error'};

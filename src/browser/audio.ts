@@ -77,7 +77,7 @@ export class BrowserAudio implements ConversationAudio {
         track.onmute = () => { if (!this.closed && this.stream === stream && epoch === this.microphoneEpoch) this.interruptionHandler('mic_unavailable'); };
       }
       this.source = this.context.createMediaStreamSource(stream);
-      const node = new AudioWorkletNode(this.context, 'tarjimak-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      const node = new AudioWorkletNode(this.context, 'alo-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       this.captureNode = node;
       node.port.onmessage = event => {
         if (this.closed || epoch !== this.microphoneEpoch || this.captureNode !== node) return;

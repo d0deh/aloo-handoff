@@ -1,6 +1,6 @@
 /* global AudioWorkletProcessor, registerProcessor, sampleRate */
 
-class TarjimakOpenAISource extends AudioWorkletProcessor {
+class AloOpenAISource extends AudioWorkletProcessor {
   constructor() {
     super();
     this.queue = [];
@@ -58,7 +58,7 @@ class TarjimakOpenAISource extends AudioWorkletProcessor {
   }
 }
 
-class TarjimakOpenAICapture extends AudioWorkletProcessor {
+class AloOpenAICapture extends AudioWorkletProcessor {
   constructor() {
     super();
     this.buffer = new Float32Array(Math.round(sampleRate * 0.02));
@@ -86,5 +86,5 @@ class TarjimakOpenAICapture extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('tarjimak-openai-source', TarjimakOpenAISource);
-registerProcessor('tarjimak-openai-capture', TarjimakOpenAICapture);
+registerProcessor('alo-openai-source', AloOpenAISource);
+registerProcessor('alo-openai-capture', AloOpenAICapture);

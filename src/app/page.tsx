@@ -10,6 +10,7 @@ import { createBrowserSocketTransport } from '@/browser/socket-transport';
 import { OpenAIWebRTCTransport } from '@/browser/openai-transport';
 import { BrowserAudio } from '@/browser/audio';
 import { requestCredentials } from '@/browser/session';
+import {CONSENT_STORAGE_KEY,readStoredValue} from '@/browser/storage';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
@@ -32,6 +33,7 @@ function errorText(code:string|null|undefined,t:typeof copy.en){return messageFo
 export default function Home(){
   const [locale,setLocale]=useLocale();
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsLoaded,setSettingsLoaded]=useState(false);
   const [consent,setConsent]=useState(false);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [homeError,setHomeError]=useState<string>();
@@ -55,7 +57,9 @@ export default function Home(){
     try{
       // Browser-only preferences are hydrated after the server-rendered defaults.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));
+      setSettings(readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)));
+      // Wait until browser preferences are read before persisting initial state.
+      setSettingsLoaded(true);
     }catch{}
     const hidden=()=>{if(document.hidden)controller.current?.pause();};
     const offline=()=>controller.current?.pause();
@@ -63,8 +67,7 @@ export default function Home(){
     document.addEventListener('visibilitychange',hidden);window.addEventListener('offline',offline);window.addEventListener('pagehide',pagehide);
     return()=>{controller.current?.end();void wake.current?.release();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pagehide);};
   },[]);
-  useEffect(()=>{document.documentElement.lang=locale;document.documentElement.dir=locale==='ar'?'rtl':'ltr';safeWrite('tarjimak.locale',locale);},[locale]);
-  useEffect(()=>{safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings]);
+  useEffect(()=>{if(settingsLoaded)safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings,settingsLoaded]);
   async function lockScreen(){try{if('wakeLock'in navigator)wake.current=await navigator.wakeLock.request('screen');}catch{/* Optional API: denied/unsupported is not a session failure. */}}
   async function begin(){
     if(starting.current)return;
@@ -78,7 +81,7 @@ export default function Home(){
         settings,audio,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
         getCredentials:()=>requestCredentials(settings),
-        onMetric:metric=>{try{const values=parseMetrics(localStorage.getItem(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
+        onMetric:metric=>{try{const values=parseMetrics(readStoredValue(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
       });
       controller.current=current;
       current.subscribe(state=>{if(sessionId.current===id)setSnapshot({...state});});
@@ -90,7 +93,7 @@ export default function Home(){
       if(sessionId.current===id){controller.current?.end();controller.current=null;setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{starting.current=false;}
   }
-  function start(){if(access!=='allowed'){setAccessForm(true);return;}try{if(localStorage.getItem('tarjimak.consent.v1')==='yes'){void begin();return;}}catch{}setConsent(true);}
+  function start(){if(access!=='allowed'){setAccessForm(true);return;}try{if(readStoredValue(CONSENT_STORAGE_KEY)==='yes'){void begin();return;}}catch{}setConsent(true);}
   function end(){++sessionId.current;controller.current?.end();controller.current=null;setSnapshot(null);void wake.current?.release();wake.current=null;starting.current=false;}
   function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
   const active=snapshot&&snapshot.phase!=='ended';
@@ -113,6 +116,6 @@ export default function Home(){
     </div>
     {!consent&&<InstallControl locale={locale}/>}
     <footer inert={consent}><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
-    {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={event=>{if(event.key==='Escape')setConsent(false);if(event.key==='Tab'){const buttons=event.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="text-button" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
+    {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={event=>{if(event.key==='Escape')setConsent(false);if(event.key==='Tab'){const buttons=event.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite(CONSENT_STORAGE_KEY,'yes');void begin();}}>{t.agree}</button><button className="text-button" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
   </main>;
 }

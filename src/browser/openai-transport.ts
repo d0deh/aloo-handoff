@@ -62,7 +62,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
       assertCurrent();
       const peer = new RTCPeerConnection();
       this.peer = peer;
-      const source = new AudioWorkletNode(this.context, 'tarjimak-openai-source', {
+      const source = new AudioWorkletNode(this.context, 'alo-openai-source', {
         numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
       });
       this.source = source;
@@ -88,7 +88,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
         this.remotePlayers.push(player);
         void player.play().catch(() => fail('audio_playback_blocked'));
         const remote = this.context.createMediaStreamSource(stream);
-        const capture = new AudioWorkletNode(this.context, 'tarjimak-openai-capture', {
+        const capture = new AudioWorkletNode(this.context, 'alo-openai-capture', {
           numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1,
         });
         // A silent output connection keeps AudioWorklet processing on Safari.

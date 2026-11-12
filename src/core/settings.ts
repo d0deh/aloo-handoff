@@ -1,13 +1,13 @@
 import { languages, outputLanguages, supportsPair } from '../providers/languages';
 import type { Language, Mode, ProviderId } from '../providers/types';
 
-export const APP_NAME_AR = 'ترجمك';
-export const APP_NAME_EN = 'Tarjimak';
+export const APP_NAME_AR = 'ألو';
+export const APP_NAME_EN = 'Alo';
 export const APP_TITLE = `${APP_NAME_AR} · ${APP_NAME_EN}`;
 export type Settings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
 export const DEFAULT_SETTINGS: Settings = { provider: 'openai', a: 'en', b: 'zh', mode: 'hold' };
-export const SETTINGS_STORAGE_KEY = 'tarjimak.settings.v2';
-export const LEGACY_SETTINGS_STORAGE_KEY = 'tarjimak.settings';
+export const SETTINGS_STORAGE_KEY = 'alo.settings.v2';
+export const LEGACY_SETTINGS_STORAGE_KEY = 'alo.settings';
 
 export function changeProvider(settings: Settings, provider: ProviderId): Settings {
   const allowed = outputLanguages[provider];

@@ -123,7 +123,7 @@ describe('OpenAI media isolation worklets', () => {
   }
 
   it('emits silence before and after supplied mic frames', () => {
-    const Source = processors().get('tarjimak-openai-source')!;
+    const Source = processors().get('alo-openai-source')!;
     const source = new Source();
     const output = new Float32Array(4).fill(1);
     source.process([], [[output]]);
@@ -137,7 +137,7 @@ describe('OpenAI media isolation worklets', () => {
   });
 
   it('forwards received translation frames without audible pass-through', () => {
-    const Capture = processors().get('tarjimak-openai-capture')!;
+    const Capture = processors().get('alo-openai-capture')!;
     const capture = new Capture();
     const input = new Float32Array(480).fill(0.25);
     const output = new Float32Array(480).fill(1);

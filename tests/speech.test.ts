@@ -24,13 +24,13 @@ it('rejects malformed, stereo/compressed, truncated and oversized audio before o
 
 const provenance:SpeechProvenance={engine:'Gemini Live translation',model:'gemini-3.5-live-translate-preview',date:'2026-11-12T12:00:00.000Z',taskSession:7,sourceFixture:'en-long.wav',returnedSourceCodes:['en-US'],returnedTranslatedCodes:['ar']};
 function temporaryFixtures(run:(directory:string)=>void){
- const directory=mkdtempSync(join(tmpdir(),'tarjimak-speech-test-'));
+ const directory=mkdtempSync(join(tmpdir(),'alo-speech-test-'));
  try{
   for(const file of ['manifest.json','en.wav','ar.wav','zh.wav'])copyFileSync(join('tests/fixtures/speech',file),join(directory,file));
   run(directory);
  }finally{
   const target=resolve(directory);
-  if(!target.startsWith(resolve(tmpdir())+sep)||!target.split(sep).at(-1)?.startsWith('tarjimak-speech-test-'))throw new Error('unsafe_temp_cleanup');
+  if(!target.startsWith(resolve(tmpdir())+sep)||!target.split(sep).at(-1)?.startsWith('alo-speech-test-'))throw new Error('unsafe_temp_cleanup');
   rmSync(target,{recursive:true,force:true});
  }
 }

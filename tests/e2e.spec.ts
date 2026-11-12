@@ -13,7 +13,7 @@ type FixtureAudio = {
   gains: GainNode[];
   voice: (enabled: boolean) => void;
 };
-declare global { interface Window { __tarjimakFixtureAudio: FixtureAudio } }
+declare global { interface Window { __aloFixtureAudio: FixtureAudio } }
 
 function tone(seconds = 1.2): string {
   const samples = Math.round(24_000 * seconds);
@@ -32,7 +32,7 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
       microphoneContexts: [], microphones: [], microphoneGains: [], gains: [],
       voice(enabled) { for (const gain of this.microphoneGains) gain.gain.value = enabled ? 0.2 : 0; },
     };
-    window.__tarjimakFixtureAudio = fixture;
+    window.__aloFixtureAudio = fixture;
     const originalGain = AudioContext.prototype.createGain;
     AudioContext.prototype.createGain = function () {
       const gain = originalGain.call(this);
@@ -93,7 +93,7 @@ async function installFixture(page: Page, options: { denied?: boolean } = {}) {
     count: () => sessions.reduce((total, session) => total + session.audioFrames, 0),
     nonzeroCount: () => sessions.reduce((total, session) => total + session.nonzeroFrames, 0),
     countTarget: (target: string) => latest(target).audioFrames,
-    voice: (enabled: boolean) => page.evaluate(value => window.__tarjimakFixtureAudio.voice(value), enabled),
+    voice: (enabled: boolean) => page.evaluate(value => window.__aloFixtureAudio.voice(value), enabled),
     source: (target: string, text: string, languageCode: string) => latest(target).socket.send(JSON.stringify({ serverContent: { inputTranscription: { text, languageCode } } })),
     translate: (target: string, source: string, translation: string, languageCode: string, seconds = 1.2) => {
       latest(target).socket.send(JSON.stringify({ serverContent: {
@@ -129,7 +129,7 @@ async function startEnglish(page: Page, auto = false) {
 }
 
 async function hold(page: Page, button: Locator) {
-  await page.evaluate(()=>window.__tarjimakFixtureAudio.voice(true));
+  await page.evaluate(()=>window.__aloFixtureAudio.voice(true));
   await expect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.down('Space');
@@ -144,7 +144,7 @@ async function ready(page: Page) {
 test('Home defaults to OpenAI with supported languages and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { name: 'ترجمك', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ألو', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
   await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
@@ -153,8 +153,8 @@ test('Home defaults to OpenAI with supported languages and provider choice lives
   await page.screenshot({ path: 'test-results/legacy-qa/home-ar-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle('Voice conversation · Tarjimak');
+  await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Voice conversation · Alo');
   const a = page.getByRole('combobox', { name: 'Person A’s language' });
   const b = page.getByRole('combobox', { name: 'Person B’s language' });
   await expect(a.locator('option')).toHaveCount(6);
@@ -171,7 +171,7 @@ test('Home defaults to OpenAI with supported languages and provider choice lives
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(a.locator('option')).toHaveCount(10);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(a.locator('option')).toHaveCount(10);
@@ -228,7 +228,7 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
 
   await page.getByRole('button', { name: 'Mute translated audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Unmute translated audio', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => window.__tarjimakFixtureAudio.gains.some(gain => !window.__tarjimakFixtureAudio.microphoneContexts.includes(gain.context as AudioContext) && gain.gain.value === 0))).toBe(true);
+  expect(await page.evaluate(() => window.__aloFixtureAudio.gains.some(gain => !window.__aloFixtureAudio.microphoneContexts.includes(gain.context as AudioContext) && gain.gain.value === 0))).toBe(true);
   await hold(page, b);
   await expect.poll(() => fixture.countTarget('ar')).toBeGreaterThan(0);
   fixture.translate('ar', 'Where is the entrance?', 'أين المدخل؟', 'en');
@@ -241,22 +241,22 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones.every(stream=>stream.getTracks().every(track=>track.readyState==='ended')))).toBe(true);
+  expect(await page.evaluate(()=>window.__aloFixtureAudio.microphones.every(stream=>stream.getTracks().every(track=>track.readyState==='ended')))).toBe(true);
   const pausedCount = fixture.count();
   await page.waitForTimeout(200);
   expect(fixture.count()).toBe(pausedCount);
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await ready(page);
   expect(fixture.requests).toBe(2);
-  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones.length)).toBe(2);
-  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones[1].getTracks().every(track=>track.readyState==='live'))).toBe(true);
+  expect(await page.evaluate(()=>window.__aloFixtureAudio.microphones.length)).toBe(2);
+  expect(await page.evaluate(()=>window.__aloFixtureAudio.microphones[1].getTracks().every(track=>track.readyState==='live'))).toBe(true);
   await page.getByRole('button', { name: 'Unmute translated audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mute translated audio', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start conversation', exact: true })).toBeVisible();
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
   expect(await page.locator('html').getAttribute('data-csp-violation')).toBeNull();expect(problems).toEqual([]);
-  expect(await page.evaluate(() => window.__tarjimakFixtureAudio.microphones.every(stream => stream.getTracks().every(track => track.readyState === 'ended')))).toBe(true);
+  expect(await page.evaluate(() => window.__aloFixtureAudio.microphones.every(stream => stream.getTracks().every(track => track.readyState === 'ended')))).toBe(true);
   const metrics = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '[]'), METRICS_STORAGE_KEY);
   expect(metrics[0]).toMatchObject({ provider: 'gemini', languageA: 'ar', languageB: 'en', sourceLanguage: 'ar', targetLanguage: 'en', mode: 'hold', outcome: 'completed' });
   expect(JSON.stringify(metrics)).not.toContain('السلام');
@@ -397,7 +397,7 @@ for(const locale of ['ar','en'] as const){
       page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
       const fixture=await installFixture(page);
       await page.addInitScript(({locale,key})=>{
-        localStorage.setItem('tarjimak.locale',locale);
+        localStorage.setItem('alo.locale',locale);
         if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({provider:'gemini',a:'en',b:'ar',mode:'hold'}));
       },{locale,key:SETTINGS_STORAGE_KEY});
       let locked=true;
@@ -452,7 +452,7 @@ for(const viewport of [{width:320,height:568},{width:844,height:390}]){
 }
 
 test('custom not found screen contains Arabic and English and returns Home',async({page})=>{
-  await page.goto('/no-such-tarjimak-page');
+  await page.goto('/no-such-alo-page');
   await expect(page.getByRole('heading',{name:'الصفحة غير موجودة',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   if(process.env.UPDATE_QA==='1'||!existsSync('docs/qa/overhaul/not-found.png'))await page.screenshot({path:'docs/qa/overhaul/not-found.png'});
@@ -496,7 +496,7 @@ test('tester gate distinguishes hourly global exhaustion from the per-IP wait',a
 for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,height:812},{width:1280,height:800}]){
  test(`installed shell screens ${locale} ${viewport.width}`,async({page,context})=>{
   await page.setViewportSize(viewport);
-  await page.addInitScript(locale=>{localStorage.setItem('tarjimak.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
+  await page.addInitScript(locale=>{localStorage.setItem('alo.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
   await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
   await page.goto('/');
   const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});};
@@ -553,22 +553,22 @@ test('Chromium manifest installability check reports no errors',async({page,cont
 
 for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,height:812},{width:1280,height:800}]){
  test(`terms and localized metadata ${locale} ${viewport.width}`,async({page})=>{
-  await page.setViewportSize(viewport);await page.addInitScript(locale=>localStorage.setItem('tarjimak.locale',locale),locale);
+  await page.setViewportSize(viewport);await page.addInitScript(locale=>localStorage.setItem('alo.locale',locale),locale);
   const response=await page.goto('/terms');expect(await response!.text()).toContain('شروط الاستخدام / Terms');
-  await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ترجمك':'Terms · Tarjimak');
+  await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ألو':'Terms · Alo');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content',locale==='ar'?'قواعد استخدام نسخة الاختبار وحدود الترجمة الصوتية.':'Use of the test version and limits of voice translation.');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
   await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});
-  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Tarjimak':'شروط الاستخدام · ترجمك');
+  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Alo':'شروط الاستخدام · ألو');
   await page.goto('/debug');await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
  });
 }
 
 test('public crawler files exclude debug/API and passcode is noindex',async({page})=>{
  const sitemap=await(await page.request.get('/sitemap.xml')).text();expect(sitemap.match(/<loc>/g)).toHaveLength(3);expect(sitemap).toContain('/privacy</loc>');expect(sitemap).toContain('/terms</loc>');expect(sitemap).not.toMatch(/debug|api|offline/);
- const robots=await(await page.request.get('/robots.txt')).text();expect(robots).toContain('Disallow: /api/');expect(robots).toContain('Disallow: /debug');expect(robots).toContain('Sitemap: https://tarjimak.vercel.app/sitemap.xml');
+ const robots=await(await page.request.get('/robots.txt')).text();expect(robots).toContain('Disallow: /api/');expect(robots).toContain('Disallow: /debug');expect(robots).toContain('Sitemap: http://localhost:3000/sitemap.xml');
  await page.route('**/api/access',route=>route.fulfill({json:{access:false}}));await page.goto('/');
- await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ترجمك');
+ await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ألو');
  await page.getByRole('button',{name:'رجوع',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
  await page.getByRole('link',{name:'الشروط',exact:true}).click();await expect(page).toHaveURL(/\/terms$/);
 });

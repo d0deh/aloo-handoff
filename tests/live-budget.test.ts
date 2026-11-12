@@ -11,7 +11,7 @@ vi.mock('node:fs',async importOriginal=>{
 });
 const actualFs=await vi.importActual<typeof import('node:fs')>('node:fs');
 const directories:string[]=[];
-function ledger(){const directory=mkdtempSync(join(tmpdir(),'tarjimak-budget-test-'));directories.push(directory);return join(directory,'ledger.json');}
+function ledger(){const directory=mkdtempSync(join(tmpdir(),'alo-budget-test-'));directories.push(directory);return join(directory,'ledger.json');}
 afterEach(()=>{
  vi.mocked(renameSync).mockReset().mockImplementation(actualFs.renameSync);
  const temporary=resolve(tmpdir())+sep;

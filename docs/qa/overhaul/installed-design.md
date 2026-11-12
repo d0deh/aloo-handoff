@@ -1,3 +1,5 @@
+Rename note — 12 November 2026: the product is now Alo / ألو; this earlier review is retained as historical evidence.
+
 # Installed-app design direction
 
 Concept: `installed-concept.png`, generated with the built-in image tool before implementation, using the prompt below. It is reference only; no generated raster is shipped as UI.

@@ -3,11 +3,11 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { SessionError } from './session';
 
-export const ACCESS_COOKIE = '__Host-tarjimak-access';
+export const ACCESS_COOKIE = '__Host-alo-access';
 export const ACCESS_SECONDS = 8 * 60 * 60;
 const digest = (value: string) => createHash('sha256').update(value).digest();
 export function equalSecret(a: string, b: string) { return timingSafeEqual(digest(a), digest(b)); }
-const signature = (payload: string, passcode: string) => createHmac('sha256', passcode).update(`tarjimak-access:${payload}`).digest('base64url');
+const signature = (payload: string, passcode: string) => createHmac('sha256', passcode).update(`alo-access:${payload}`).digest('base64url');
 export function signAccess(passcode: string, now = Date.now()) {
   const payload = String(Math.floor(now / 1000) + ACCESS_SECONDS);
   return `${payload}.${signature(payload, passcode)}`;
@@ -56,7 +56,7 @@ export class RedisRateLimitStore implements RateLimitStore {
   constructor(private readonly url: string, private readonly token: string, private readonly fetcher = fetch) {}
   async take(key: string, limit: number, seconds: number, amount = 1) {
     try {
-      const response = await this.fetcher(this.url, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['EVAL', takeScript, 1, `tarjimak:${key}`, amount, limit, seconds]), cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const response = await this.fetcher(this.url, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['EVAL', takeScript, 1, `alo:${key}`, amount, limit, seconds]), cache: 'no-store', signal: AbortSignal.timeout(5000) });
       if (!response.ok) throw new Error();
       const body = await response.json();
       if (body.error || (body.result !== 0 && body.result !== 1)) throw new Error();

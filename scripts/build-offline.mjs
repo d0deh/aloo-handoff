@@ -3,6 +3,19 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
+const settings = await readFile(join(root,'src/core/settings.ts'),'utf8');
+const appName = language => {
+  const value = settings.match(new RegExp(`export const APP_NAME_${language} = ['"]([^'"\\r\\n]+)['"];`))?.[1];
+  if (!value) throw new Error(`Missing APP_NAME_${language} definition`);
+  return value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+};
+const arabicName = appName('AR'), englishName = appName('EN');
+const offlineHtml = (await readFile(join(root,'public/offline.html'),'utf8'))
+  .replace(/data-app-name-ar="[^"]*"/,`data-app-name-ar="${arabicName}"`)
+  .replace(/data-app-name-en="[^"]*"/,`data-app-name-en="${englishName}"`)
+  .replace(/<title>[^<]*<\/title>/,`<title>${arabicName} · غير متصل</title>`)
+  .replace(/<main class="offline-page" aria-label="[^"]*">/,`<main class="offline-page" aria-label="${arabicName}">`);
+await writeFile(join(root,'public/offline.html'),offlineHtml);
 const css = await readFile(join(root,'src/app/globals.css'),'utf8');
 const tokens = css.match(/:root\s*\{([^}]+)\}/)?.[1];
 if (!tokens) throw new Error('Missing design token block');

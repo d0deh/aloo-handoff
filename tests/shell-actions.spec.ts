@@ -3,7 +3,7 @@ import {test,expect} from './browser-fixtures';
 for(const locale of ['ar','en'] as const){
  test(`offline setup retry shows pending and recovers (${locale})`,async({page})=>{
   await page.addInitScript(locale=>{
-   localStorage.setItem('tarjimak.locale',locale);
+   localStorage.setItem('alo.locale',locale);
    let attempts=0;
    Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{register:()=>{
     attempts++;
@@ -23,7 +23,7 @@ for(const locale of ['ar','en'] as const){
  });
  test(`offline retry shows pending and failure before a successful reload (${locale})`,async({page})=>{
   await page.addInitScript(locale=>{
-   localStorage.setItem('tarjimak.locale',locale);
+   localStorage.setItem('alo.locale',locale);
    Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>sessionStorage.getItem('fixture-online')==='yes'});
   },locale);
   await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));

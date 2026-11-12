@@ -1,5 +1,13 @@
 import {APP_NAME_AR,APP_NAME_EN} from '../core/settings';
-export const siteUrl='https://tarjimak.vercel.app';
+// Vercel supplies the existing production domain at build/runtime; renaming the
+// product must not invent or change a hosting address. Local builds stay local.
+export function resolveSiteUrl(env: Record<string,string|undefined>): string {
+ const candidate=env.SITE_URL ?? (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : env.VERCEL_URL ? `https://${env.VERCEL_URL}` : 'http://localhost:3000');
+ const url=new URL(candidate);
+ if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('invalid_site_url');
+ return url.origin;
+}
+export const siteUrl=resolveSiteUrl(process.env);
 export const pageCopy={
  home:{ar:['محادثة صوتية','اختر لغتين وابدأ ترجمة صوتية على هاتف واحد.'],en:['Voice conversation','Choose two languages for a shared-phone voice translation.']},
  privacy:{ar:['الخصوصية','كيف يُعالج الصوت وما يُحفظ على جهازك وخادم الاختبار.'],en:['Privacy','How audio is processed and what is stored on your device and the test server.']},
