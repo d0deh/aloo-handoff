@@ -490,7 +490,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
   await page.addInitScript(locale=>{localStorage.setItem('tarjimak.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
   await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
   await page.goto('/');
-  const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);await page.screenshot({path:`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`,fullPage:true});};
+  const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});};
   await expect(page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true})).toBeVisible();await shot('install-home');
   await page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true}).click();await expect(page.locator('.install-instructions')).toBeVisible();await shot('install-instructions');
   await page.getByRole('button',{name:locale==='ar'?'ليس الآن':'Not now',exact:true}).click();await page.reload();await expect(page.locator('.install-control')).toHaveCount(0);
@@ -549,7 +549,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
   await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ترجمك':'Terms · Tarjimak');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content',locale==='ar'?'قواعد استخدام نسخة الاختبار وحدود الترجمة الصوتية.':'Use of the test version and limits of voice translation.');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
-  await page.evaluate(()=>document.fonts.ready);await assertLayout(page);await page.screenshot({path:`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`,fullPage:true});
+  await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});
   await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Tarjimak':'شروط الاستخدام · ترجمك');
   await page.goto('/debug');await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
  });

@@ -4,7 +4,7 @@ A shared-phone voice translation test app: two people face each other, with one 
 
 ## Status
 
-All Critical and Should-fix findings from the review are implemented locally with regression coverage. The redesigned UI and local checks are documented in [acceptance](docs/acceptance.md) and [run report](docs/run-report.md). This run made no live provider calls, push or deployment. Existing hosted builds do not include these changes. Real-provider and real-phone acceptance remain pending.
+All Critical and Should-fix findings from the review are implemented locally with regression coverage. The redesigned UI and local checks are documented in [acceptance](docs/acceptance.md) and [run report](docs/run-report.md). No push or deployment was made. Existing hosted builds do not include these changes. During harness development, a test import accidentally entered live mode: four Gemini attempts are recorded, with additional interrupted attempts possible. See the [incident record](docs/live-check-incident.md). Corrected tests and the final fixture run block external calls; authorized live acceptance and real-phone acceptance remain pending.
 
 OpenAI is the default; change the AI provider only on `/debug`. Exact models remain `gpt-realtime-translate` and `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic, Urdu, Turkish or Bengali, so two-way selectors omit those languages for OpenAI. Choose Gemini for Arabic pairs. No model substitution occurs. Fresh settings use English/Mandarin with an Arabic interface. `APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name definition.
 
@@ -30,12 +30,17 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | Unit/regression tests |
-| `npm run test:e2e` | Chromium integration tests; run build first and leave port 3000 free |
+| `npm test` | 146 unit/regression tests; external network blocked |
+| `npm run test:e2e` | 36 Chromium tests; run build first and leave port 3000 free |
+| `npm run assets` | Regenerate SVG/icon exports, token-derived theme and offline worker |
+| `npm run live:check -- --fixture` | Credential-free protocol harness; skips environment/key reads and external networking |
+| `npm run live:check` | Explicit live check using available local keys; up to 12 attempts, may incur charges |
 
 E2E starts its own production server with empty provider keys and a nonsecret fixture passcode. Provider/audio fixtures never call live services. One separate test uses an actual oscillator and loopback RTCPeerConnection. Reviewed screenshots are in `docs/qa/overhaul`; normal tests preserve them. To refresh explicitly in PowerShell, set `$env:UPDATE_QA='1'`, run E2E, then `Remove-Item Env:UPDATE_QA`. Inspect every updated image before committing it.
 
-Phone microphone access requires HTTPS or device-local localhost. The installable manifest/service worker does not provide offline translation or cache conversations.
+Phone microphone access requires HTTPS or device-local localhost. Home offers a localized install control on phones; it disappears in standalone mode or after a remembered dismissal. Android uses the native install event when Chrome offers it; iOS shows Share → Add to Home Screen. Known embedded browsers get a copy-link handoff to Safari/Chrome. The portrait standalone manifest, SVG mark, maskable/Apple icons, viewport and safe areas are included. Android hold/refusal haptics are best-effort.
+
+The offline worker caches only six explicit shell/font/icon assets; it never caches API responses, audio or transcripts. First-ever offline access cannot work. A new worker waits for old clients to close and activates on a later launch, never by reloading a conversation. OS status bars, permission prompts and microphone indicators remain visible where the platform requires them. Desktop Chromium's manifest/installability checks pass; physical installation remains unverified.
 
 ## Architecture and audio
 
@@ -59,7 +64,19 @@ Home contains two language pickers, swap, mode and Start. Conversation has rotat
 
 `/debug` is reachable on the site; its metrics are local to the current browser, not a private administrative endpoint. It shows source-caption arrival, translated-caption arrival, translated-audio arrival and playback onset separately, relative to speech onset, with median/p95 and CSV. Speech-end-to-playback remains separate. Missing observations stay null; legacy caption values are not attributed to the new fields. Only completed records enter summaries; muted rows do not enter audible playback summaries. The timestamps are software observations, not acoustic measurements.
 
-Up to 1,000 timing/language records and preferences are stored locally. No transcripts/audio are included in metrics. Replay audio exists only in memory. Audio goes directly to OpenAI or Google outside Saudi Arabia; our server stores no audio or transcripts. The server does keep short-lived access/rate/budget state in memory or Redis, and the browser holds the signed access cookie. Provider retention is governed separately by provider terms. The bilingual `/privacy` page discloses these distinctions.
+Up to 1,000 timing/language records and preferences are stored locally. No transcripts/audio are included in metrics. Replay audio exists only in memory. Audio goes directly to OpenAI or Google outside Saudi Arabia; our server stores no audio or transcripts. The server does keep short-lived access/rate/budget state in memory or Redis, and the browser holds the signed access cookie. Provider retention is governed separately by provider terms. The bilingual `/privacy` page discloses these distinctions; Home also links to `/terms`. Public Home/privacy/terms have bilingual initial metadata and localized browser titles/descriptions. Debug, passcode, conversation and recovery states are noindex. Robots/sitemap contain public routes only.
+
+All server modules use Next's server-only guard. OpenAI minting uses an anonymous SHA-256 identifier unrelated to a person. CSP restricts browser connections to this origin and the exact OpenAI SDP/Google constrained-socket endpoints. Static Next bootstrap/styles retain the documented unsafe-inline exception; production has no unsafe-eval. Fixture conversations pass without CSP or console errors.
+
+## Provider check harness
+
+Run `npm run live:check -- --fixture` for safe local validation. It reuses actual credential-minting and portable provider code, writes `docs/live-check.md`, and never reads `.env.local` or real provider keys in explicit fixture mode. The TypeScript loader's server-only stub is limited to that Node process; the application guard remains intact. Node 24 was executed; the required Node 22.12 APIs were checked in its official documentation. Existing Next-provided `ws` and `sharp` are reused, with no added dependencies.
+
+Only run the unflagged command when live traffic is intended. It reads ignored `.env.local` (existing environment values win), skips a missing provider while checking the other, and falls back to fixtures if both keys are absent. It runs OpenAI English/Mandarin and Gemini English/Arabic in both directions, plus two Gemini Mandarin diagnostics. Every mint/retry counts toward a hard twelve-attempt ceiling. This local CLI bypasses the app's tester-cookie/rate counters; provider billing controls still apply.
+
+The report records setup acknowledgement, exact sanitized request shapes, caption/audio arrival, literal returned language codes and first-audio timing. Known schema rejections can try the guide alternatives; access/network failures do not. No provider transcripts, audio or credentials are saved. Fixture success never selects a new production protocol. OpenAI output quiet is not a completion event; results have a bounded drain and later output is discarded by Stop.
+
+Regenerate speech with `powershell -File scripts/generate-speech.ps1`. This PC only has English voices, so committed Arabic/Mandarin source files contain explicitly labeled English fallback speech. That cannot establish native-language detection or quality. The [speech manifest](tests/fixtures/speech/manifest.json), [fixture report](docs/live-check.md) and [native plan](docs/native-plan.md) explain the remaining checks.
 
 ## Outstanding acceptance
 

@@ -1,6 +1,6 @@
 # Tarjimak
 
-Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/provider selection and `/privacy`. Arabic default; English switch. Debug is publicly reachable but reads only the current browser's local metrics.
+Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/provider selection and bilingual `/privacy`/`/terms`. Arabic default; English switch. Debug is publicly reachable but reads only the current browser's local metrics.
 
 ## Commands
 
@@ -8,6 +8,11 @@ Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/prov
 - `npm run build`, `npm run lint`, `npm run typecheck`, `npm test` for checks.
 - Build first, then `npm run test:e2e`; it starts a production server on port 3000 with fixture credentials and no live provider keys.
 - Screenshots in `docs/qa/overhaul` are preserved on normal test runs. Set `UPDATE_QA=1` to refresh, inspect every changed image, then unset it.
+- `npm run assets` regenerates token-derived icons/theme/offline assets; prebuild/predev run it automatically.
+- `npm run live:check -- --fixture` is the safe harness command. It bypasses environment/key reads and network; optional `--report path` supports isolated test artifacts.
+- The unflagged `npm run live:check` reads `.env.local` and may incur provider charges. Run it only with explicit authorization for live traffic. Never infer authorization from a key's presence. A prior import collision caused unintended calls; see docs/live-check-incident.md.
+- `powershell -File scripts/generate-speech.ps1` regenerates speech/manifest. Check actual spokenLanguage/fallback before claiming Arabic/Mandarin input evidence.
+- Unit tests block external fetch/socket connections; Node transport fixtures use loopback. CLI subprocess tests also block env/key reads and all networking. Keep the launcher import inert and implementation filenames unambiguous.
 - Run all five checks before finishing changes. Commit after each requested milestone.
 
 ## Boundaries
@@ -20,7 +25,9 @@ Use the frontend-design skill before major visual changes and generate a concept
 
 Never log credentials, audio or transcripts. Only ephemeral provider credentials reach clients. Metrics contain timings and language codes only, persisted locally. Secrets belong in ignored `.env.local` or deployment environment settings. Production requires a tester passcode. Shared deployments need both Redis variables; the memory fallback resets and is per process. A conversation consumes two credential-budget units. Access attempts are capped globally at 60/hour after the per-IP check. Authenticate session requests before consuming the body.
 
-Gate capture before translated/replayed playback. Clear pending output on pause/end/errors. Resume and reconnect create fresh sessions only after user action. Preserve 250 ms release tail, partial-buffer flush, silent cancellation, completion guard, idle pause and interruption handling. Keep the separate ten-minute screen-interaction deadline independent of VAD/provider events, and pause after five empty Auto turns. Native hosts must call recordInteraction only for user input; Resume resets both guards. Browser OpenAI needs the muted media activation element. Portable PCM socket mode requires a host socket that supports authorization headers.
+Gate capture before translated/replayed playback. Clear pending output on pause/end/errors. Resume and reconnect create fresh sessions only after user action. Preserve 250 ms release tail, partial-buffer flush, silent cancellation, completion guard, idle pause and interruption handling. Keep the separate ten-minute screen-interaction deadline independent of VAD/provider events, and pause after five empty Auto turns. Browser Pause releases microphone tracks/capture nodes; Resume must start unlock and acquisition synchronously from its tap before minting. Native hosts must call recordInteraction only for user input; Resume resets both guards. Browser OpenAI needs the muted media activation element. Portable PCM socket mode requires a host socket that supports authorization headers.
+
+Manifest/Apple metadata and icons derive from CSS tokens through the asset scripts. Offline caching is an explicit six-asset allowlist; never cache API, audio, transcripts or live pages. Do not skipWaiting/claim/reload for updates during a conversation. Keep phone install dismissal/standalone behavior and safe areas, including the rotated panel. Public pages are Home/privacy/terms; debug and private UI states remain noindex. CSP uses exact browser endpoints, with a documented static Next inline-bootstrap exception.
 
 Automated provider fixtures and desktop Chromium do not establish live provider quality or real-device acceptance. Real-phone rotated Arabic verification remains explicitly pending. Keep README, acceptance and run-report aligned with actual evidence.
 

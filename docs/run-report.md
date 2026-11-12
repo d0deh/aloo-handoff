@@ -53,19 +53,40 @@
 
 
 ## ASTRA installed-app run — 12 November 2026
-- M1 fixed `bb65bd7`: per-IP access bucket first; sixty requests from one IP leave another able to attempt. Old-code regression failed; corrected tests pass. Supersedes the previous global-first decision.
-- M2 fixed `61a068b`: Arabic standalone portrait manifest, token-derived theme, Apple metadata, hand-drawn SVG and reproducible PNG/maskable/Apple/favicon/OG exports; no new dependency.
-- M2 fixed `61a068b`: unrotated safe-area container, dynamic viewport, controlled overscroll, selectable captions, Android accepted/refused vibration, localized install/in-app-browser/offline states and remembered dismissal.
-- M2 fixed `61a068b`: six explicit offline assets only; no API/audio/transcript caching; worker updates wait until all old clients close, never reload a conversation.
-- M2 verified `61a068b`: 103 unit tests; Chromium CDP reports zero manifest/installability errors; 16 new screenshots inspected individually in both locales/sizes. First-visit offline, immediate Android prompt and real-phone installation cannot be guaranteed from desktop checks.
-- Platform evidence: https://web.dev/articles/install-criteria ; https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios ; https://webkit.org/blog/7929/designing-websites-for-iphone-x/ ; https://web.dev/articles/service-worker-lifecycle .
-- M3 fixed `8a61c43`: bilingual page metadata, private-state noindex, public robots/sitemap, SVG-derived OG and linked terms; server-only guards and anonymous SHA-256 safety identifiers.
-- M3 fixed `8a61c43`: exact-endpoint CSP and security headers; static Next bootstrap needs unsafe-inline, but production excludes unsafe-eval. Fixture conversation asserts no CSP/console errors.
-- M3 fixed `8a61c43`: Pause stops tracks/capture graph; Resume starts fresh permission in the tap before credentials. Late grants/callbacks cannot reactivate capture. Existing one-onset-timer-per-stream already solved scheduling, so unchanged.
-- M3 async audit `8a61c43`: added twenty-second credential deadline, offline retry pending/error and service-worker retry feedback; existing access, consent/start, reconnect/resume, install/copy and audio errors retain loading/recovery paths. Optional Wake Lock denial stays nonfatal.
-- M3 verified `8a61c43`: build, lint, typecheck, 122 unit tests and 36 Chromium tests pass; four terms screenshots and eight changed install/Home screenshots inspected individually.
-- M4 built (this milestone): one live:check command, actual server minting/portable providers, Node socket adapter, paced samples, six directions/probes, twelve-attempt cap and schema-only alternative diagnostics; no new dependency or production protocol/model change.
-- M4 fixtures: Windows speech script plus three PCM WAVs; only English voices exist, so Arabic/Mandarin source fixtures explicitly use English. Missing-provider keys, wire-only language codes, setup acknowledgement, caption/audio completeness, budgets, redaction, timeouts and cleanup are tested.
-- M4 incident: an extensionless test import selected the CLI and entered live mode twice. Preserved evidence records four Gemini attempts; more interrupted attempts cannot be excluded. No credentials/audio/transcripts were logged. Processes stopped; see docs/live-check-incident.md. These calls were unintended and are excluded from acceptance.
-- M4 correction: distinct runner name/direct-entry guard, unknown-flag rejection, global external-network block in unit tests and guarded subprocess checks prohibiting env/key reads and all networking. Explicit guarded fixture invocation passed six simulated sessions and wrote docs/live-check.md; live/phone acceptance remains pending.
-- M4 verified: build, lint, typecheck, 146 unit/regression tests and 36 Chromium tests pass. Guarded fixture CLI passed; unit subprocess tests preserve the checked-in report. Node24 tested; Node22.12 APIs checked in official tagged docs, not executed here.
+- M1 DONE bb65bd7: per-IP access check before global allowance; sixty guesses from one IP leave another able to attempt; old-code regression failed.
+- M2 DONE 61a068b: Arabic standalone portrait/root manifest with token-derived theme/background.
+- M2 DONE 61a068b: concept then hand-drawn text-free SVG mark, reproducible 192/512/maskable/Apple/favicon/OG exports.
+- M2 DONE 61a068b: Apple metadata/viewport-fit and safe-area wrapper; simulated insets clear both facing controls.
+- M2 DONE 61a068b: dynamic viewport, no conversation bounce/control selection/tap flash, selectable captions and guarded Android accepted/refused haptics.
+- M2 DONE 61a068b: localized install control, Android native event, iOS Share/Add icons, remembered dismissal and standalone hiding.
+- M2 DONE 61a068b: conservative embedded-browser handoff with copy-link recovery.
+- M2 DONE 61a068b: offline/loading shell; six explicit cached assets; no API/audio/transcript caching; updates wait for old clients.
+- M2 VERIFIED 61a068b: 103 unit/27 browser tests; zero Chromium manifest/installability errors; sixteen new screenshots individually inspected.
+- M3 DONE 8a61c43: bilingual page metadata/OG, private-state noindex, public robots/sitemap and linked terms/privacy.
+- M3 DONE 8a61c43: exact-endpoint CSP/security headers; fixture conversation has no CSP/console/page errors.
+- M3 DONE 8a61c43: server-only guards; OpenAI receives SHA-256 of an anonymous random identifier unrelated to a person.
+- M3 DONE 8a61c43: Pause stops tracks; Resume requests permission from its tap before minting; stale callbacks cannot reactivate capture.
+- M3 ALREADY FIXED 8a61c43: per-stream onset timer already replaced per-frame scheduling, with regression coverage; unchanged.
+- M3 DONE 8a61c43: async audit added credential timeout, offline retry pending/error and worker retry feedback; existing recovery paths retained.
+- M3 VERIFIED 8a61c43: 122 unit/36 browser tests; four terms and eight changed install/Home captures individually inspected.
+- M4 DONE b4ba903: live:check reuses minting/portable providers, Node sockets, both pairs plus Mandarin probes, bounded pacing/drain and twelve-attempt cap.
+- M4 DONE b4ba903: OS script/three WAVs/manifest; only English voices installed, so Arabic/Mandarin source samples explicitly use English fallback.
+- M4 DONE b4ba903: exact sanitized setup shapes, observed wire codes, caption/audio/timing outcomes, schema-only alternatives and independent missing-key skips.
+- M4 VERIFIED b4ba903: guarded fixture command passed six simulated sessions; 146 unit/36 browser tests pass. Authorized live/phone acceptance remains pending; production protocols/models unchanged.
+- M4 INCIDENT b4ba903: a colliding test import entered the CLI/live path twice. Four Gemini attempts are recorded; additional interrupted attempts cannot be excluded. No credentials/audio/transcripts logged. Processes stopped; docs/live-check-incident.md preserves evidence, excluded from acceptance.
+- M4 CORRECTED b4ba903: distinct runner/direct-entry guard, unknown-flag rejection, unit external-network block and subprocess tests prohibiting env/key reads plus networking. Final fixture report: docs/live-check.md.
+- M5 DONE M5_COMMIT: native-plan under60 lines covers TWA, wrapper/RN, owner accounts/fees/build options/review risk; README/AGENTS/acceptance current; no native build.
+- Verification: build, lint, typecheck, unit and E2E passed at each milestone; final delivery repeats all five. Normal screenshot writes preserve reviewed evidence.
+- Decisions: no new dependency; existing Next sharp/ws and TypeScript reused. Static Next bootstrap needs unsafe-inline; production excludes unsafe-eval. No model substitution or automatic reconnect.
+- Removed: no user-facing feature/copy removed in this run. Pause no longer retains mic tracks; redundant initial audio-unlock await removed.
+- Limits: desktop installability is not phone acceptance; Android prompt timing is browser-controlled; OS status bars/permissions/mic indicators remain; first-visit offline is impossible; worker updates wait for all old clients; embedded-browser detection is heuristic.
+- Platform sources: [Chrome install](https://web.dev/articles/install-criteria), [iPhone install](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios), [safe areas](https://webkit.org/blog/7929/designing-websites-for-iphone-x/), [worker lifecycle](https://web.dev/articles/service-worker-lifecycle). Store sources: docs/native-plan.md.
+- Environment: Node24 executed; Node22.12 APIs checked in official tagged docs, not executed. No push, deploy, Vercel change, account or paid service added. User brief/review/next-prompt and ignored environment file preserved.
+
+Needs the owner:
+1. Check Gemini usage/billing around 07:17 local time on 12 November for accidental traffic; set provider spending controls.
+2. Securely verify TESTER_PASSCODE, provider keys, DAILY_SESSION_BUDGET and both Redis settings; never put keys in chat/repository.
+3. Install Arabic/Mandarin OS voices, regenerate samples, then explicitly authorize/run npm run live:check; inspect setup, captions/audio and returned Mandarin codes. Fixtures/incident are not live acceptance.
+4. Authorize a separate push/deployment to HTTPS; test real Safari/Chrome permission, Pause/Resume, rotated RTL, echo/loudness, interruptions and Wake Lock.
+5. iPhone: open the new HTTPS link in Safari, Share (possibly inside the page menu), Add to Home Screen, keep Open as Web App enabled if shown, then Add; launch its icon.
+6. Android: open the new link in Chrome; use Install app when offered, or Chrome menu → Add to home screen → Install; launch its icon.

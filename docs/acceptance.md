@@ -1,46 +1,38 @@
 # Local acceptance — 12 November 2026
 
-This run changed the local checkout only. No push/deployment, live provider call or real-phone test was performed. The previous hosted build is not evidence for these changes.
+Changes are local only; nothing was pushed or deployed. Physical iOS/Android and authorized provider acceptance remain pending. An accidental test-import live invocation occurred during harness development: [incident evidence](live-check-incident.md) records four Gemini attempts and possible additional interrupted attempts. Those calls are excluded from acceptance.
 
-## Automated evidence
+## Current automated gate
 
-Milestone A (`675cc5b`): build, lint, strict TypeScript, 59 unit tests and 10 Chromium E2E tests passed. Milestone B (`0451dcf`): the same checks with 76 unit tests and 10 E2E passed. Milestone C adds the rebuilt UI, responsive/locale checks and bilingual error/loading tests. Final verification: production build, ESLint, strict TypeScript, all 78 unit tests (11 files) and all 17 Chromium E2E tests pass. The same five commands are the final-commit delivery gate; no code edits follow that verification.
+Production build, ESLint, strict TypeScript, **146 unit/regression tests (20 files)** and **36 Chromium E2E tests** pass. All five repeat on the final delivery commit. Unit tests block external fetch/socket access; CLI subprocess fixtures also block environment/key reads and all networking. E2E starts a production server with empty provider keys and a fixture passcode. No native client was built.
 
-| Area | Evidence and limits |
+| Area | Evidence and limit |
 |---|---|
-| C1 tester gate and spending exposure | Constant-time passcode, signed secure cookie, bounded request body, access/session rate limits, daily budget, Redis atomicity and fail-closed tests. Production without passcode denies minting. Real Redis service not contacted. |
-| C2 remote WebRTC audio | Actual oscillator and loopback RTCPeerConnection through the production transport; non-zero samples and media cleanup asserted. Removing the media activation reproduced zero samples and a failing test. No OpenAI call required. |
-| C3 idle sessions | Fake-clock regression asserts pause at three idle minutes and fresh sessions only on explicit Resume. |
-| S1–S4 turn lifecycle | Completion signals/quiet timers, late-output guard, silent taps, release tail/flush, longer hold and visible limit covered by controller/provider/worklet tests. |
-| S5–S7 media and expiry | Scheduling headroom, outbound priming, Gemini resumption constraints/expiry, context interruptions and track mute covered. Physical audio routes unverified. |
-| S8 metrics | Source-caption, translated-caption, received-audio and playback-onset timestamps separated in controller, persistence, summaries, UI and CSV; absent/legacy values stay null. |
-| S9–S10 participant UX | Native panel labels/notices in ten languages; English/Arabic error mappings and nonfatal OpenAI events covered. Chinese notice and caption sides exercised in browser fixtures. |
-| S11 portability | PCM WebSocket transport tests cover authorization, 24 kHz PCM16, 200 ms chunks including silence, output validation, queues and close. Native host integration pending. |
-| Audio safety controls | Browser fixtures cover capture gates during translated/replayed playback, mute gain, pause/resume, reconnect, End and permission failure. Physical echo remains unverified. |
-| UI | Four Arabic/English mobile/desktop matrices, two compact layouts, custom 404 and unit-rendered bilingual error/loading states; console and page errors absent in matrix tests. |
+| Access/cost | Per-IP bucket precedes global 60/hour access bucket; sixty guesses from one IP leave another able to attempt. Authentication precedes body parsing. Signed gate, request limits, daily budget and mocked Redis regressions pass. Shared enforcement needs both Redis settings; this is not a hard spend cap. |
+| Idle/empty turns | Independent ten-minute interaction guard in both modes despite continuous VAD; five empty Auto turns; three-minute idle pause; localized notices and user-only Resume. |
+| Audio lifecycle | Capture gates, release tail/flush, silent cancellation, completion, expiry and interruption tests. Pause ends tracks; Resume reacquires from its tap. Late permission/worklet callbacks cannot reactivate capture. Per-stream onset scheduling was already correct. |
+| Browser OpenAI | Actual oscillator/loopback RTCPeerConnection verifies nonzero remote audio through the retained muted player; this test contacts no OpenAI endpoint. |
+| Portable protocols/metrics | Authenticated PCM transport, chunking/silence/close, exact models, caption sides, ten-language controls and timings-only metrics/CSV. Native adapters remain untested. |
+| Install assets | Arabic standalone/portrait/root manifest, token theme, SVG and PNG/maskable/Apple/favicon/OG exports. Dimensions/safe mask tested. Chromium reports zero manifest/installability errors in the [receipt](qa/overhaul/installability.json). |
+| Phone shell | Install event/dismissal/standalone, handoff, offline recovery, Android haptics and simulated insets on both facing controls tested. Physical-phone behavior remains pending. |
+| Offline/updates | Six allowlisted shell assets only; no API/audio/transcript/live-page caching. Workers wait for old clients and never reload a conversation. First-ever offline access is unsupported. |
+| Launch/security | Localized metadata, public sitemap/robots, private-state noindex, bilingual terms/privacy, server-only guards and hashed anonymous safety identifier. Exact-endpoint CSP retains static inline bootstrap, excludes production eval. Fixture conversation has zero CSP/console/page errors. |
+| Async recovery | Twenty-second credential deadline; access/start/resume/reconnect, install, copy-link, offline and worker retries have pending/error paths. Optional Wake Lock denial is nonfatal. |
+| Harness | Actual mint/protocol code, local authenticated socket tests, six fixture directions/probes, twelve-attempt cap, missing-key skips, schema-only alternatives, wire-code distinction, redaction and bounded drain. Guarded command passes; [report](live-check.md) is fixture-only. |
+| Native path | [33-line plan](native-plan.md) checked against official docs; no project/account/service created. |
 
-## Screenshots and design review
+## Visual review
 
-All 43 application screenshots in `docs/qa/overhaul` were opened and visually inspected individually. The 40-image matrix covers Home, passcode, consent, conversation idle/listening/speaking/error/rotated Arabic, debug and privacy, in Arabic and English at 375x812 and 1280x800. Additional captures cover 320x568, 844x390 and bilingual 404. See [review](qa/overhaul/review.md).
+The earlier 43 application captures remain historical evidence. This run added 20: install Home/instructions, in-app handoff, offline and terms in Arabic/English at 375x812 and 1280x800. Every new capture was opened individually. Eight install/Home images were reviewed again after Terms; two later equivalent recaptures were also inspected. Normal tests preserve screenshots unless UPDATE_QA=1 or a file is missing.
 
-Start is visible without scrolling at 375x812. No horizontal overflow or clipped buttons was found at the four required sizes; centre controls are at least 48 px and talk controls 72 px. Long captions scroll inside their panel. Tests verify reduced motion, font loading, Arabic line height and rotation. Desktop Chromium displays joined RTL Arabic in the rotated half; this does not establish iOS/Android shaping.
+Start stays above the phone fold; instructions/documents may scroll. No horizontal clipping was found. Desktop Arabic is joined/RTL, including the rotated fixture; this does not establish phone shaping. Simulated insets clear both talk controls. Reduced motion and selectable captions remain covered. Concepts informed direction only; shipped UI is HTML/SVG with local fonts and shared tokens.
 
-The generated concept informed layout/color/mood only. All shipped UI text is real HTML; icons are SVG. Self-hosted IBM Plex Sans and Arabic include the license. No runtime external-font dependency or new package dependency was added.
+## Remaining acceptance
 
-## Needs the owner
+- Check Gemini usage/billing around the accidental 07:17 local run before further traffic. The incident is not a successful live test.
+- Verify access settings/provider billing limits securely; use Redis for shared enforcement. Run the unflagged harness only when live traffic is intended.
+- Install Arabic/Mandarin voices and regenerate samples. English fallback cannot settle Mandarin source-code normalization (zh-* versus cmn-*), native recognition or dialect quality. Gemini setup alternatives/translation still need authorized reproducible checks.
+- Test real Safari/Chrome microphone grant/denial, Pause indicator release, Resume activation, loudness/routes, interruptions, echo, late output, mute/replay, backgrounding/Wake Lock, safe areas and rotated joined Arabic. Then test installed launch/update/offline behavior.
+- Authorize a separate push/deployment before assessing this revision from an HTTPS link. Store distribution follows the native plan only if needed.
 
-- Configure TESTER_PASSCODE and provider keys. Configure both Redis REST variables for multi-instance limits; memory fallback resets per process. Choose daily budget and provider billing controls. Mint limits are not hard spending caps.
-- Make one authenticated call per provider. Confirm Gemini accepts transcription at setup level, REST bidiGenerateContentSetup and sessionResumption constraints; record its Mandarin languageCode. Validate expiry and OpenAI errors with live sessions.
-- Measure Arabic/English and Arabic/Mandarin speech quality, Saudi dialects, crowd noise, latency, output gaps and boundary alignment. OpenAI's specified model cannot output Arabic, so use Gemini for Arabic pairs without model substitution.
-- Test real iOS Safari and Android Chrome: rotated joined Arabic/RTL, microphone permissions, audio unlock/loudness, interruptions, echo, mute/replay, backgrounding, Wake Lock and installed-PWA behavior. Real-phone verification remains pending as requested.
-
-No production latency, live translation quality or physical acoustic acceptance is inferred from fixtures. Review minor findings outside the requested C/S scope separately before a wider release.
-
-
-## Follow-up: unattended cost and access hardening
-
-The independent ten-minute no-interaction guard is fake-clock tested in Hold and Auto, including repeated noise/VAD turns and expiry mid-turn. Tests verify touch resets, paused/ended/error cleanup, explicit fresh-session Resume, exactly five empty Auto turns with/without known direction, translated-output counter resets and preservation of unresolved-output fallbacks. Browser tests verify Arabic/English panel idle notices and Resume, plus bilingual hourly rate-limit copy. The idle screenshot was visually inspected locally; it is not phone evidence.
-
-Session regressions assert malformed unauthenticated JSON/pairs return 401 without consuming the body. Access tests cover 61 concurrent attempts across distinct IPs (60 allowed), hour-boundary reset, counting per-IP-rejected attempts globally and a mocked Redis global denial returning HTTP 429/Retry-After 3600. No real Redis service or provider was contacted. Shared enforcement still requires both Redis settings.
-
-Verification: build, lint, strict TypeScript, 92 unit tests and 19 Chromium E2E pass. All five repeat on the final commit before delivery; one local commit only, no push/deployment.
+No fixture timing is measured provider latency or an acoustic result. No physical-device or translation-quality success is inferred.

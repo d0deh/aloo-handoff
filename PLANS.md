@@ -1,6 +1,6 @@
 # ASTRA run — installed web app and first live-test readiness
 
-Local branch only. No push, deploy, Vercel change, paid services, accounts or live provider calls. Preserve untracked ASTRA_PROMPT.md and REVIEW.md. Milestone 4 must fixture-test only and not use local provider keys. An unintended test-import live invocation is documented in docs/live-check-incident.md; corrected tests block external networking and explicit fixture mode blocks key/environment access.
+Constraints: local branch only; do not push, deploy, change Vercel, add paid services/accounts or make live provider calls. Preserve untracked ASTRA_PROMPT.md and REVIEW.md. Milestone 4 must fixture-test only and not use local provider keys. An unintended test-import live invocation is documented in docs/live-check-incident.md; corrected tests block external networking and explicit fixture mode blocks key/environment access.
 
 After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit. New screens: Arabic/English 375x812 and 1280x800 screenshots, individually inspected. Final commit repeats all five checks.
 
@@ -28,6 +28,6 @@ After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit
 - [x] All five checks and commit.
 
 ## 5. Native path on paper
-- [ ] Current official docs; native-plan under60 lines with TWA/wrapper/RN requirements and recommendation.
-- [ ] README/AGENTS/acceptance current; dated report section under60 lines with milestone item status/commits and ordered owner steps ending phone install.
-- [ ] All five checks, final milestone commit then all five on that final commit. Report no live/phone claims.
+- [x] Current official docs; native-plan under60 lines with TWA/wrapper/RN requirements and recommendation.
+- [x] README/AGENTS/acceptance current; dated report section under60 lines with milestone item status/commits and ordered owner steps ending phone install.
+- [x] Milestone five checks passed (146 unit/36 E2E); final delivery repeats all five after the commit-hash report update. Incident disclosed; no authorized live/phone acceptance claimed.
