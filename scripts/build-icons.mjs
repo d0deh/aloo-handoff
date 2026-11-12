@@ -2,11 +2,12 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import sharp from 'sharp';
+import { markPaths, markViewBox } from './brand-art.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function readPalette(css) {
   const result = {};
-  for (const name of ['paper', 'ink', 'primary', 'mint']) {
+  for (const name of ['paper', 'ink', 'primary', 'mint', 'blue']) {
     const value = css.match(new RegExp(`--${name}\\s*:\\s*(#[a-fA-F0-9]{6})\\s*;`))?.[1];
     if (!value) throw new Error(`Missing CSS color token: ${name}`);
     result[name] = value;
@@ -14,12 +15,13 @@ export function readPalette(css) {
   return result;
 }
 
-// Hand-drawn opposing speech panels. No text/raster art is embedded in the mark.
-// The unscaled silhouette lies well within the centered 40%-radius safe circle.
-const panel = 'M164 160H220Q240 160 240 180V292Q240 320 212 320H192L152 360V320H164Q136 320 136 292V188Q136 160 164 160Z';
+// The greeting strokes share the path source used by the app's brand component.
+// Their optical center sits 25 units below the original presentation geometry.
+// Maskable artwork stays within the centered 40%-radius safe circle.
 export function iconSvg(colors, maskable = false) {
   const scale = maskable ? 1 : 1.18;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><!-- Generated from globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.primary}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)"><path d="${panel}" fill="${colors.paper}"/><path d="${panel}" transform="rotate(180 256 256)" fill="${colors.mint}"/></g></svg>`;
+  const paths = markPaths.map((path,index) => `<path d="${path.d}"${path.transform ? ` transform="${path.transform}"` : ''} fill="${index === 0 ? colors.paper : colors.blue}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.primary}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)"><g transform="translate(0 25)">${paths}</g></g></svg>`;
 }
 export function icoFromPngs(images) {
   const directory = Buffer.alloc(6 + images.length * 16);

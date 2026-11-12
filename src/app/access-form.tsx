@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import {Brand} from './brand';
 export function AccessForm({ locale, onAccess, onCancel }: { locale: 'ar' | 'en'; onAccess: () => void; onCancel: () => void }) {
   const ar = locale === 'ar';
   const [passcode, setPasscode] = useState('');
@@ -14,6 +15,7 @@ export function AccessForm({ locale, onAccess, onCancel }: { locale: 'ar' | 'en'
     } catch { setError(ar ? 'تعذّر الاتصال. حاول مجددًا.' : 'Could not connect. Try again.'); }
     finally { setPending(false); }
   }}>
+    <Brand locale={locale}/>
     <h1>{ar ? 'دخول المختبرين' : 'Tester access'}</h1>
     <label>{ar ? 'رمز الدخول' : 'Passcode'}<input autoFocus type="password" autoComplete="current-password" required maxLength={256} value={passcode} onChange={event => setPasscode(event.target.value)} /></label>
     {error && <p role="alert">{error}</p>}

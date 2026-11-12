@@ -14,10 +14,10 @@ Execute NEXT_PROMPT.md after completed LIVE_FIX commit ce6f8fc. Four milestones,
 - [x] Regression tests, build/lint/typecheck, 227 unit and 39 E2E pass; milestone commit.
 
 ## 3. Identity
-- [ ] Generate reference concept; draw three paired path-only wordmark/icon directions, palettes and honest weaknesses before implementation.
-- [ ] Choose and apply a text-free shipping mark, paired wordmark and token palette; preserve UI fonts and WCAG AA.
-- [ ] Apply branded shell surfaces, no conversation logo; DESIGN.md under 80 lines.
-- [ ] Refresh every overhaul screenshot with UPDATE_QA=1 and inspect every image; all five checks and commit.
+- [x] Generated reference, then three paired path-only wordmark/icon SVG directions with palettes and honest weaknesses; inspected comparison and Chromium screenshot before integration.
+- [x] Selected Call and answer; shared geometry, text-free icon/raster exports, token palette, original IBM Plex fonts and AA contrast.
+- [x] Branded all shell surfaces, no conversation logo; DESIGN.md under 80 lines.
+- [x] Refreshed and individually inspected all 63 overhaul screenshots and seven extra state captures; fixed count wording. Build/lint/typecheck, 232 unit and 40 E2E pass; milestone commit.
 
 ## 4. Motion
 - [ ] Small token-based system: immediate greeting press feedback, actual microphone/playback levels and purposeful state transitions.

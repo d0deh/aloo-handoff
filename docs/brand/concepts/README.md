@@ -1,0 +1,9 @@
+# Concept reference
+
+`alo-directions.png` was generated with the built-in imagegen tool on 12 November 2026 before implementation. It is an exploration reference only and is never imported into the app. The final SVG directions and production artwork are drawn separately. The reference's softened color edges and some letter shapes are not production specifications.
+
+Prompt:
+
+> Use case: logo-brand. Create a restrained editorial brand exploration sheet for Alo / ألو, a shared-phone voice translation tool for Hajj and Umrah pilgrims and volunteers. Three distinct directions side by side on clean white, flat vector style, no shadows or gradients. Direction one: Call and answer, two curved greeting strokes facing each other across a small open interval, deep ultramarine and pale sand with white. Direction two: Open doorway, angular paired strokes as a welcoming passage, ink violet and pale lavender with white. Direction three: Common thread, one continuous rounded connection between two endpoints, deep forest and pale sky with white. Each direction includes a harmonious custom Latin Alo and joined Arabic ألو wordmark pair, a simple text-free 48px-scale app icon, a few flat color swatches, and one tiny mobile Home layout with two language rows, mode control and a single Start action. Wordmarks are reference lettering only; final lettering will be drawn manually in SVG paths. No tagline, no marketing copy, no ornate religious motifs, no emoji, no microphone icon, no generic chat bubble or stock ripple, no gradient/glow/glass. Calm, legible, welcoming, practical in bright daylight. Keep the three directions visually distinct, with ample whitespace and strong typographic rhythm.
+
+Original source remains in the local Codex generated-images directory. This copy is retained for design provenance; no raster concept is shipped.

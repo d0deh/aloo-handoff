@@ -6,7 +6,7 @@ Changes are local only; nothing was pushed or deployed. Authorized live Gemini c
 
 ## Current automated gate
 
-Production build, ESLint, strict TypeScript, **227 unit/regression tests (23 files)** and **39 Chromium E2E tests** pass. Unit tests block external fetch/socket access; CLI subprocess fixtures also block environment/key reads and networking. E2E blocks unmocked external browser HTTP/WebSocket traffic and test-server/API requests, with empty provider keys and a fixture passcode. No native client was built.
+Production build, ESLint, strict TypeScript, **232 unit/regression tests (24 files)** and **40 Chromium E2E tests** pass. Unit tests block external fetch/socket access; CLI subprocess fixtures also block environment/key reads and networking. E2E blocks unmocked external browser HTTP/WebSocket traffic and test-server/API requests, with empty provider keys and a fixture passcode. No native client was built.
 
 | Area | Evidence and limit |
 |---|---|
@@ -25,7 +25,9 @@ Production build, ESLint, strict TypeScript, **227 unit/regression tests (23 fil
 
 ## Visual review
 
-The earlier 43 application captures remain historical evidence. The ASTRA run added 20: install Home/instructions, in-app handoff, offline and terms in Arabic/English at 375x812 and 1280x800, individually inspected then. LIVE_FIX made no visual redesign. Normal tests preserve screenshots unless UPDATE_QA=1 or a file is missing.
+The Alo identity run refreshed all 63 application screenshots in `docs/qa/overhaul` with UPDATE_QA=1 and inspected each one. Three old generated concepts remain historical references. Seven additional captures in `docs/qa/brand` cover focus, pending access, passcode failure, empty debug, muted/paused conversation and Auto. Individual review checklists are in `docs/brand/review-*.md`. Normal tests preserve these screenshots unless UPDATE_QA=1 or a file is missing.
+
+Call and answer was chosen from three SVG directions after visual review. Its paired path wordmark preserves shaped Arabic, the original interface fonts remain, and every text/control color passes AA contrast on both blue/sand conversation surfaces. App/icon/favicon/share exports remain reproducible and text-free. Brand SVGs are localized for assistive technology; conversation has no logo. A review found and corrected singular-count wording in debug. No user-facing feature or required copy was removed.
 
 Start stays above the phone fold; instructions/documents may scroll. No horizontal clipping was found. Desktop Arabic is joined/RTL, including the rotated fixture; this does not establish phone shaping. Simulated insets clear both talk controls. Reduced motion and selectable captions remain covered. Concepts informed direction only; shipped UI is HTML/SVG with local fonts and shared tokens.
 

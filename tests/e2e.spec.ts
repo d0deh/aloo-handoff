@@ -572,3 +572,80 @@ test('public crawler files exclude debug/API and passcode is noindex',async({pag
  await page.getByRole('button',{name:'رجوع',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
  await page.getByRole('link',{name:'الشروط',exact:true}).click();await expect(page).toHaveURL(/\/terms$/);
 });
+
+test('brand visual states cover focus, pending, errors, empty data and conversation controls', async ({ page, blockedNetwork }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installFixture(page);
+  await page.addInitScript(() => localStorage.setItem('alo.locale', 'en'));
+  let releaseAccess!: () => void;
+  const accessGate = new Promise<void>(resolve => { releaseAccess = resolve; });
+  let pendingAccess = true;
+  let allowed = false;
+  await page.route('**/api/access', async route => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 401, json: { error: 'invalid_passcode' } });
+      return;
+    }
+    if (pendingAccess) await accessGate;
+    await route.fulfill({ json: { access: allowed } });
+  });
+  const directory = 'docs/qa/brand';
+  await mkdir(directory, { recursive: true });
+  const shot = async (name: string, conversation = false) => {
+    await page.evaluate(async () => {
+      await Promise.all(Array.from(document.fonts, face => face.load()));
+      await document.fonts.ready;
+    });
+    await assertLayout(page, conversation);
+    if (conversation) await expect(page.locator('.conversation .brand')).toHaveCount(0);
+    const path = `${directory}/${name}-en-375x812.png`;
+    if (process.env.UPDATE_QA === '1' || !existsSync(path)) {
+      await page.screenshot({ path, fullPage: !conversation, animations: 'disabled', caret: 'hide' });
+    }
+  };
+
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Connecting…', exact: true })).toBeDisabled();
+  await shot('home-pending');
+  pendingAccess = false;
+  releaseAccess();
+  const start = page.getByRole('button', { name: 'Start conversation', exact: true });
+  await expect(start).toBeEnabled();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'العربية', exact: true })).toBeFocused();
+  await expect(page.locator(':focus-visible')).toHaveCount(1);
+  await shot('home-keyboard-focus');
+
+  await start.click();
+  await page.getByLabel('Passcode', { exact: true }).fill('fixture-only');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.locator('form').getByRole('alert')).toHaveText('Incorrect passcode.');
+  await shot('passcode-error');
+
+  await page.goto('/debug');
+  await expect(page.locator('.empty')).toHaveText('No utterances recorded. Start a conversation to measure a provider.');
+  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeDisabled();
+  await shot('debug-empty');
+
+  allowed = true;
+  await startEnglish(page);
+  await page.getByRole('button', { name: 'Mute translated audio', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unmute translated audio', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await shot('conversation-muted', true);
+  await page.getByRole('button', { name: 'Unmute translated audio', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeEnabled();
+  await expect(page.locator('.speaker-status').first()).toHaveText('Paused');
+  await shot('conversation-paused', true);
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
+  await expect(page.locator('.speaker-status').first()).toHaveText('Listening');
+  await expect(page.locator('.auto-indicator')).toHaveCount(2);
+  await shot('conversation-auto', true);
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  expect(blockedNetwork).toEqual([]);
+});

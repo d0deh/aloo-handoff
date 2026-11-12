@@ -14,6 +14,7 @@ import {CONSENT_STORAGE_KEY,readStoredValue} from '@/browser/storage';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
+import {Brand} from './brand';
 import { usePageMetadata } from './page-metadata';
 import { useLocale } from './locale';
 import { InstallControl } from './install-control';
@@ -100,7 +101,7 @@ export default function Home(){
   if(active)return <ConversationView snapshot={snapshot} settings={settings} locale={locale} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/>;
   if(accessForm)return <main className="home access-page" dir={locale==='ar'?'rtl':'ltr'}><AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={()=>setAccessForm(false)}/></main>;
   return <main className="home" dir={locale==='ar'?'rtl':'ltr'}>
-    <header className="home-header" inert={consent}><h1>{t.name}</h1><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
+    <header className="home-header" inert={consent}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
     <div className="home-content" inert={consent}>
       <div className="language-pair">
         {(['a','b'] as Side[]).map((side,index)=><div className="language-row" key={side}>

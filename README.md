@@ -33,8 +33,8 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | 227 unit/regression tests; external network blocked |
-| `npm run test:e2e` | 39 Chromium tests; run build first and leave port 3000 free |
+| `npm test` | 232 unit/regression tests; external network blocked |
+| `npm run test:e2e` | 40 Chromium tests; run build first and leave port 3000 free |
 | `npm run assets` | Regenerate SVG/icon exports, token-derived theme and offline worker |
 | `npm run live:check -- --fixture` | Credential-free protocol harness; skips environment/key reads and external networking |
 | `npm run live:check` | Authorized Gemini live check; shared 40-session task budget, no automatic retries; may incur charges |
@@ -64,6 +64,8 @@ Gemini sends two seconds of paced synthetic silence after capture stops, then au
 Pause, errors, backgrounding and interruptions stop provider sessions and gate capture. Three idle minutes auto-pause and release Wake Lock. Independently, ten minutes without screen interaction pause either mode, even while noise keeps triggering turns. Pointer/touch, keyboard and accessible click events anywhere in the conversation reset only this interaction deadline; provider/VAD events do not. Five consecutive Auto turns with no translated text or audio also pause: the first four empty turns retry, a translated result resets the count, and unresolved output still requires the existing manual fallback. These pauses show a notice in each participant’s language and require Resume; starting/resuming gives a fresh deadline and empty-turn count. Gemini expiry pauses with an explicit Resume action; resumption is enabled in setup/constraints, but reconnect creates fresh sessions without retained history. Resume/reconnect remain user actions. Pause stops microphone tracks and detaches the capture graph. Resume reacquires microphone permission directly from its tap before fresh credential minting; late grants after Pause/End are stopped.
 
 ## UI, metrics and privacy
+
+The identity is **Call and answer**: two greeting strokes, a paired path-only Alo / ألو wordmark, ultramarine controls and pale blue/sand conversation halves. The original IBM Plex Latin/Arabic interface fonts remain. Three SVG directions, their weaknesses and the generated reference are retained in `docs/brand`; `DESIGN.md` defines the rules. All shipped artwork is SVG or symbol-only raster exports from the existing asset script, with no text embedded in raster images. Shell screens carry the identity; the conversation has no logo.
 
 Home contains two language pickers, swap, mode and Start. Conversation has rotated facing panels, 72 px talk controls, four 48 px central icon controls, and prominent mic state. Mute affects translated playback, not recording. Captions scroll within their panel when space is tight. Light-only CSS tokens define the palette, five type sizes, spacing, radius and SVG stroke. Arabic/Urdu use 1.7 line height, Latin 1.5; Chinese, Devanagari and Bengali use system fonts. Motion is 160 ms and disabled for reduced motion.
 

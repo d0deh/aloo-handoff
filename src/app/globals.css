@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root {
-  --paper:#ffffff; --ink:#19342f; --primary:#08675e; --mint:#e9f4ef; --blue:#eef3fa; --muted:#52665f; --line:#d9e4df; --danger:#a43d35;
+  --paper:#FFFFFF; --ink:#152E54; --primary:#2448A6; --mint:#EAF0FF; --blue:#FFF3D6; --muted:#53617B; --line:#7888A6; --danger:#A12E36;
   --text-sm:16px; --text-md:20px; --text-lg:24px; --text-xl:32px; --text-caption:40px;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px;
   --radius:12px; --icon-size:24px; --icon-stroke:2; --touch:48px; --talk:72px; --motion:160ms;
@@ -31,19 +31,28 @@ legend { padding:0; margin-block-end:var(--s2); font-size:var(--text-sm); }
 .sr-only { position:absolute; inline-size:1px; block-size:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 .home { max-inline-size:528px; min-block-size:100dvh; margin-inline:auto; padding:var(--s6); display:flex; flex-direction:column; }
 .home-header { display:flex; justify-content:space-between; align-items:center; gap:var(--s4); }
+.brand { display:block; flex-shrink:0; color:var(--primary); direction:ltr; }
+.brand-wordmark { inline-size:160px; block-size:auto; }
+.brand-icon { inline-size:72px; block-size:72px; border-radius:var(--radius); overflow:hidden; }
+.brand-background { fill:var(--primary); }
+.brand-voice-a { fill:var(--paper); }
+.brand-voice-b { fill:var(--blue); }
+.home-header h1 { line-height:1; }
 .locale-switch { font-size:var(--text-sm); padding-inline:var(--s3); border:1px solid var(--line); border-radius:var(--radius); }
 .home-content { display:grid; gap:var(--s6); margin-block-start:var(--s8); }
 .language-field { display:grid; position:relative; gap:var(--s1); }
 .language-field > span { font-size:var(--text-sm); }
 .language-field select { appearance:none; inline-size:100%; min-block-size:var(--talk); padding-block:var(--s3); padding-inline:var(--s4) var(--s12); border:1px solid var(--line); border-radius:var(--radius); background:var(--paper); font-size:var(--text-lg); font-weight:600; }
 .language-field > .icon { position:absolute; inset-inline-end:var(--s4); inset-block-end:var(--s6); }
+.language-row:first-child select { background:var(--mint); }
+.language-row:last-child select { background:var(--blue); }
 .swap-row { display:flex; justify-content:center; margin-block:var(--s2); }
 .swap-button { display:grid; place-items:center; inline-size:var(--touch); border-radius:var(--radius); background:var(--mint); }
 .segmented { display:flex; gap:var(--s1); border:1px solid var(--line); padding:var(--s1); border-radius:var(--radius); }
 .segmented button { flex:1; min-inline-size:0; padding:var(--s2); border-radius:var(--radius); font-weight:600; }
-.segmented button[aria-pressed=true] { background:var(--mint); }
+.segmented button[aria-pressed=true] { background:var(--primary); color:var(--paper); }
 .start-button { display:flex; justify-content:center; align-items:center; gap:var(--s3); min-block-size:64px; inline-size:100%; padding:var(--s3) var(--s4); border-radius:var(--radius); background:var(--primary); color:var(--paper); font-size:var(--text-md); font-weight:600; }
-.start-button:disabled { background:var(--line); color:var(--muted); }
+.start-button:disabled { background:var(--mint); color:var(--muted); }
 .home footer { margin-block-start:auto; padding-block-start:var(--s8); display:flex; justify-content:center; }
 .home footer a { display:flex; align-items:center; min-block-size:var(--touch); padding-inline:var(--s4); }
 .home-error { color:var(--danger); }
@@ -75,7 +84,7 @@ legend { padding:0; margin-block-end:var(--s2); font-size:var(--text-sm); }
 .conversation-center { flex-shrink:0; padding:var(--s2) var(--s4); background:var(--paper); border-block:1px solid var(--line); }
 .session-controls { display:flex; justify-content:center; gap:var(--s6); }
 .session-controls button { display:grid; place-items:center; inline-size:var(--touch); min-block-size:var(--touch); border-radius:var(--radius); }
-.session-controls button[aria-pressed=true] { background:var(--mint); }
+.session-controls button[aria-pressed=true] { background:var(--primary); color:var(--paper); }
 .session-controls button:disabled { color:var(--line); }
 .session-controls .end-button { color:var(--danger); }
 .session-message { display:flex; align-items:center; justify-content:center; gap:var(--s3); padding-block-end:var(--s2); font-size:var(--text-sm); }
