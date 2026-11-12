@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "assets": "node scripts/build-icons.mjs && node scripts/build-offline.mjs",
     "prebuild": "npm run assets",
-    "predev": "npm run assets"
+    "predev": "npm run assets",
+    "live:check": "node scripts/live-check.mjs"
   },
   "dependencies": {
     "next": "16.4.6",

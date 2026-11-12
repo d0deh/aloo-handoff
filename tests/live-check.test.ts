@@ -1,0 +1,230 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { alternativeToken, checkFailed, fixtureDependencies, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Speech } from '../scripts/live-check-runner';
+import type { Language, SocketTransport } from '../src/providers/types';
+
+const speech = (language: Language): Speech => ({ frame: { samples: new Float32Array(4800).fill(0.2), sampleRate: 24000 },
+  sample: { requestedLanguage: language, spokenLanguage: language, fallback: false, file: `${language}.wav` } });
+const guardSource = `import process from 'node:process'; import {syncBuiltinESMExports} from 'node:module'; import {Socket} from 'node:net';
+  process.loadEnvFile=()=>{throw new Error('env file touched')}; syncBuiltinESMExports();
+  process.env=new Proxy(process.env,{get(target,key){if(key==='OPENAI_API_KEY'||key==='GEMINI_API_KEY')throw new Error('key read');return Reflect.get(target,key)}});
+  globalThis.fetch=()=>{throw new Error('external fetch')}; Socket.prototype.connect=function(){throw new Error('external socket')};`;
+function options(extra: Partial<CheckOptions> = {}): CheckOptions {
+  return { ...fixtureDependencies(), keys: { openai: 'SECRET_OPENAI', gemini: 'SECRET_GEMINI' }, speech, fixture: true,
+    timings: { setup: 100, drain: 500, quiet: 20, pace: 100 }, ...extra };
+}
+async function settle<T>(promise: Promise<T>): Promise<T> {
+  await vi.runAllTimersAsync();
+  return promise;
+}
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+describe('credential-free live harness', () => {
+  it('skips missing keys without minting or opening sockets and still runs the available provider', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn(fixtureDependencies().fetcher);
+    const socketFactory = vi.fn(fixtureDependencies().socketFactory);
+    const missing = await runLiveCheck(options({ keys: {}, fetcher, socketFactory }));
+    expect(missing.skipped).toEqual(['openai', 'gemini']);
+    expect(missing.sessions).toBe(0); expect(fetcher).not.toHaveBeenCalled(); expect(socketFactory).not.toHaveBeenCalled();
+    const one = await settle(runLiveCheck(options({ keys: { gemini: 'SECRET_GEMINI' }, fetcher, socketFactory })));
+    expect(one.skipped).toEqual(['openai']); expect(one.sessions).toBe(4);
+    expect(one.attempts.every(attempt => attempt.provider === 'gemini' && attempt.setupAccepted && attempt.translatedAudio)).toBe(true);
+  });
+
+  it('uses real minting and portable protocol with observed setup, audio and literal wire codes', async () => {
+    vi.useFakeTimers();
+    const report = await settle(runLiveCheck(options()));
+    expect(report.sessions).toBe(6);
+    expect(report.attempts.every(attempt => attempt.setupAccepted && attempt.sourceTranscript && attempt.translatedTranscript && attempt.translatedAudio)).toBe(true);
+    expect(report.attempts.every(attempt => attempt.firstAudioMs !== null && attempt.firstAudioMs >= 0)).toBe(true);
+    expect(report.attempts[0].configuredTarget).toBe('zh');
+    expect(report.attempts[0].translatedCodes).toEqual([]); // OpenAI's callback target is not wire evidence.
+    expect(report.attempts[4].translatedCodes).toEqual(['zh-Hans']);
+    expect(report.attempts[5].sourceCodes).toEqual(['zh-CN']);
+    expect(report.attempts[0].credentialRequest).toMatchObject({ session: { model: 'gpt-realtime-translate' } });
+    expect(report.attempts[2].setupMessage).toMatchObject({ setup: { model: 'models/gemini-3.5-live-translate-preview', inputAudioTranscription: {} } });
+    const text = renderReport(report);
+    for (const privateValue of ['SECRET_OPENAI', 'SECRET_GEMINI', 'fixture-ephemeral', 'auth_tokens/fixture-token', 'Fixture source', 'Fixture translation', 'delta']) expect(text).not.toContain(privateValue);
+    expect(text).toContain('No live provider call was made by this fixture invocation');
+  });
+
+  it('waits for actual setup acknowledgement, including when OpenAI socket-open succeeds', async () => {
+    vi.useFakeTimers();
+    const socketFactory = (): SocketTransport => ({ connect: async () => {}, send: () => {}, close: vi.fn() });
+    const report = await settle(runLiveCheck(options({ directions: [{ provider: 'openai', source: 'en', target: 'zh' }], socketFactory })));
+    expect(report.attempts[0].setupAccepted).toBe(false);
+    expect(report.attempts[0].errors).toContainEqual(expect.objectContaining({ code: 'setup_timeout' }));
+    expect(report.attempts[0].translatedCodes).toEqual([]);
+  });
+
+  it('counts failed credential attempts and retries, never exceeding 12', async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: { code: 400, message: 'Unknown name liveConnectConstraints' } }), { status: 400 }));
+    const cases = Array.from({ length: 20 }, () => ({ provider: 'gemini' as const, source: 'en' as const, target: 'ar' as const }));
+    const report = await settle(runLiveCheck(options({ fetcher, directions: cases })));
+    expect(fetcher).toHaveBeenCalledTimes(12); expect(report.sessions).toBe(12); expect(report.budgetReached).toBe(true);
+    expect(report.attempts[1].variant.token).toBe('guide-rest');
+    await expect(runLiveCheck(options({ sessionLimit: 13 }))).rejects.toThrow('session_limit');
+  });
+
+  it('tries the guide REST shape only after an explicit credential schema rejection', async () => {
+    vi.useFakeTimers();
+    const bodies: Record<string, unknown>[] = [];
+    const standard = fixtureDependencies();
+    const fetcher: typeof fetch = async (url, init) => {
+      const body = JSON.parse(String(init?.body)); bodies.push(body);
+      if (body.bidiGenerateContentSetup) return new Response(JSON.stringify({ error: { code: 400, message: 'Unknown name bidiGenerateContentSetup' } }), { status: 400 });
+      return standard.fetcher(url, init);
+    };
+    const report = await settle(runLiveCheck(options({ fetcher, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(report.sessions).toBe(2); expect(report.attempts[1].setupAccepted).toBe(true);
+    expect(bodies[1]).toMatchObject({ liveConnectConstraints: { config: { inputAudioTranscription: {}, translationConfig: { targetLanguageCode: 'ar' } } } });
+    const denied = await settle(runLiveCheck(options({ directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
+      fetcher: async () => new Response(JSON.stringify({ error: { code: 401, message: 'Bad key SECRET_GEMINI' } }), { status: 401 }) })));
+    expect(denied.sessions).toBe(1); expect(renderReport(denied)).not.toContain('SECRET_GEMINI');
+  });
+
+  it('aligns alternate constrained credentials and socket transcript placement after setup rejection', async () => {
+    vi.useFakeTimers();
+    const standard = fixtureDependencies();
+    const socketFactory = (context: AttemptContext): SocketTransport => {
+      if (context.variant.socket !== 'production') return standard.socketFactory(context);
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      return { connect: async (_url, value) => { handlers = value; }, send: () => handlers?.message({ error: { code: 'INVALID_ARGUMENT', message: 'Unknown field inputAudioTranscription in setup' } }), close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ socketFactory, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(report.sessions).toBe(2);
+    const accepted = report.attempts[1];
+    expect(accepted.setupAccepted).toBe(true);
+    expect(accepted.credentialRequest).toMatchObject({ bidiGenerateContentSetup: { generationConfig: { inputAudioTranscription: {}, outputAudioTranscription: {} } } });
+    expect(accepted.setupMessage).toMatchObject({ setup: { generationConfig: { inputAudioTranscription: {}, outputAudioTranscription: {} } } });
+    expect(accepted.setupMessage).not.toHaveProperty('setup.inputAudioTranscription');
+    expect(alternativeToken({ bidiGenerateContentSetup: { model: 'm', generationConfig: {}, inputAudioTranscription: {}, outputAudioTranscription: {} } }, { token: 'guide-rest', socket: 'guide-transcripts' })).toMatchObject({ liveConnectConstraints: { model: 'm', config: { inputAudioTranscription: {}, outputAudioTranscription: {} } } });
+  });
+
+  it('bounds missing output and calls same-language fallback inconclusive', async () => {
+    vi.useFakeTimers();
+    const socketFactory = (): SocketTransport => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) handlers?.message({ setupComplete: {} });
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ socketFactory, directions: [{ provider: 'gemini', source: 'ar', target: 'en' }],
+      speech: language => ({ ...speech(language), sample: { ...speech(language).sample, spokenLanguage: 'en', fallback: true } }) })));
+    expect(report.attempts[0].completion).toBe('inconclusive_same_language_fallback');
+    expect(report.attempts[0].translatedAudio).toBe(false);
+    const normal = await settle(runLiveCheck(options({ socketFactory, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(normal.attempts[0].completion).toBe('drain_timeout');
+  });
+
+  it('drops secrets, audio, transcripts, close reasons and nested arbitrary error content', () => {
+    const secret = 'sk-proj-PRIVATE';
+    const payload = { error: { code: 400, status: 'INVALID_ARGUMENT', message: `Unknown name generationConfig ${secret} private transcript`,
+      details: [{ Authorization: `Bearer ${secret}`, audio: 'AAAA', transcript: 'private words', nested: { access_token: secret } }], reason: `wss://host?key=${secret}` } };
+    const clean = sanitizeError(payload, 'setup', [secret]);
+    expect(clean).toEqual({ stage: 'setup', code: 400, status: 'INVALID_ARGUMENT', fields: ['generationConfig'], schemaRejection: true, message: '[omitted: provider free text]' });
+    const text = JSON.stringify(clean);
+    for (const value of [secret, 'Bearer', 'AAAA', 'private', 'wss://', 'Authorization']) expect(text).not.toContain(value);
+    expect(sanitizeError(new Error(`Failed with ${secret}`), 'socket', [secret])).toEqual({ stage: 'socket', fields: [], schemaRejection: false, message: '[omitted: provider free text]' });
+  });
+
+  it('loads actual TypeScript server code in Node without weakening the application marker', () => {
+    const script = guardSource + "import {register} from 'node:module'; register('./scripts/live-check-loader.mjs',import.meta.url); const {mintCredentials}=await import('./src/server/session.ts'); const [result]=await mintCredentials('gemini',['ar'],'test',async()=>new Response(JSON.stringify({name:'auth_tokens/fixture'}))); console.log(result.target);";
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: process.cwd(), encoding: 'utf8' });
+    expect(run.status, run.stderr).toBe(0); expect(run.stdout.trim()).toBe('ar');
+    expect(readFileSync('src/server/session.ts', 'utf8')).toMatch(/^import 'server-only';/);
+  });
+
+  it('imports the launcher without env access or execution and fixture CLI cannot touch keys/network', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'tarjimak-harness-test-'));
+    const guard = join(folder, 'guard.mjs');
+    const destination = join(folder, 'report.md');
+    const guardedImport = join(folder, 'import.mjs');
+    try {
+      writeFileSync(guard, guardSource);
+      writeFileSync(guardedImport, `await import(${JSON.stringify(pathToFileURL(resolve('scripts/live-check.mjs')).href)}); console.log('import inert');`);
+      const imported = spawnSync(process.execPath, ['--import', pathToFileURL(guard).href, guardedImport], { cwd: process.cwd(), encoding: 'utf8', timeout: 10_000 });
+      expect(imported.status, imported.stderr).toBe(0); expect(imported.stdout.trim()).toBe('import inert');
+      for (const typo of ['--fixtures', '--unknown']) {
+        const rejected = spawnSync(process.execPath, ['--import', pathToFileURL(guard).href, 'scripts/live-check.mjs', typo], { cwd: process.cwd(), encoding: 'utf8', timeout: 10_000 });
+        expect(rejected.status).toBe(1); expect(rejected.stderr).toContain('Usage: npm run live:check');
+        expect(rejected.stderr).not.toContain('env file touched'); expect(rejected.stdout).toBe('');
+      }
+      const before = readFileSync('docs/live-check.md', 'utf8');
+      const fixture = spawnSync(process.execPath, ['--import', pathToFileURL(guard).href, 'scripts/live-check.mjs', '--fixture', '--report', destination], { cwd: process.cwd(), encoding: 'utf8', timeout: 10_000 });
+      expect(fixture.status, fixture.stderr).toBe(0);
+      const report = readFileSync(destination, 'utf8');
+      expect(report).toContain('Mode: **fixture**'); expect(report).toContain('Sessions attempted: 6/12');
+      expect(report).toContain('Both live providers were skipped');
+      expect(readFileSync('docs/live-check.md', 'utf8')).toBe(before);
+    } finally {
+      const target = resolve(folder);
+      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-harness-test-')) throw new Error('unsafe_temp_cleanup');
+      rmSync(target, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  it('does not count output before sample input and fails audio-only output', async () => {
+    vi.useFakeTimers();
+    const socketFactory = (): SocketTransport => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) handlers?.message({ setupComplete: {}, serverContent: {
+          inputTranscription: { text: 'before', languageCode: 'fr' }, outputTranscription: { text: 'before', languageCode: 'ar' },
+          modelTurn: { parts: [{ inlineData: { data: 'AAA=', mimeType: 'audio/pcm;rate=24000' } }] }, turnComplete: true,
+        } });
+        else if ((value as { realtimeInput?: { audio?: unknown } }).realtimeInput?.audio) handlers?.message({ serverContent: {
+          modelTurn: { parts: [{ inlineData: { data: 'AAA=', mimeType: 'audio/pcm;rate=24000' } }] },
+        } });
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ socketFactory, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    const result = report.attempts[0];
+    expect(result.sourceTranscript).toBe(false); expect(result.translatedTranscript).toBe(false);
+    expect(result.sourceCodes).toEqual([]); expect(result.translatedCodes).toEqual([]);
+    expect(result.translatedAudio).toBe(true); expect(result.firstAudioMs).toBe(0);
+    expect(result.completion).toBe('drain_timeout'); expect(checkFailed(report)).toBe(true);
+  });
+
+  it('diagnoses close-based schema rejection, while permission closure never retries', async () => {
+    vi.useFakeTimers();
+    const standard = fixtureDependencies();
+    const socketFactory: CheckOptions['socketFactory'] = (context, diagnostics) => {
+      if (context.variant.socket !== 'production') return standard.socketFactory(context);
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      return { connect: async (_url, value) => { handlers = value; }, send: () => {
+        diagnostics.onClose({ code: 1007, reason: 'Unknown field inputAudioTranscription SECRET_GEMINI' });
+        handlers?.error('connection_lost');
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ socketFactory, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(report.sessions).toBe(2); expect(checkFailed(report)).toBe(false);
+    expect(report.attempts[0].errors[0]).toMatchObject({ code: 1007, schemaRejection: true });
+    expect(renderReport(report)).not.toContain('SECRET_GEMINI');
+    const denied: CheckOptions['socketFactory'] = (_context, diagnostics) => ({ connect: async (_url, handlers) => {
+      diagnostics.onClose({ code: 1008, reason: 'Permission denied SECRET_GEMINI' }); handlers.error('connection_lost');
+    }, send: () => {}, close: () => {} });
+    const failure = await settle(runLiveCheck(options({ socketFactory: denied, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(failure.sessions).toBe(1); expect(checkFailed(failure)).toBe(true);
+  });
+
+  it('changes transcript placement in constrained token when that precise field is rejected during mint', async () => {
+    vi.useFakeTimers();
+    const standard = fixtureDependencies();
+    const fetcher: typeof fetch = async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      if (body.bidiGenerateContentSetup?.inputAudioTranscription) return new Response(JSON.stringify({ error: { code: 400, message: 'Unknown field inputAudioTranscription in bidiGenerateContentSetup' } }), { status: 400 });
+      return standard.fetcher(url, init);
+    };
+    const report = await settle(runLiveCheck(options({ fetcher, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(report.sessions).toBe(2); expect(checkFailed(report)).toBe(false);
+    expect(report.attempts[1].variant).toEqual({ token: 'production', socket: 'guide-transcripts' });
+    expect(report.attempts[1].credentialRequest).toMatchObject({ bidiGenerateContentSetup: { generationConfig: { inputAudioTranscription: {} } } });
+  });
+});
