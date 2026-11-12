@@ -6,6 +6,7 @@ class TarjimakOpenAISource extends AudioWorkletProcessor {
     this.queue = [];
     this.offset = 0;
     this.queuedSamples = 0;
+    this.primeSamples = 0;
     this.port.onmessage = ({ data }) => {
       const input = data.samples;
       if (!(input instanceof Float32Array) || !input.length || !(data.sampleRate > 0)) return;
@@ -26,6 +27,7 @@ class TarjimakOpenAISource extends AudioWorkletProcessor {
         this.port.postMessage({ error: 'audio_queue_overflow' });
         return;
       }
+      if (!this.queue.length) this.primeSamples = Math.round(sampleRate * 0.06);
       this.queue.push(output);
       this.queuedSamples += length;
     };
@@ -35,6 +37,10 @@ class TarjimakOpenAISource extends AudioWorkletProcessor {
     const output = outputs[0][0];
     output.fill(0);
     let written = 0;
+    if (this.primeSamples > 0) {
+      written = Math.min(output.length, this.primeSamples);
+      this.primeSamples -= written;
+    }
     while (written < output.length && this.queue.length) {
       const current = this.queue[0];
       const count = Math.min(current.length - this.offset, output.length - written);

@@ -9,7 +9,10 @@ export type UtteranceMetric = {
   sourceLanguage: Language | null;
   targetLanguage: Language | null;
   mode: Mode;
-  firstCaptionMs: number | null;
+  firstTranslatedCaptionMs: number | null;
+  firstSourceCaptionMs: number | null;
+  firstAudioReceivedMs: number | null;
+  playbackOnsetMs: number | null;
   endToAudioMs: number | null;
   audioSecondsSent: number;
   muted: boolean;
@@ -41,6 +44,12 @@ export type MetricSummary = {
   firstCaptionP95: number | null;
   endToAudioMedian: number | null;
   endToAudioP95: number | null;
+  sourceMedian: number | null;
+  sourceP95: number | null;
+  receivedMedian: number | null;
+  receivedP95: number | null;
+  playbackMedian: number | null;
+  playbackP95: number | null;
 };
 
 export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummary[] {
@@ -53,18 +62,22 @@ export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummar
   }
   return [...groups.values()].map(group => {
     const valid = group.filter(row => row.outcome === 'completed');
-    const caption = valid.flatMap(row => row.firstCaptionMs === null ? [] : [row.firstCaptionMs]);
+    const caption = valid.flatMap(row => row.firstTranslatedCaptionMs === null ? [] : [row.firstTranslatedCaptionMs]);
     const audio = valid.flatMap(row => row.endToAudioMs === null || row.muted ? [] : [row.endToAudioMs]);
+    const samples = (key: 'firstSourceCaptionMs'|'firstAudioReceivedMs'|'playbackOnsetMs') => valid.flatMap(row => row[key] === null || (key === 'playbackOnsetMs' && row.muted) ? [] : [row[key]]);
     return {
       provider: group[0].provider, languageA: group[0].languageA, languageB: group[0].languageB,
       mode: group[0].mode, count: group.length, captionSamples: caption.length, audioSamples: audio.length,
       firstCaptionMedian: percentile(caption, 50), firstCaptionP95: percentile(caption, 95),
       endToAudioMedian: percentile(audio, 50), endToAudioP95: percentile(audio, 95),
+      sourceMedian: percentile(samples('firstSourceCaptionMs'), 50), sourceP95: percentile(samples('firstSourceCaptionMs'), 95),
+      receivedMedian: percentile(samples('firstAudioReceivedMs'), 50), receivedP95: percentile(samples('firstAudioReceivedMs'), 95),
+      playbackMedian: percentile(samples('playbackOnsetMs'), 50), playbackP95: percentile(samples('playbackOnsetMs'), 95),
     };
   });
 }
 
-const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstCaptionMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome'];
+const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstSourceCaptionMs', 'firstTranslatedCaptionMs', 'firstAudioReceivedMs', 'playbackOnsetMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome'];
 export function metricsToCsv(rows: readonly UtteranceMetric[]): string {
   const cell = (value: unknown) => {
     const valueString = value === null || value === undefined ? '' : String(value);
@@ -79,14 +92,16 @@ export function parseMetrics(raw: string | null): UtteranceMetric[] {
   try {
     const rows: unknown = JSON.parse(raw);
     if (!Array.isArray(rows)) return [];
-    return rows.filter((row): row is UtteranceMetric => {
+    // Legacy ambiguous caption timings cannot be assigned to either caption
+    // kind. Preserve the record while leaving the new observations missing.
+    return rows.map(row => row && typeof row === 'object' ? { firstSourceCaptionMs:null, firstTranslatedCaptionMs:null, firstAudioReceivedMs:null, playbackOnsetMs:null, ...row } : row).filter((row): row is UtteranceMetric => {
       if (!row || typeof row !== 'object') return false;
       const item = row as Record<string, unknown>;
       const timing = (value: unknown) => value === null || typeof value === 'number' && Number.isFinite(value) && value >= 0;
       return typeof item.id === 'string' && typeof item.startedAt === 'string' &&
         ['openai','gemini'].includes(String(item.provider)) && ['hold','auto'].includes(String(item.mode)) &&
         typeof item.languageA === 'string' && typeof item.languageB === 'string' &&
-        timing(item.firstCaptionMs) && timing(item.endToAudioMs) &&
+        timing(item.firstSourceCaptionMs) && timing(item.firstTranslatedCaptionMs) && timing(item.firstAudioReceivedMs) && timing(item.playbackOnsetMs) && timing(item.endToAudioMs) &&
         typeof item.audioSecondsSent === 'number' && Number.isFinite(item.audioSecondsSent) && item.audioSecondsSent >= 0 &&
         typeof item.muted === 'boolean' && ['completed','cancelled','no_output','ambiguous','error'].includes(String(item.outcome));
     }).slice(-MAX_METRICS).map(row => Object.fromEntries(metricColumns.map(key => [key, row[key]])) as UtteranceMetric);

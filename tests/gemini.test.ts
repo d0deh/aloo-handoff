@@ -31,6 +31,12 @@ async function connect() {
 afterEach(() => vi.useRealTimers());
 
 describe('Gemini protocol', () => {
+  it('recognizes generation completion and impending expiry without exposing provider content', async () => {
+    const { socket, provider } = await connect(); const done = vi.fn(); const error = vi.fn();
+    provider.onTurnEnd(done); provider.onError(error);
+    socket.receive({ serverContent: { generationComplete: true } }); expect(done).toHaveBeenCalledOnce();
+    socket.receive({ goAway: { timeLeft: '30s' } }); expect(error).toHaveBeenCalledWith('session_expired');provider.stop();
+  });
   it('waits for setup acknowledgment and uses constrained ephemeral transport', async () => {
     const socket = new TestSocket();
     const provider = new GeminiProvider(socket);
@@ -45,7 +51,7 @@ describe('Gemini protocol', () => {
     expect(socket.sent[0]).toEqual({ setup: {
       model: 'models/gemini-3.5-live-translate-preview',
       generationConfig: { responseModalities: ['AUDIO'], translationConfig: { targetLanguageCode: 'zh-Hans', echoTargetLanguage: false } },
-      inputAudioTranscription: {}, outputAudioTranscription: {},
+      inputAudioTranscription: {}, outputAudioTranscription: {}, sessionResumption: {},
     } });
     provider.sendAudio({ samples: new Float32Array([1]), sampleRate: 16000 });
     expect(socket.sent).toHaveLength(1);

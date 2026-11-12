@@ -81,14 +81,16 @@ describe('OpenAI continuous translation adapter', () => {
     expect(translated).toHaveBeenCalledExactlyOnceWith({ text: 'Bonjour', language: 'fr' });
   });
 
-  it('surfaces error codes without exposing upstream error text', async () => {
+  it('keeps recoverable errors alive and only fails on actual session closure', async () => {
     const f = fixture();
     const error = vi.fn();
     f.provider.onError(error);
     await f.provider.start(credential);
     f.handlers.message({ type: 'error', error: { code: 'invalid_language', message: 'sensitive content' } });
     f.handlers.message({ type: 'error', error: { message: 'sensitive content' } });
-    expect(error.mock.calls).toEqual([['invalid_language'], ['provider_error']]);
+    expect(error).not.toHaveBeenCalled();
+    f.provider.sendAudio({ samples: new Float32Array([0.1]), sampleRate:24000 });expect(f.transport.sendAudio).toHaveBeenCalledOnce();
+    f.handlers.message({ type:'session.closed' });expect(error).toHaveBeenCalledExactlyOnceWith('connection_closed');
   });
 
   it('cannot become active after stop while connect is pending', async () => {
@@ -127,6 +129,7 @@ describe('OpenAI media isolation worklets', () => {
     source.process([], [[output]]);
     expect([...output]).toEqual([0, 0, 0, 0]);
     source.port.onmessage?.({ data: { samples: new Float32Array([0.25, -0.5]), sampleRate: 24_000 } });
+    source.process([], [[new Float32Array(1440)]]);
     source.process([], [[output]]);
     expect([...output]).toEqual([0.25, -0.5, 0, 0]);
     source.process([], [[output]]);

@@ -18,6 +18,8 @@ export class BrowserAudio implements ConversationAudio {
   private frameHandler: (frame: AudioFrame) => void = () => {};
   private drainHandler: () => void = () => {};
   private errorHandler: (code: string) => void = () => {};
+  private interruptionHandler: (code: string) => void = () => {};
+  private pendingFlush?: { resolve: () => void; reject: () => void; timer: ReturnType<typeof setTimeout> };
 
   constructor() {
     const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -25,6 +27,9 @@ export class BrowserAudio implements ConversationAudio {
     this.context = new Context({ latencyHint: 'interactive' });
     this.output = this.context.createGain();
     this.output.connect(this.context.destination);
+    this.context.onstatechange = () => {
+      if (!this.closed && this.stream && this.context.state !== 'running') this.interruptionHandler('audio_interrupted');
+    };
   }
 
   async unlock() {
@@ -56,10 +61,15 @@ export class BrowserAudio implements ConversationAudio {
     for (const track of stream.getAudioTracks()) {
       track.enabled = false;
       track.onended = () => { if (!this.closed) this.errorHandler('mic_unavailable'); };
+      track.onmute = () => { if (!this.closed) this.interruptionHandler('mic_unavailable'); };
     }
     this.source = this.context.createMediaStreamSource(stream);
     this.captureNode = new AudioWorkletNode(this.context, 'tarjimak-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
     this.captureNode.port.onmessage = event => {
+      if (event.data.flushed && event.data.generation === this.generation) {
+        if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
+        return;
+      }
       if (!this.closed && this.capture && event.data.generation === this.generation) this.frameHandler({samples: event.data.samples, sampleRate: event.data.sampleRate});
     };
     this.source.connect(this.captureNode);
@@ -69,12 +79,21 @@ export class BrowserAudio implements ConversationAudio {
   onFrame(callback: (frame: AudioFrame) => void) { this.frameHandler = callback; }
   onDrain(callback: () => void) { this.drainHandler = callback; }
   onError(callback: (code: string) => void) { this.errorHandler = callback; }
+  onInterruption(callback: (code: string) => void) { this.interruptionHandler = callback; }
 
   setCapture(enabled: boolean) {
     this.capture = enabled && !this.closed;
     this.generation++;
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = this.capture;
     this.captureNode?.port.postMessage({ enabled: this.capture, generation: this.generation });
+  }
+
+  flushCapture(): Promise<void> {
+    if (!this.captureNode || !this.capture || this.closed) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      this.pendingFlush = { resolve, reject: () => reject(new Error('audio_processing_failed')), timer: setTimeout(() => { this.pendingFlush?.reject(); this.pendingFlush = undefined; }, 1000) };
+      this.captureNode!.port.postMessage({ flush: true, generation: this.generation });
+    });
   }
 
   play(frame: AudioFrame, onStart?: () => void) {
@@ -86,7 +105,10 @@ export class BrowserAudio implements ConversationAudio {
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
-    const startAt = Math.max(this.context.currentTime + 0.015, this.nextPlayTime);
+    // Prime each output stream with 180 ms of scheduling headroom. Incoming
+    // 20 ms chunks can arrive late without leaving gaps in the audio clock.
+    const first = this.nodes.size === 0;
+    const startAt = Math.max(this.context.currentTime + (first ? 0.18 : 0.015), this.nextPlayTime);
     this.nextPlayTime = startAt + buffer.duration;
     const generation = this.playbackGeneration;
     this.nodes.add(node);
@@ -95,7 +117,7 @@ export class BrowserAudio implements ConversationAudio {
       this.nodes.delete(node);
       if (!this.closed && generation === this.playbackGeneration && !this.nodes.size) this.drainHandler();
     };
-    if (onStart) {
+    if (onStart && first) {
       const timer = setTimeout(() => {
         this.timers.delete(timer);
         if (!this.closed && generation === this.playbackGeneration) onStart();
@@ -122,12 +144,15 @@ export class BrowserAudio implements ConversationAudio {
 
   close() {
     if (this.closed) return;
+    if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
     this.setCapture(false);
     this.closed = true;
     this.stopPlayback();
     this.frameHandler = () => {};
     this.drainHandler = () => {};
     this.errorHandler = () => {};
+    this.interruptionHandler = () => {};
+    this.context.onstatechange = null;
     this.captureNode?.disconnect();
     this.source?.disconnect();
     this.stream?.getTracks().forEach(track => track.stop());

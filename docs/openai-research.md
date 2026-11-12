@@ -59,3 +59,6 @@ Source: https://developers.openai.com/api/reference/resources/realtime/translati
 - WebRTC playback boundaries and utterance alignment require client bookkeeping; the translation event schema has no per-turn completion signal. Acoustic loop prevention, caption association, and latency must therefore be tested with actual audio.
 - Keep provider protocol orchestration plain TypeScript by injecting a platform transport. Put RTCPeerConnection, MediaStream, AudioContext, and playback/capture code in a browser adapter, outside the portable provider module.
 - Do not claim Arabic two-way acceptance for this exact model. Select a supported pair for OpenAI or ask for explicit permission to change the model while preserving the requested model as a benchmark option.
+
+## Review follow-up (12 November 2026)
+Re-read the live guide and client/server event references before the PCM path change. WebSocket endpoint is `wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate`; injected native transport supplies the ephemeral Bearer header. PCM frames are 24 kHz mono signed 16-bit and paced at 200 ms, with silence between speech. `session.close` waits for acknowledgement with a one-second teardown deadline; Stop intentionally discards remaining output. Recoverable error events do not imply closure. Browser use remains WebRTC. No live request was made.

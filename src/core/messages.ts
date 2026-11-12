@@ -1,0 +1,22 @@
+export const messages = {
+  mic_unavailable: { en:'The microphone is unavailable. Check your microphone and try again.', ar:'الميكروفون غير متاح. تحقق منه ثم حاول مجددًا.' },
+  mic_denied: { en:'Allow microphone access in your browser settings, then try again.', ar:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.' },
+  session_expired: { en:'The session timed out. Tap Resume.', ar:'انتهت مهلة الجلسة. اضغط متابعة.' },
+  audio_interrupted: { en:'Audio was interrupted. Tap Resume.', ar:'انقطع الصوت. اضغط متابعة.' },
+  long_utterance: { en:'Speaking limit reached. Continue in a new turn.', ar:'بلغت الحد الأقصى للتحدث. أكمل في دور جديد.' },
+  output_too_long: { en:'The translation exceeded the audio limit. Reconnect and use shorter turns.', ar:'تجاوزت الترجمة الحد الصوتي. أعد الاتصال وتحدث بجمل أقصر.' },
+  no_translation: { en:'No translated audio arrived. Try speaking again.', ar:'لم يصل صوت مترجم. حاول التحدث مجددًا.' },
+  ambiguous_direction: { en:'Speaker not identified.', ar:'لم يتضح المتحدث.' },
+  tester_access_required: { en:'Tester access expired. Return Home and enter the passcode.', ar:'انتهت صلاحية الدخول. ارجع للرئيسية وأدخل الرمز.' },
+  tester_not_configured: { en:'Tester access is not available yet.', ar:'دخول المختبرين غير متاح بعد.' },
+  rate_limited: { en:'Session limit reached. Try again in 10 minutes.', ar:'بلغت حد الجلسات. حاول بعد ١٠ دقائق.' },
+  daily_budget_exhausted: { en:'Today’s testing limit has been reached. Try tomorrow.', ar:'بلغنا حد الاختبار اليوم. حاول غدًا.' },
+  provider_not_configured: { en:'Translation is not configured yet.', ar:'خدمة الترجمة لم تُفعّل بعد.' },
+  unsupported_pair: { en:'This language pair is not supported.', ar:'هذا الزوج من اللغات غير مدعوم.' },
+  audio_unsupported: { en:'Open a current Safari or Chrome browser to use audio.', ar:'افتح Safari أو Chrome محدثًا لاستخدام الصوت.' },
+  connection_failed: { en:'Could not connect to the translation service. Try again.', ar:'تعذّر الاتصال بخدمة الترجمة. حاول مرة أخرى.' },
+} as const;
+export function messageFor(code:string|null|undefined, locale:'ar'|'en') {
+  const key = code === 'NotAllowedError' || code === 'microphone_denied' ? 'mic_denied' : code === 'no_output' || code === 'translation_timeout' ? 'no_translation' : code;
+  return (messages[key as keyof typeof messages] ?? messages.connection_failed)[locale];
+}

@@ -123,6 +123,7 @@ async function startEnglish(page: Page, auto = false) {
 }
 
 async function hold(page: Page, button: Locator) {
+  await page.evaluate(()=>window.__tarjimakFixtureAudio.voice(true));
   await expect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.down('Space');
@@ -142,8 +143,8 @@ test('Home defaults to OpenAI with supported languages and provider choice lives
   await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
-  await mkdir('docs/qa', { recursive: true });
-  await page.screenshot({ path: 'docs/qa/home-ar-mobile.png', fullPage: true });
+  await mkdir('test-results/legacy-qa', { recursive: true });
+  await page.screenshot({ path: 'test-results/legacy-qa/home-ar-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
@@ -222,8 +223,8 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await expect(page.getByTestId('source-b')).toHaveText('Where is the entrance?');
   await expect(page.getByTestId('translation-a')).toHaveText('أين المدخل؟');
   await expect(page.getByTestId('speaker-b')).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)');
-  await mkdir('docs/qa', { recursive: true });
-  await page.screenshot({ path: 'docs/qa/conversation-fixture-mobile.png', fullPage: true });
+  await mkdir('test-results/legacy-qa', { recursive: true });
+  await page.screenshot({ path: 'test-results/legacy-qa/conversation-fixture-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
@@ -286,8 +287,8 @@ test('Arabic top panel preserves RTL and joined text under 180-degree rotation',
   await expect(page.getByTestId('translation-b')).toHaveAttribute('lang', 'ar');
   await expect(page.getByTestId('translation-b')).toHaveText('السلام عليكم، أين المدخل؟');
   await ready(page);
-  await mkdir('docs/qa', { recursive: true });
-  await page.screenshot({ path: 'docs/qa/arabic-top-rotated-chromium-fixture.png', fullPage: true });
+  await mkdir('test-results/legacy-qa', { recursive: true });
+  await page.screenshot({ path: 'test-results/legacy-qa/arabic-top-rotated-chromium-fixture.png', fullPage: true });
   await page.getByRole('button', { name: 'End', exact: true }).click();
 });
 

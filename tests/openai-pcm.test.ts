@@ -1,0 +1,33 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { OpenAIPcmTransport, OpenAIProvider } from '../src/providers/openai';
+import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
+import type { SocketTransport } from '../src/providers/types';
+afterEach(()=>vi.useRealTimers());
+it('translates through portable PCM-in/PCM-out sockets, continues silence and closes gracefully',async()=>{
+  vi.useFakeTimers();let handlers!:Parameters<SocketTransport['connect']>[1];
+  const socket:SocketTransport={connect:vi.fn(async(_url,h)=>{handlers=h;}),send:vi.fn(),close:vi.fn()};
+  const provider=new OpenAIProvider(new OpenAIPcmTransport(socket));const audio=vi.fn();provider.onTranslatedAudio(audio);
+  await provider.start({token:'ephemeral-fixture',target:'en',expiresAt:Date.now()+60000});
+  expect(socket.connect).toHaveBeenCalledWith('wss://api.openai.com/v1/realtime/translations?model=gpt-realtime-translate',expect.any(Object),{headers:{Authorization:'Bearer ephemeral-fixture'}});
+  provider.sendAudio({samples:new Float32Array(3200).fill(0.25),sampleRate:16000});
+  await vi.advanceTimersByTimeAsync(200);
+  const first=vi.mocked(socket.send).mock.calls[0][0] as {type:string;audio:string};
+  expect(first.type).toBe('session.input_audio_buffer.append');const decoded=decodePcm16(first.audio);expect(decoded.samples).toHaveLength(4800);expect(decoded.samples[100]).toBeCloseTo(0.25);
+  provider.endInput();await vi.advanceTimersByTimeAsync(400);
+  const silence=vi.mocked(socket.send).mock.calls.at(-1)![0] as {audio:string};expect(decodePcm16(silence.audio).samples.every(value=>value===0)).toBe(true);
+  handlers.message({type:'session.output_audio.delta',delta:encodePcm16(new Float32Array([0.5,-0.5])),sample_rate:24000,channels:1,format:'pcm16'});
+  expect(audio.mock.calls[0][0].samples[0]).toBeCloseTo(0.5);expect(audio.mock.calls[0][0].sampleRate).toBe(24000);
+  const closes=vi.mocked(socket.close).mock.calls.length;provider.stop();expect(socket.send).toHaveBeenLastCalledWith({type:'session.close'});expect(socket.close).toHaveBeenCalledTimes(closes);
+  handlers.message({type:'session.output_audio.delta',delta:encodePcm16(new Float32Array([1]))});expect(audio).toHaveBeenCalledOnce();
+  handlers.message({type:'session.closed'});expect(socket.close).toHaveBeenCalledTimes(closes+1);
+  const count=vi.mocked(socket.send).mock.calls.length;await vi.advanceTimersByTimeAsync(2000);expect(socket.send).toHaveBeenCalledTimes(count);
+});
+it('rejects unsupported PCM formats and bounds an unacknowledged close',async()=>{
+  vi.useFakeTimers();let handlers!:Parameters<SocketTransport['connect']>[1];
+  const socket:SocketTransport={connect:vi.fn(async(_url,h)=>{handlers=h;}),send:vi.fn(),close:vi.fn()};
+  const transport=new OpenAIPcmTransport(socket);const error=vi.fn();
+  await transport.connect('ephemeral',{message:vi.fn(),audio:vi.fn(),error});
+  handlers.message({type:'session.output_audio.delta',delta:'AAAA',channels:2});expect(error).toHaveBeenCalledWith('invalid_audio');
+  await transport.connect('ephemeral',{message:vi.fn(),audio:vi.fn(),error});transport.close();await vi.advanceTimersByTimeAsync(1000);
+  expect(vi.getTimerCount()).toBe(0);
+});

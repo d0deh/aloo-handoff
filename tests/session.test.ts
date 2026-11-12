@@ -58,6 +58,7 @@ describe('session boundary',()=>{
       expect(setup.model).toBe('models/gemini-3.5-live-translate-preview');
       expect(setup.generationConfig.translationConfig).toEqual({targetLanguageCode:['en','ar'][index],echoTargetLanguage:false});
       expect(setup.outputAudioTranscription).toEqual({});
+      expect(setup.sessionResumption).toEqual({});
       expect(setup.generationConfig.inputAudioTranscription).toBeUndefined();
       expect(new Date(payload.newSessionExpireTime).getTime()-Date.now()).toBeGreaterThan(50000);
       expect(new Date(payload.expireTime).getTime()-Date.now()).toBeLessThanOrEqual(30*60000);

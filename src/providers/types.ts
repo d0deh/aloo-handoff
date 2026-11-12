@@ -24,7 +24,7 @@ export interface RealtimeTransport {
   close(): void;
 }
 export interface SocketTransport {
-  connect(url: string, handlers: {message: (data: unknown) => void; error: (code: string) => void}): Promise<void>;
+  connect(url: string, handlers: {message: (data: unknown) => void; error: (code: string) => void}, options?: { headers: Record<string, string> }): Promise<void>;
   send(data: unknown): void;
   close(): void;
 }

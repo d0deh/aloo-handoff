@@ -6,6 +6,15 @@ class TarjimakCapture extends AudioWorkletProcessor {
     this.offset = 0;
     this.generation = 0;
     this.port.onmessage = event => {
+      if (event.data.flush && event.data.generation === this.generation) {
+        if (this.offset) {
+          const packet = this.buffer.slice(0, this.offset);
+          this.port.postMessage({ samples: packet, sampleRate, generation: this.generation }, [packet.buffer]);
+          this.offset = 0;
+        }
+        this.port.postMessage({ flushed: true, generation: this.generation });
+        return;
+      }
       this.enabled = event.data.enabled === true;
       this.generation = event.data.generation;
       this.offset = 0;

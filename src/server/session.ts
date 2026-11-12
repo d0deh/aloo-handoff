@@ -30,7 +30,7 @@ export async function mintCredentials(provider: ProviderId, targets: Language[],
       bidiGenerateContentSetup:{
         model:'models/gemini-3.5-live-translate-preview',
         generationConfig:{responseModalities:['AUDIO'],translationConfig:{targetLanguageCode:target==='zh'?'zh-Hans':target,echoTargetLanguage:false}},
-        inputAudioTranscription:{},outputAudioTranscription:{},
+        inputAudioTranscription:{},outputAudioTranscription:{},sessionResumption:{},
       },
     };
     const response = await fetcher(openai

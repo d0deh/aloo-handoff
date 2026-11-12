@@ -5,7 +5,8 @@ export class BrowserSocketTransport implements SocketTransport {
   private socket?: WebSocket;
   private rejectConnect?: (error: Error) => void;
 
-  connect(url: string, handlers: { message: (data: unknown) => void; error: (code: string) => void }): Promise<void> {
+  connect(url: string, handlers: { message: (data: unknown) => void; error: (code: string) => void }, options?: { headers: Record<string,string> }): Promise<void> {
+    if (options?.headers) return Promise.reject(new Error('unsupported_transport'));
     this.close();
     return new Promise<void>((resolve, reject) => {
       this.rejectConnect = reject;

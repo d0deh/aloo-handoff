@@ -13,6 +13,8 @@ import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
 import { AccessForm } from './access-form';
+import { panelCopy } from '@/core/panel-copy';
+import { messageFor } from '@/core/messages';
 import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
 
 type Locale = 'ar'|'en';
@@ -22,14 +24,7 @@ const copy={
   en:{name:APP_NAME_EN,intro:'Two languages. One shared phone.',languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',listening:'Listening',translating:'Translating',speaking:'Speaking',ready:'Ready',paused:'Paused',pause:'Pause',resume:'Resume',end:'End',replay:'Replay',mute:'Mute',unmute:'Unmute',muteAudio:'Mute translated audio',unmuteAudio:'Unmute translated audio',mic:'Microphone live',micOff:'Microphone off',holdButton:'Hold to talk',empty:'Speak when you’re ready',wait:'Wait for translation',reconnect:'Reconnect',fallback:'Use hold to talk',uncertain:'Speaker not identified.',consentTitle:'Before you start',consent:'Your audio is processed by a third-party AI service outside Saudi Arabia. Translations can be wrong. Do not rely on them for medical, legal, or emergency decisions.',agree:'Agree and start',cancel:'Go back',notConfigured:'Translation is not configured yet. Add this provider’s key in the hosting settings.',denied:'Allow microphone access in your browser settings, then try again.',unavailable:'Could not connect to the translation service. Try again.',unsupported:'This language pair is not supported.',noAudio:'No translated audio arrived. Try speaking again.',audioUnsupported:'This browser does not support the required audio. Open a current Safari or Chrome browser.',error:'Connection lost',swap:'Swap languages'},
 };
 function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* Private browsing/storage full: the session still works. */}}
-function errorText(code:string|null|undefined,t:typeof copy.en){
-  if(code==='provider_not_configured')return t.notConfigured;
-  if(code?.includes('permission')||code==='NotAllowedError'||code==='microphone_denied'||code==='mic_denied')return t.denied;
-  if(code==='unsupported_pair')return t.unsupported;
-  if(code?.includes('unsupported')||code==='NotFoundError')return t.audioUnsupported;
-  if(code==='no_output'||code==='translation_timeout'||code==='no_translation')return t.noAudio;
-  return t.unavailable;
-}
+function errorText(code:string|null|undefined,t:typeof copy.en){return messageFor(code,t===copy.ar?'ar':'en');}
 
 export default function Home(){
   const [locale,setLocale]=useState<Locale>('ar');
@@ -104,30 +99,32 @@ export default function Home(){
     const blocked=['connecting','translating','speaking','paused','error'].includes(snapshot.phase);
     const panel=(side:Side)=>{
       const other=side==='a'?'b':'a';const lang=languages.find(l=>l.code===settings[side])!;
+      const p=panelCopy[settings[side]];
       const own=snapshot.captions[side].source;const incoming=snapshot.captions[other].translation;
       const outgoing=snapshot.captions[side].translation;
-      const status=snapshot.phase==='listening'&&snapshot.activeSide===side?t.listening:snapshot.phase==='speaking'&&snapshot.speakingSide===side?t.speaking:snapshot.phase==='translating'?t.translating:snapshot.phase==='paused'?t.paused:snapshot.phase==='connecting'?t.connecting:t.ready;
-      return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} aria-label={locale==='ar'?lang.ar:lang.en} dir={lang.rtl?'rtl':'ltr'}>
+      const status=snapshot.phase==='listening'&&snapshot.activeSide===side?p.listening:snapshot.phase==='speaking'&&snapshot.speakingSide===side?p.speaking:snapshot.phase==='translating'?p.wait:snapshot.phase==='paused'?p.paused:snapshot.phase==='connecting'?p.connecting:p.ready;
+      return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} aria-label={lang.native} lang={settings[side]} dir={lang.rtl?'rtl':'ltr'}>
         <div className="speaker-top"><span className="speaker-language">{lang.native}</span><span className="speaker-status" role="status"><i className={snapshot.micLive?'dot live':'dot'}/>{status}</span></div>
         <div className="captions" aria-live="polite" aria-atomic="false">
-          {incoming?<p className="caption-main" lang={settings[side]} data-testid={`translation-${side}`}>{incoming}</p>:own?<p className="caption-main" lang={settings[side]} data-testid={`source-${side}`}>{own}</p>:<p className="caption-empty">{snapshot.phase==='connecting'?t.connecting:snapshot.mode==='auto'?t.empty:t.holdButton}</p>}
+          {incoming?<p className="caption-main" lang={settings[side]} data-testid={`translation-${side}`}>{incoming}</p>:own?<p className="caption-main" lang={settings[side]} data-testid={`source-${side}`}>{own}</p>:<p className="caption-empty">{snapshot.phase==='connecting'?p.connecting:snapshot.mode==='auto'?p.ready:p.hold}</p>}
           {(incoming?snapshot.captions[other].source:outgoing)&&<p className="caption-secondary" dir="auto" lang={settings[other]}>{incoming?snapshot.captions[other].source:outgoing}</p>}
         </div>
-        {snapshot.mode==='hold'&&<button className={`hold-button ${snapshot.activeSide===side&&snapshot.phase==='listening'?'holding':''}`} disabled={blocked || (snapshot.activeSide!==null&&snapshot.activeSide!==side&&snapshot.phase==='listening')} aria-label={`${t.holdButton} · ${lang.native}`}
+        {!own&&!incoming&&<p className="processing-notice">{p.notice}</p>}
+        {snapshot.mode==='hold'&&<button className={`hold-button ${snapshot.activeSide===side&&snapshot.phase==='listening'?'holding':''}`} disabled={blocked || (snapshot.activeSide!==null&&snapshot.activeSide!==side&&snapshot.phase==='listening')} aria-label={`${p.hold} · ${lang.native}`}
           onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controller.current?.hold(side);}}
           onPointerUp={()=>controller.current?.release(side)} onPointerCancel={()=>controller.current?.release(side)} onLostPointerCapture={()=>controller.current?.release(side)} onContextMenu={e=>e.preventDefault()}
           onKeyDown={e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();controller.current?.hold(side);}}}
           onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();controller.current?.release(side);}}} onBlur={()=>controller.current?.release(side)}>
-          <Icon name="mic"/><span>{snapshot.activeSide===side&&snapshot.phase==='listening'?t.listening:t.hold}</span>
+          <Icon name="mic"/><span>{snapshot.activeSide===side&&snapshot.phase==='listening'?p.listening:p.hold}</span>
         </button>}
-        {snapshot.mode==='auto'&&<div className="auto-indicator" aria-label={snapshot.micLive?t.mic:t.micOff}><Icon name={snapshot.micLive?'mic':'mic-off'}/><span>{snapshot.micLive?t.mic:t.micOff}</span></div>}
+        {snapshot.mode==='auto'&&<div className="auto-indicator" aria-label={snapshot.micLive?p.mic:p.micOff}><Icon name={snapshot.micLive?'mic':'mic-off'}/><span>{snapshot.micLive?p.mic:p.micOff}</span></div>}
       </section>;
     };
     return <main className="conversation" dir={locale==='ar'?'rtl':'ltr'}>
       {panel('b')}
       <div className="conversation-center">
         {(snapshot.error||snapshot.fallback)&&<div className="session-message" role="status">
-          <span>{snapshot.error?errorText(snapshot.error,t):t.uncertain}</span>
+          <span>{messageFor(snapshot.error??snapshot.fallback,locale)}</span>
           {snapshot.phase==='error'?<button onClick={()=>void begin()}>{t.reconnect}</button>:snapshot.fallback?<button onClick={()=>{controller.current?.setMode('hold');setSettings(s=>({...s,mode:'hold'}));}}>{t.fallback}</button>:null}
         </div>}
         <div className="session-controls">

@@ -57,6 +57,7 @@ export class GeminiProvider implements TranslationProvider {
           },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
+          sessionResumption: {},
         },
       });
     }).catch(() => { if (generation === this.generation) this.fail('connection_lost'); });
@@ -157,6 +158,6 @@ export class GeminiProvider implements TranslationProvider {
         catch { this.fail('invalid_audio'); return; }
       }
     }
-    if (content.turnComplete) this.turnEnd();
+    if (content.turnComplete || content.generationComplete) this.turnEnd();
   }
 }
