@@ -73,4 +73,14 @@ The current DO lifecycle configuration uses `exports` with `storage: "sqlite"`. 
 - `scripts/cloudflare-secrets.mjs --upload` is separately guarded, inert on import, refuses CI, verifies the exact configured existing Worker before reading local secrets, and sends only Gemini/passcode JSON over stdin with redacted child logging. Five fixture tests passed; research/implementation agent did not execute an actual upload or read actual key files.
 - `npm audit --omit=dev` reports zero advisories. All-dependency audit reports nine moderate build/lint-chain advisories through glob/minimatch; no blanket fix or adapter downgrade was applied.
 
-Still pending at this handoff: root's final checks/commit, actual deployment and deployed browser/provider proof, including Free request CPU behavior. Local preview and desktop automation do not establish physical-phone acceptance.
+At that earlier handoff, deployment and public proof were pending; the completed deployment evidence is below. Local preview and desktop automation do not establish physical-phone acceptance.
+
+## Deployed evidence
+
+The authorized Free Worker is https://alo-test.d0deh7.workers.dev, with AloRateLimiter/ALO_LIMITS SQLite storage, static assets and its self-binding. Gemini and tester access values were uploaded only as encrypted runtime secrets. No R2/KV, domain/DNS or other project was created or changed.
+
+The first deployment exposed two adapter details: Static Assets redirected `/offline.html`, so `assets.html_handling` is explicitly `none`; static metadata needed the public `SITE_URL` at build time, now allowlisted from Wrangler vars without importing secrets. [Cloudflare HTML handling](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling/)
+
+M3 public headers/CSP/fonts/assets/manifest, unauthenticated invalid-body401, access429 and fresh-process429 after redeployment passed. Real browser Gemini Hold in both directions and Auto returned captions and gated audio; phone-emulated Pause/Resume/End closed every native socket and microphone track. Public Chromium reported zero manifest/installability errors and served the six-asset offline shell from its service worker with zero network sends. Receipts: `docs/qa/deployed/before-design`.
+
+M4 deployment version `3b081b87-8718-4641-b6f8-78edc9154336` uploaded 5065.83 KiB uncompressed / 1078.05 KiB gzip with reported 28 ms startup. Public API success verifies those requests ran within the active Free service; per-request CPU was not independently measured. Windows/adapter preview warnings did not prevent the actual Worker wrapper from exporting the Durable Object. Final public headers, access/401/429, manifest, both Hold directions and Auto passed. One worker-control offline probe timed out; two fresh probes passed without app changes, so the cause remains unresolved. All receipts, including the failed probe and diagnostic repeat, are retained under `docs/qa/deployed/after-design`.

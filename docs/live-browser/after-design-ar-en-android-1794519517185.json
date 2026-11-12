@@ -1,0 +1,66 @@
+{
+  "case": "ar-en-android",
+  "at": "2026-11-12T21:38:37.185Z",
+  "origin": "https://alo-test.d0deh7.workers.dev",
+  "outcome": "finished",
+  "step": "complete",
+  "phase": null,
+  "budget": {
+    "scope": "gemini-live-fix-2026-11-12",
+    "used": 46,
+    "limit": 50,
+    "remaining": 4
+  },
+  "mints": 2,
+  "evidencePhase": "after-design",
+  "emulation": {
+    "engine": "Chromium",
+    "device": "android",
+    "viewport": {
+      "width": 412,
+      "height": 839
+    },
+    "touch": true,
+    "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.18 Mobile Safari/537.36",
+    "physicalPhone": false,
+    "microphone": "committed WAV fake device; permission automatically granted",
+    "install": "manual app instructions; browser install sheet not exercised"
+  },
+  "screenshots": [
+    "01-open",
+    "02-install-instructions",
+    "03-install-dismissed",
+    "04-passcode-empty",
+    "05-consent",
+    "06-microphone-simulated",
+    "07-listening",
+    "08-translation",
+    "09-paused",
+    "10-resumed",
+    "11-ended"
+  ],
+  "pauseCleanup": {
+    "sockets": 2,
+    "closedSockets": 2,
+    "tracks": 1,
+    "endedTracks": 1,
+    "pendingMicrophones": 0
+  },
+  "endCleanup": {
+    "sockets": 4,
+    "closedSockets": 4,
+    "tracks": 2,
+    "endedTracks": 2,
+    "pendingMicrophones": 0
+  },
+  "evidence": {
+    "sourceCaption": true,
+    "translatedCaption": true,
+    "nonSilentGatedPlayback": true,
+    "inputFrames": 14,
+    "micRequests": 2,
+    "sourceCaptionMs": 1537,
+    "translatedCaptionMs": 1771,
+    "playbackMs": 2320
+  }
+}

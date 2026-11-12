@@ -23,8 +23,8 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'?copy.paused:blocked?copy.wait:copy.ready;
   const label=listening?copy.listening:blocked?status:copy.hold;
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
-    <div className="speaker-top"><span>{language.native}</span><span className="microphone-indicator" aria-label={listening?copy.mic:copy.micOff}><Icon name={listening?'mic':'mic-off'}/></span><span className="speaker-status sr-only" role="status">{status}</span></div>
-    <div className="captions" aria-live="polite" aria-atomic="false" tabIndex={0}>
+    <div className="speaker-top"><span>{language.native}</span><span className="speaker-status" role="status" aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
+    <div className="captions" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
       {snapshot.error==='idle'&&<p className="idle-notice" role="status">{copy.idle}</p>}
       {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
@@ -35,8 +35,8 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
       onPointerUp={()=>controller.release(side)} onPointerCancel={()=>controller.release(side)} onLostPointerCapture={()=>controller.release(side)} onContextMenu={event=>event.preventDefault()}
       onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();holdHaptic(!blocked);if(!blocked)controller.hold(side);}}}
       onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();controller.release(side);}}} onBlur={()=>controller.release(side)}>
-      <Icon name={listening?'wave':blocked?'mic-off':'mic'}/><span>{label}</span>
-    </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><Icon name={listening?'wave':'mic-off'}/><span>{status}</span></div>}
+      {!blocked&&<Icon name="mic"/>}<span>{label}</span>
+    </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><span>{status}</span></div>}
     <span ref={meter} className="voice-meter" data-side={side} aria-hidden="true"><i/><i/><i/><i/></span>
   </section>;
 }
@@ -79,10 +79,10 @@ export function ConversationView({snapshot,settings,locale,readLevels,controller
   return <main className="conversation" data-screen="conversation" data-phase={snapshot.phase} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
     <Speaker side="b" snapshot={snapshot} settings={settings} controller={controller} meter={meterB}/>
     <div className="conversation-center">
-      {issue&&<div className="session-message" role="status"><p>{messageFor(issue,locale)}</p><button onClick={action}>{actionLabel}</button></div>}
-      <div className="session-controls">
-        <button disabled={snapshot.phase==='connecting'||snapshot.phase==='error'||!!issue&&snapshot.phase==='paused'} aria-label={snapshot.phase==='paused'?labels.resume:labels.pause} onClick={()=>snapshot.phase==='paused'?onResume():controller.pause()}><Icon name={snapshot.phase==='paused'?'play':'pause'}/></button>
-        <button aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>
+      {issue&&<div className="session-message" role="status"><p>{messageFor(issue,locale)}</p><button className="recovery-action" onClick={action}>{actionLabel}</button></div>}
+      <div className="session-controls" data-recovery={!!issue}>
+        <button className="session-primary" disabled={snapshot.phase==='connecting'||snapshot.phase==='error'||!!issue&&snapshot.phase==='paused'} aria-label={snapshot.phase==='paused'?labels.resume:labels.pause} onClick={()=>snapshot.phase==='paused'?onResume():controller.pause()}><Icon name={snapshot.phase==='paused'?'play':'pause'}/><span>{snapshot.phase==='paused'?labels.resume:labels.pause}</span></button>
+        <button className="session-replay" aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>
         <button aria-label={snapshot.muted?labels.unmute:labels.mute} aria-pressed={snapshot.muted} onClick={()=>controller.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/></button>
         <button className="end-button" aria-label={labels.end} onClick={onEnd}><Icon name="close"/></button>
       </div>

@@ -22,9 +22,9 @@ Execute DEPLOY_PROMPT.md unattended. Free Cloudflare only; preserve the existing
 - [x] Arabic-first tester guide under 25 lines; five checks and milestone commit.
 
 ## 4. Design and final proof
-- [ ] Project-local official Impeccable with telemetry off, no Live mode; written critique under 40 lines before fixes.
-- [ ] Fix ten documented issues: custom paired lettering, two-voice mark, participant-colored Home, arm's-length conversation and every secondary state.
-- [ ] Before/after evidence, tokens/AA/motion retained, reference concept before major implementation.
-- [ ] Redeploy and repeat deployed checks, including real translation and playback.
-- [ ] README/AGENTS/acceptance current; dated run report under 50 lines with resources/removal, timings, session use, commits and physical-phone limitations.
-- [ ] Five checks, final milestone commit, push, public link and three tester steps.
+- [x] Project-local official Impeccable with telemetry off, no Live mode; written critique under 40 lines before fixes.
+- [x] Fix ten documented issues: custom paired lettering, two-voice mark, participant-colored Home, arm's-length conversation and every secondary state.
+- [x] Before/after evidence, tokens/AA/motion retained, reference concept before major implementation.
+- [x] Redeploy and repeat deployed checks, including real translation and playback.
+- [x] README/AGENTS/acceptance current; dated run report under 50 lines with resources/removal, timings, session use, commits and physical-phone limitations.
+- [x] Five checks, final milestone commit, push, public link and three tester steps.

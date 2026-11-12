@@ -1,0 +1,157 @@
+{
+  "report": {
+    "checkedAt": "2026-11-12T21:31:45.880Z",
+    "origin": "https://alo-test.d0deh7.workers.dev",
+    "phase": "after-design",
+    "passed": true,
+    "providerCalls": 0,
+    "apiRequestsSent": 0,
+    "manifest": {
+      "present": true,
+      "errorCount": 0,
+      "criticalErrorCount": 0,
+      "expectedUrl": true,
+      "standalone": true
+    },
+    "installability": {
+      "errorCount": 0,
+      "errorIds": []
+    },
+    "serviceWorker": {
+      "controlled": true,
+      "expectedWorker": true,
+      "cacheCount": 1,
+      "cacheEntryCount": 6,
+      "onlyOfflineAssets": true,
+      "allOfflineAssets": true
+    },
+    "offlineShell": true,
+    "offline": {
+      "networkOffline": true,
+      "controlled": true,
+      "dedicatedShell": true,
+      "heading": true,
+      "retry": true,
+      "noConversation": true
+    },
+    "offlineFromServiceWorker": true,
+    "offlineRequestsSent": 0,
+    "homeStatus": 200,
+    "traffic": {
+      "offline": true,
+      "allowedRequests": 40,
+      "blockedApiRequests": 2,
+      "blockedOtherRequests": 5,
+      "blockedWebSockets": 0,
+      "rejectedRedirects": 0,
+      "requestFailures": 0
+    },
+    "error": "",
+    "stage": "complete",
+    "limitations": "Desktop Chromium only. Browser manifest/installability diagnostics and an actual cached offline navigation do not establish iOS Safari, Android Chrome, physical-phone behavior, or a native installation. All API traffic and WebSockets are blocked; no provider or passcode check is performed."
+  },
+  "events": [
+    {
+      "stage": "navigation-response",
+      "elapsedMs": 761,
+      "status": 200,
+      "fromServiceWorker": false
+    },
+    {
+      "stage": "activation-wait-start",
+      "elapsedMs": 1674
+    },
+    {
+      "stage": "activation-wait-finished",
+      "elapsedMs": 1689,
+      "controlled": false,
+      "expectedController": false,
+      "registrationCount": 1,
+      "registrations": [
+        {
+          "expectedScope": true,
+          "active": "activated",
+          "waiting": "none",
+          "installing": "none",
+          "expectedScript": true
+        }
+      ],
+      "online": true,
+      "documentReady": "complete",
+      "reloadNavigation": false
+    },
+    {
+      "stage": "reload-start",
+      "elapsedMs": 1690,
+      "controlled": false,
+      "expectedController": false,
+      "registrationCount": 1,
+      "registrations": [
+        {
+          "expectedScope": true,
+          "active": "activated",
+          "waiting": "none",
+          "installing": "none",
+          "expectedScript": true
+        }
+      ],
+      "online": true,
+      "documentReady": "complete",
+      "reloadNavigation": false
+    },
+    {
+      "stage": "navigation-response",
+      "elapsedMs": 2084,
+      "status": 200,
+      "fromServiceWorker": true
+    },
+    {
+      "stage": "reload-finished",
+      "elapsedMs": 2821,
+      "controlled": true,
+      "expectedController": true,
+      "registrationCount": 1,
+      "registrations": [
+        {
+          "expectedScope": true,
+          "active": "activated",
+          "waiting": "none",
+          "installing": "none",
+          "expectedScript": true
+        }
+      ],
+      "online": true,
+      "documentReady": "complete",
+      "reloadNavigation": true
+    },
+    {
+      "stage": "controller-wait-start",
+      "elapsedMs": 2821
+    },
+    {
+      "stage": "controller-wait-finished",
+      "elapsedMs": 2833,
+      "controlled": true,
+      "expectedController": true,
+      "registrationCount": 1,
+      "registrations": [
+        {
+          "expectedScope": true,
+          "active": "activated",
+          "waiting": "none",
+          "installing": "none",
+          "expectedScript": true
+        }
+      ],
+      "online": true,
+      "documentReady": "complete",
+      "reloadNavigation": true
+    },
+    {
+      "stage": "navigation-response",
+      "elapsedMs": 3417,
+      "status": 200,
+      "fromServiceWorker": true
+    }
+  ]
+}

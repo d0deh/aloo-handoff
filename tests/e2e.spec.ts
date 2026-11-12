@@ -234,13 +234,16 @@ async function assertLayout(page:Page, conversation=false){
   const viewport=page.viewportSize()!;
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
   if(conversation){
-    const controls=page.locator('.session-controls button');
-    await expect(controls).toHaveCount(4);
+    const recovering=await page.locator('.session-message').isVisible();
+    const controls=page.locator('.session-controls button:visible');
+    await expect(controls).toHaveCount(recovering?2:4);
+    if(recovering)await expect(page.locator('.session-message .recovery-action')).toBeVisible();
+    else await expect(page.locator('.session-primary')).toHaveText(/^(Pause|Resume|إيقاف مؤقت|متابعة)$/);
     for(const control of await controls.all()){
-      await expect(control).toHaveText('');
       await expect(control).toHaveAttribute('aria-label',/.+/);
+      if(!(await control.getAttribute('class'))?.includes('session-primary'))await expect(control).toHaveText('');
     }
-    const buttons=page.locator('.conversation button');
+    const buttons=page.locator('.conversation button:visible');
     for(let index=0;index<await buttons.count();index++){
       const box=await buttons.nth(index).boundingBox();expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(-1);expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+1);
@@ -492,8 +495,9 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
 
   await page.goto('/debug');
   await expect(page.locator('.empty')).toHaveText('No utterances recorded. Start a conversation to measure a provider.');
-  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Clear', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Export CSV', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clear', exact: true })).toHaveCount(0);
+  await expect(page.locator('.debug-empty').getByRole('link', { name: 'Home', exact: true })).toBeVisible();
   await shot('debug-empty');
 
   allowed = true;

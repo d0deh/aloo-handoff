@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 import sharp from 'sharp';
-import { markPaths, markViewBox } from './brand-art.mjs';
+import { iconScale, maskableScale, markPaths, markViewBox } from './brand-art.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function readPalette(css) {
@@ -15,13 +15,12 @@ export function readPalette(css) {
   return result;
 }
 
-// The greeting strokes share the path source used by the app's brand component.
-// Their optical center sits 25 units below the original presentation geometry.
+// Opposing speech forms share the path source used by the app's brand component.
 // Maskable artwork stays within the centered 40%-radius safe circle.
 export function iconSvg(colors, maskable = false) {
-  const scale = maskable ? 1 : 1.18;
-  const paths = markPaths.map((path,index) => `<path d="${path.d}"${path.transform ? ` transform="${path.transform}"` : ''} fill="${index === 0 ? colors.paper : colors.blue}"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.primary}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)"><g transform="translate(0 25)">${paths}</g></g></svg>`;
+  const scale = maskable ? maskableScale : iconScale;
+  const paths = markPaths.map((path,index) => `<path fill-rule="evenodd" d="${path.d}"${path.transform ? ` transform="${path.transform}"` : ''} fill="${index === 0 ? colors.paper : colors.blue}"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.primary}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${paths}</g></svg>`;
 }
 export function icoFromPngs(images) {
   const directory = Buffer.alloc(6 + images.length * 16);

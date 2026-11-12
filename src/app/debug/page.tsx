@@ -22,17 +22,25 @@ export default function Debug(){
   const labels=[t.source,t.translated,t.received,t.playback];
   const outcomes=ar?{completed:'مكتمل',cancelled:'ملغى',no_output:'لا صوت',ambiguous:'غير محدد',error:'خطأ'}:{completed:'Completed',cancelled:'Cancelled',no_output:'No audio',ambiguous:'Uncertain',error:'Error'};
   return <main className="debug" dir={ar?'rtl':'ltr'}>
-    <header className="page-header"><h1>{t.title}</h1><nav><Link href="/"><Icon name="back"/>{t.home}</Link><button className="locale-switch" lang={ar?'en':'ar'} onClick={()=>setLocale(ar?'en':'ar')}>{ar?'English':'العربية'}</button></nav></header>
+    <header className="page-header"><h1>{t.title}</h1><nav>{(loading||rows.length>0)&&<Link href="/"><Icon name="back"/>{t.home}</Link>}<button className="locale-switch" lang={ar?'en':'ar'} onClick={()=>setLocale(ar?'en':'ar')}>{ar?'English':'العربية'}</button></nav></header>
     <fieldset className="debug-provider"><legend>{t.provider}</legend><div className="segmented">{(['openai','gemini'] as ProviderId[]).map(provider=><button key={provider} disabled={loading} aria-pressed={settings.provider===provider} onClick={()=>selectProvider(provider)}>{provider==='openai'?'OpenAI':'Gemini'}</button>)}</div></fieldset>
     {settings.provider==='openai'&&<p className="debug-note">{t.unsupported}</p>}
     {storageError&&<p className="debug-error" role="alert">{t.error}</p>}
-    <div className="debug-actions"><button onClick={download} disabled={!rows.length}>{t.export}</button><button disabled={!rows.length} onClick={()=>{try{localStorage.removeItem(METRICS_STORAGE_KEY);setRows([]);setStorageError(false);}catch{setStorageError(true);}}}>{t.clear}</button></div>
-    {loading?<p role="status" className="empty">{t.loading}</p>:!rows.length?<p className="empty">{t.empty}</p>:<>
+    {loading?<p role="status" className="empty">{t.loading}</p>:!rows.length?<section className="debug-empty"><p className="empty">{t.empty}</p><Link className="debug-home recovery-action" href="/"><Icon name="back"/>{t.home}</Link></section>:<>
       <section className="metric-group"><h2>{t.summary}</h2>{summarizeMetrics(rows).map(summary=>{
         const values=[[summary.sourceMedian,summary.sourceP95],[summary.firstCaptionMedian,summary.firstCaptionP95],[summary.receivedMedian,summary.receivedP95],[summary.playbackMedian,summary.playbackP95]];
         return <section className="metric-group" key={`${summary.provider}-${summary.languageA}-${summary.languageB}-${summary.mode}`}><h3><bdi>{summary.provider==='openai'?'OpenAI':'Gemini'} · {summary.languageA} ↔ {summary.languageB}</bdi> · {summary.mode==='hold'?t.hold:t.auto} · {t.count}: {summary.count}</h3><dl className="metric-grid">{values.map(([median,p95],index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi>{timing(median)}</bdi><small>{t.median} · <bdi>p95 {timing(p95)}</bdi></small></dd></div>)}</dl></section>;
       })}</section>
-      <section><h2>{t.turns}</h2><ol className="utterance-list">{[...rows].reverse().map(row=><li key={row.id}><div className="utterance-heading"><time dateTime={row.startedAt}>{new Date(row.startedAt).toLocaleTimeString(locale)}</time><bdi>{row.provider==='openai'?'OpenAI':'Gemini'} · {row.sourceLanguage??'?'} → {row.targetLanguage??'?'}</bdi><span>{outcomes[row.outcome]}</span></div><dl className="metric-grid">{[row.firstSourceCaptionMs,row.firstTranslatedCaptionMs,row.firstAudioReceivedMs,row.playbackOnsetMs].map((value,index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi>{timing(value)}</bdi></dd></div>)}</dl><div className="utterance-details"><span>{t.sent}: <bdi>{row.audioSecondsSent.toFixed(2)} s</bdi></span><span>{row.muted?t.muted:t.audible}</span><span>{t.end}: <bdi>{timing(row.endToAudioMs)}</bdi></span></div></li>)}</ol></section>
+      <div className="debug-actions"><button onClick={download}>{t.export}</button><button onClick={()=>{try{localStorage.removeItem(METRICS_STORAGE_KEY);setRows([]);setStorageError(false);}catch{setStorageError(true);}}}>{t.clear}</button></div>
+      <section><h2>{t.turns}</h2><ol className="utterance-list">{[...rows].reverse().map(row=><li key={row.id}>
+        <details className="utterance-record">
+          <summary className="utterance-heading"><span className="utterance-label"><time dateTime={row.startedAt}>{new Date(row.startedAt).toLocaleTimeString(locale)}</time><bdi>{row.provider==='openai'?'OpenAI':'Gemini'} · {row.sourceLanguage??'?'} → {row.targetLanguage??'?'}</bdi><span>{outcomes[row.outcome]}</span></span></summary>
+          <div className="utterance-body">
+            <dl className="metric-grid">{[row.firstSourceCaptionMs,row.firstTranslatedCaptionMs,row.firstAudioReceivedMs,row.playbackOnsetMs].map((value,index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi>{timing(value)}</bdi></dd></div>)}</dl>
+            <div className="utterance-details"><span>{t.sent}: <bdi>{row.audioSecondsSent.toFixed(2)} s</bdi></span><span>{row.muted?t.muted:t.audible}</span><span>{t.end}: <bdi>{timing(row.endToAudioMs)}</bdi></span></div>
+          </div>
+        </details>
+      </li>)}</ol></section>
     </>}
   </main>;
 }

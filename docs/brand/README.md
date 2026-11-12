@@ -1,4 +1,6 @@
-# Alo identity directions
+# Alo identity directions — original exploration
+
+Historical record of the first three directions. M4 on 2026-11-13 replaced the font-derived wordmark and curved smile-like symbol with the hand-drawn two-voice geometry described in [the current direction](deploy-direction.md). The original SVG/PNG alternatives below remain unchanged. Current production `wordmarkViewBox` is `0 0 480 146`; the `0 0 270 116` geometry and outline provenance below describe the earlier iteration, not the current source.
 
 Three SVG directions were drawn and rendered before production integration. `directions.svg` is the comparison source; `directions.png` is its inspected 1440×780 rendering, and `directions-screenshot.png` is the inspected Chromium screenshot of that SVG in a margin-free document. Each includes icons at an actual 48×48 pixels. Each separate direction and wordmark stays here so the owner can revisit the choice. The generated reference in `concepts/` supplied mood only; none of its pixels or lettering ships.
 

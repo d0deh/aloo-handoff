@@ -15,10 +15,11 @@
 html { color-scheme:light; background:var(--paper); }
 body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--font-latin),system-ui,sans-serif; font-size:var(--text-md); line-height:1.5; }
 :lang(ar) { font-family:var(--font-arabic),system-ui,sans-serif; line-height:1.7; }
-.offline-page { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:var(--s6); max-inline-size:560px; min-block-size:100dvh; margin-inline:auto; padding-block:max(var(--s6),env(safe-area-inset-top)) max(var(--s6),env(safe-area-inset-bottom)); padding-inline:max(var(--s6),env(safe-area-inset-left)) max(var(--s6),env(safe-area-inset-right)); }
+.offline-page { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:var(--s6); max-inline-size:560px; min-block-size:100dvh; margin-inline:auto; padding-block:max(var(--s6),env(safe-area-inset-top)) max(var(--s6),env(safe-area-inset-bottom)); padding-inline:max(var(--s6),env(safe-area-inset-left)) max(var(--s6),env(safe-area-inset-right)); }
+.offline-page img { border-radius:var(--radius); }
 [dir=rtl] .offline-page { padding-inline:max(var(--s6),env(safe-area-inset-right)) max(var(--s6),env(safe-area-inset-left)); }
-h1,p { margin:0; } h1 { font-size:var(--text-xl); font-weight:400; }
-button { font:inherit; min-block-size:var(--touch); min-inline-size:var(--touch); padding:var(--s3) var(--s6); color:var(--paper); background:var(--primary); border:0; border-radius:var(--radius); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+h1,p { margin:0; } h1 { font-size:var(--text-xl); font-weight:600; }
+button { font:inherit; font-weight:600; min-block-size:var(--touch); min-inline-size:var(--touch); padding:var(--s3) var(--s4); color:var(--paper); background:var(--primary); border:0; border-radius:var(--radius); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 button:disabled { background:var(--muted); cursor:default; }
 button:focus-visible { outline:2px solid var(--primary); outline-offset:var(--s1); }
 [role=alert] { font-size:var(--text-sm); color:var(--danger); }
