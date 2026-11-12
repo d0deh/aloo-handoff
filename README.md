@@ -4,7 +4,7 @@ A shared-phone voice translation test app: two people face each other, with one 
 
 ## Status
 
-All Critical and Should-fix findings from the review are implemented locally with regression coverage. The redesigned UI and local checks are documented in [acceptance](docs/acceptance.md) and [run report](docs/run-report.md). No push or deployment was made. Existing hosted builds do not include these changes. During harness development, a test import accidentally entered live mode: four Gemini attempts are recorded, with additional interrupted attempts possible. See the [incident record](docs/live-check-incident.md). Corrected tests and the final fixture run block external calls; authorized live acceptance and real-phone acceptance remain pending.
+All Critical and Should-fix findings from the review are implemented locally with regression coverage. The redesigned UI and local checks are documented in [acceptance](docs/acceptance.md) and [run report](docs/run-report.md). No push or deployment was made. Existing hosted builds do not include these changes. During harness development, a test import accidentally entered live mode: four Gemini attempts are recorded, with additional interrupted attempts possible. See the [incident record](docs/live-check-incident.md). Corrected fixture tests block external calls. The later authorized Gemini run accepted setup in four sessions but failed the translation checks; see the [live results](docs/live-check.md). Translation acceptance and real-phone acceptance remain pending.
 
 OpenAI is the default; change the AI provider only on `/debug`. Exact models remain `gpt-realtime-translate` and `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic, Urdu, Turkish or Bengali, so two-way selectors omit those languages for OpenAI. Choose Gemini for Arabic pairs. No model substitution occurs. Fresh settings use English/Mandarin with an Arabic interface. `APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name definition.
 
@@ -76,7 +76,7 @@ Only run the unflagged command when live traffic is intended. It reads ignored `
 
 The report records setup acknowledgement, exact sanitized request shapes, caption/audio arrival, literal returned language codes and first-audio timing. Known schema rejections can try the guide alternatives; access/network failures do not. No provider transcripts, audio or credentials are saved. Fixture success never selects a new production protocol. OpenAI output quiet is not a completion event; results have a bounded drain and later output is discarded by Stop.
 
-Regenerate speech with `powershell -File scripts/generate-speech.ps1`. This PC only has English voices, so committed Arabic/Mandarin source files contain explicitly labeled English fallback speech. That cannot establish native-language detection or quality. The [speech manifest](tests/fixtures/speech/manifest.json), [fixture report](docs/live-check.md) and [native plan](docs/native-plan.md) explain the remaining checks.
+Regenerate speech with `powershell -File scripts/generate-speech.ps1`. This PC only has English voices, so committed Arabic/Mandarin source files contain explicitly labeled English fallback speech. That cannot establish native-language detection or quality. The [speech manifest](tests/fixtures/speech/manifest.json), [latest live report](docs/live-check.md) and [native plan](docs/native-plan.md) explain the remaining checks.
 
 ## Outstanding acceptance
 

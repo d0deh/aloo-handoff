@@ -31,3 +31,9 @@ After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit
 - [x] Current official docs; native-plan under60 lines with TWA/wrapper/RN requirements and recommendation.
 - [x] README/AGENTS/acceptance current; dated report section under60 lines with milestone item status/commits and ordered owner steps ending phone install.
 - [x] Milestone five checks passed (146 unit/36 E2E); final delivery repeats all five after the commit-hash report update. Incident disclosed; no authorized live/phone acceptance claimed.
+
+## Authorized Gemini live follow-up — 12 November 2026
+The owner's latest instruction explicitly authorizes a real Gemini live-check invocation, overriding the earlier fixture-only constraint for this follow-up. OpenAI was deliberately disabled.
+- [x] npm run live:check completed with four Gemini attempts, all setup accepted, exit 1; no schema rejection or alternate shape.
+- [x] docs/live-check.md records two English-to-target no-output timeouts and two English-fallback reverse directions; only en codes observed. Translation/native-input acceptance remains pending.
+- [x] Key remains ignored/untracked and absent from the sanitized report; no provider code, push or deployment change.

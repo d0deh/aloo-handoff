@@ -90,3 +90,11 @@ Needs the owner:
 4. Authorize a separate push/deployment to HTTPS; test real Safari/Chrome permission, Pause/Resume, rotated RTL, echo/loudness, interruptions and Wake Lock.
 5. iPhone: open the new HTTPS link in Safari, Share (possibly inside the page menu), Add to Home Screen, keep Open as Web App enabled if shown, then Add; launch its icon.
 6. Android: open the new link in Chrome; use Install app when offered, or Chrome menu → Add to home screen → Install; launch its icon.
+
+## Authorized Gemini live check — 12 November 2026
+- Owner explicitly authorized npm run live:check for Gemini. One invocation completed around 07:36 local time (UTC+03:00); OpenAI deliberately disabled. Four of twelve allowed attempts used; exit 1.
+- Production token constraints and socket setup accepted in all four sessions. No schema rejection, alternative shape or provider-code change.
+- English→Arabic and English→Mandarin produced no captions/audio before drain timeout. Nominal Arabic/Mandarin→English inputs are actually English fallback speech and remain inconclusive.
+- One fallback direction yielded source text/audio at 3007 ms with literal en/en codes, without translated text. This is not Arabic/Mandarin translation-latency acceptance; no Mandarin code observed.
+- Full sanitized request shapes/results saved in docs/live-check.md. Key was never printed, remains ignored/untracked, and was checked absent from the report. No push/deploy.
+- Local verification passed: production build, lint, typecheck, 146 unit tests and 36 Chromium E2E tests. These passing checks do not change the live-check exit 1 result.

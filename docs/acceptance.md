@@ -18,7 +18,7 @@ Production build, ESLint, strict TypeScript, **146 unit/regression tests (20 fil
 | Offline/updates | Six allowlisted shell assets only; no API/audio/transcript/live-page caching. Workers wait for old clients and never reload a conversation. First-ever offline access is unsupported. |
 | Launch/security | Localized metadata, public sitemap/robots, private-state noindex, bilingual terms/privacy, server-only guards and hashed anonymous safety identifier. Exact-endpoint CSP retains static inline bootstrap, excludes production eval. Fixture conversation has zero CSP/console/page errors. |
 | Async recovery | Twenty-second credential deadline; access/start/resume/reconnect, install, copy-link, offline and worker retries have pending/error paths. Optional Wake Lock denial is nonfatal. |
-| Harness | Actual mint/protocol code, local authenticated socket tests, six fixture directions/probes, twelve-attempt cap, missing-key skips, schema-only alternatives, wire-code distinction, redaction and bounded drain. Guarded command passes; [report](live-check.md) is fixture-only. |
+| Harness | Actual mint/protocol code, local authenticated socket tests, six fixture directions/probes, twelve-attempt cap, missing-key skips, schema-only alternatives, wire-code distinction, redaction and bounded drain. Guarded fixture command passes. The later authorized Gemini [live report](live-check.md) accepts setup in four sessions but records two no-output timeouts and two inconclusive fallback directions. |
 | Native path | [33-line plan](native-plan.md) checked against official docs; no project/account/service created. |
 
 ## Visual review
@@ -31,7 +31,7 @@ Start stays above the phone fold; instructions/documents may scroll. No horizont
 
 - Check Gemini usage/billing around the accidental 07:17 local run before further traffic. The incident is not a successful live test.
 - Verify access settings/provider billing limits securely; use Redis for shared enforcement. Run the unflagged harness only when live traffic is intended.
-- Install Arabic/Mandarin voices and regenerate samples. English fallback cannot settle Mandarin source-code normalization (zh-* versus cmn-*), native recognition or dialect quality. Gemini setup alternatives/translation still need authorized reproducible checks.
+- Install Arabic/Mandarin voices and regenerate samples. English fallback cannot settle Mandarin source-code normalization (zh-* versus cmn-*), native recognition or dialect quality. The current Gemini setup was accepted in the authorized run; alternatives were not needed. Translation output and native-language recognition still require successful checks.
 - Test real Safari/Chrome microphone grant/denial, Pause indicator release, Resume activation, loudness/routes, interruptions, echo, late output, mute/replay, backgrounding/Wake Lock, safe areas and rotated joined Arabic. Then test installed launch/update/offline behavior.
 - Authorize a separate push/deployment before assessing this revision from an HTTPS link. Store distribution follows the native plan only if needed.
 

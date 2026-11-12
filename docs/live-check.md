@@ -1,10 +1,14 @@
-# Live check
+# Live check — authorized Gemini run, 12 November 2026
 
-Mode: **fixture**. Sessions attempted: 6/12.
+Mode: **live**. Sessions attempted: 4/12.
 
-No live provider call was made by this fixture invocation. These are protocol fixture results, not model quality, latency, setup acceptance, or Mandarin detection evidence. The earlier unintended test invocation is documented separately in [the incident record](live-check-incident.md).
+Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.
 
-Both live providers were skipped. Fixture credentials are synthetic; no environment file or real key was used by the explicit --fixture command.
+Command: npm run live:check. Gemini live traffic was explicitly authorized by the owner. OpenAI was deliberately disabled for this invocation. The run finished around 07:36 local time (UTC+03:00) with exit code **1**.
+
+Gemini accepted the production token constraints and socket setup in all four sessions. English→Arabic and English→Mandarin returned no captions or audio within the bounded drain window. The reverse tests used English fallback speech and remain inconclusive. No schema rejection occurred, so no alternative shape was attempted and no provider code changed.
+
+Only en language codes were observed. The 3007 ms audio observation is from English fallback input, not successful Arabic/Mandarin translation latency. Mandarin source-code normalization remains unverified.
 Budget reached: no.
 
 The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.
@@ -17,12 +21,10 @@ Arabic/Mandarin samples made with a fallback English voice do not establish Arab
 
 | # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |
 |---|---|---|---|---|---|---|---|
-| 1 | openai en→zh | production / production | true | true / true | true / 204 | — / — | output_quiet |
-| 2 | openai zh→en | production / production | true | true / true | true / 201 | — / — | output_quiet |
-| 3 | gemini en→ar | production / production | true | true / true | true / 0 | en / ar | turn_complete |
-| 4 | gemini ar→en | production / production | true | true / true | true / 1 | ar / en | turn_complete |
-| 5 | gemini en→zh probe | production / production | true | true / true | true / 1 | en / zh-Hans | turn_complete |
-| 6 | gemini zh→en probe | production / production | true | true / true | true / 1 | zh-CN / en | turn_complete |
+| 1 | gemini en→ar | production / production | true | false / false | false / — | — / — | drain_timeout |
+| 2 | gemini ar→en | production / production | true | true / false | true / 3007 | en / en | inconclusive_same_language_fallback |
+| 3 | gemini en→zh probe | production / production | true | false / false | false / — | — / — | drain_timeout |
+| 4 | gemini zh→en probe | production / production | true | false / false | false / — | — / — | inconclusive_same_language_fallback |
 
 ## Configuration and sanitized errors
 
@@ -38,31 +40,53 @@ Provider free-text errors are omitted because they may echo credentials or speec
     "fallback": false,
     "file": "en.wav"
   },
-  "configuredTarget": "zh",
+  "configuredTarget": "ar",
   "credentialRequest": {
-    "expires_after": {
-      "anchor": "created_at",
-      "seconds": 60
-    },
-    "session": {
-      "model": "gpt-realtime-translate",
-      "audio": {
-        "input": {
-          "transcription": {
-            "model": "gpt-realtime-whisper"
-          },
-          "noise_reduction": {
-            "type": "near_field"
-          }
-        },
-        "output": {
-          "language": "zh"
+    "uses": 1,
+    "expireTime": "2026-11-12T05:05:23.255Z",
+    "newSessionExpireTime": "2026-11-12T04:36:23.255Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
         }
-      }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
     }
   },
-  "setupMessage": null,
-  "errors": []
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "ar",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
+  "errors": [
+    {
+      "stage": "stream",
+      "code": "drain_timeout",
+      "fields": [],
+      "schemaRejection": false,
+      "message": "[omitted: provider free text]"
+    }
+  ]
 }
 ```
 
@@ -71,35 +95,49 @@ Provider free-text errors are omitted because they may echo credentials or speec
 ```json
 {
   "sample": {
-    "requestedLanguage": "zh",
+    "requestedLanguage": "ar",
     "spokenLanguage": "en",
     "fallback": true,
-    "file": "zh.wav"
+    "file": "ar.wav"
   },
   "configuredTarget": "en",
   "credentialRequest": {
-    "expires_after": {
-      "anchor": "created_at",
-      "seconds": 60
-    },
-    "session": {
-      "model": "gpt-realtime-translate",
-      "audio": {
-        "input": {
-          "transcription": {
-            "model": "gpt-realtime-whisper"
-          },
-          "noise_reduction": {
-            "type": "near_field"
-          }
-        },
-        "output": {
-          "language": "en"
+    "uses": 1,
+    "expireTime": "2026-11-12T05:05:38.939Z",
+    "newSessionExpireTime": "2026-11-12T04:36:38.939Z",
+    "bidiGenerateContentSetup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
         }
-      }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
     }
   },
-  "setupMessage": null,
+  "setupMessage": {
+    "setup": {
+      "model": "models/gemini-3.5-live-translate-preview",
+      "generationConfig": {
+        "responseModalities": [
+          "AUDIO"
+        ],
+        "translationConfig": {
+          "targetLanguageCode": "en",
+          "echoTargetLanguage": false
+        }
+      },
+      "inputAudioTranscription": {},
+      "outputAudioTranscription": {},
+      "sessionResumption": {}
+    }
+  },
   "errors": []
 }
 ```
@@ -114,11 +152,11 @@ Provider free-text errors are omitted because they may echo credentials or speec
     "fallback": false,
     "file": "en.wav"
   },
-  "configuredTarget": "ar",
+  "configuredTarget": "zh-Hans",
   "credentialRequest": {
     "uses": 1,
-    "expireTime": "2026-11-12T04:53:09.803Z",
-    "newSessionExpireTime": "2026-11-12T04:24:09.803Z",
+    "expireTime": "2026-11-12T05:05:55.509Z",
+    "newSessionExpireTime": "2026-11-12T04:36:55.509Z",
     "bidiGenerateContentSetup": {
       "model": "models/gemini-3.5-live-translate-preview",
       "generationConfig": {
@@ -126,7 +164,7 @@ Provider free-text errors are omitted because they may echo credentials or speec
           "AUDIO"
         ],
         "translationConfig": {
-          "targetLanguageCode": "ar",
+          "targetLanguageCode": "zh-Hans",
           "echoTargetLanguage": false
         }
       },
@@ -143,7 +181,7 @@ Provider free-text errors are omitted because they may echo credentials or speec
           "AUDIO"
         ],
         "translationConfig": {
-          "targetLanguageCode": "ar",
+          "targetLanguageCode": "zh-Hans",
           "echoTargetLanguage": false
         }
       },
@@ -152,115 +190,19 @@ Provider free-text errors are omitted because they may echo credentials or speec
       "sessionResumption": {}
     }
   },
-  "errors": []
+  "errors": [
+    {
+      "stage": "stream",
+      "code": "drain_timeout",
+      "fields": [],
+      "schemaRejection": false,
+      "message": "[omitted: provider free text]"
+    }
+  ]
 }
 ```
 
 ### Attempt 4
-
-```json
-{
-  "sample": {
-    "requestedLanguage": "ar",
-    "spokenLanguage": "en",
-    "fallback": true,
-    "file": "ar.wav"
-  },
-  "configuredTarget": "en",
-  "credentialRequest": {
-    "uses": 1,
-    "expireTime": "2026-11-12T04:53:09.928Z",
-    "newSessionExpireTime": "2026-11-12T04:24:09.928Z",
-    "bidiGenerateContentSetup": {
-      "model": "models/gemini-3.5-live-translate-preview",
-      "generationConfig": {
-        "responseModalities": [
-          "AUDIO"
-        ],
-        "translationConfig": {
-          "targetLanguageCode": "en",
-          "echoTargetLanguage": false
-        }
-      },
-      "inputAudioTranscription": {},
-      "outputAudioTranscription": {},
-      "sessionResumption": {}
-    }
-  },
-  "setupMessage": {
-    "setup": {
-      "model": "models/gemini-3.5-live-translate-preview",
-      "generationConfig": {
-        "responseModalities": [
-          "AUDIO"
-        ],
-        "translationConfig": {
-          "targetLanguageCode": "en",
-          "echoTargetLanguage": false
-        }
-      },
-      "inputAudioTranscription": {},
-      "outputAudioTranscription": {},
-      "sessionResumption": {}
-    }
-  },
-  "errors": []
-}
-```
-
-### Attempt 5
-
-```json
-{
-  "sample": {
-    "requestedLanguage": "en",
-    "spokenLanguage": "en",
-    "fallback": false,
-    "file": "en.wav"
-  },
-  "configuredTarget": "zh-Hans",
-  "credentialRequest": {
-    "uses": 1,
-    "expireTime": "2026-11-12T04:53:10.052Z",
-    "newSessionExpireTime": "2026-11-12T04:24:10.052Z",
-    "bidiGenerateContentSetup": {
-      "model": "models/gemini-3.5-live-translate-preview",
-      "generationConfig": {
-        "responseModalities": [
-          "AUDIO"
-        ],
-        "translationConfig": {
-          "targetLanguageCode": "zh-Hans",
-          "echoTargetLanguage": false
-        }
-      },
-      "inputAudioTranscription": {},
-      "outputAudioTranscription": {},
-      "sessionResumption": {}
-    }
-  },
-  "setupMessage": {
-    "setup": {
-      "model": "models/gemini-3.5-live-translate-preview",
-      "generationConfig": {
-        "responseModalities": [
-          "AUDIO"
-        ],
-        "translationConfig": {
-          "targetLanguageCode": "zh-Hans",
-          "echoTargetLanguage": false
-        }
-      },
-      "inputAudioTranscription": {},
-      "outputAudioTranscription": {},
-      "sessionResumption": {}
-    }
-  },
-  "errors": []
-}
-```
-
-### Attempt 6
 
 ```json
 {
@@ -273,8 +215,8 @@ Provider free-text errors are omitted because they may echo credentials or speec
   "configuredTarget": "en",
   "credentialRequest": {
     "uses": 1,
-    "expireTime": "2026-11-12T04:53:10.177Z",
-    "newSessionExpireTime": "2026-11-12T04:24:10.177Z",
+    "expireTime": "2026-11-12T05:06:11.183Z",
+    "newSessionExpireTime": "2026-11-12T04:37:11.183Z",
     "bidiGenerateContentSetup": {
       "model": "models/gemini-3.5-live-translate-preview",
       "generationConfig": {
@@ -314,7 +256,6 @@ Provider free-text errors are omitted because they may echo credentials or speec
 
 ## Still needs live evidence
 
-- Gemini production setup versus the guide alternatives remains unverified. No production protocol was changed on fixture evidence.
-- Actual returned Mandarin codes, native Arabic/Mandarin source recognition, model access, and real translation latency remain pending.
+- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.
 
 The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).
