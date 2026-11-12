@@ -1,4 +1,5 @@
 import { appendFile, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { mintCredentials } from '../src/server/session';
 import { OpenAIProvider, OpenAIPcmTransport } from '../src/providers/openai';
@@ -6,12 +7,14 @@ import { GeminiProvider } from '../src/providers/gemini';
 import { encodePcm16 } from '../src/providers/pcm';
 import type { AudioFrame, Language, ProviderId, SocketTransport, TranslationProvider } from '../src/providers/types';
 import { NodeSocketTransport } from './node-socket';
-import { readSpeechSample } from './speech';
+import { parsePcmWav, readSpeechSample } from './speech';
 import { acquireTaskLease, type TaskLease, type BudgetStatus } from './live-budget';
 
 type ObjectValue = Record<string, unknown>;
 export type Direction = { provider: ProviderId; source: Language; target: Language; probe?: boolean };
-export type SetupVariant = { token: 'production' | 'guide-rest'; socket: 'production' | 'guide-transcripts' };
+export type SetupVariant = { token: 'production' | 'guide-rest'; socket: 'production' | 'guide-transcripts'; echoTargetLanguage?: boolean; omitSessionResumption?: boolean; omitTokenSetup?: boolean };
+export type Experiment = 'long-speech' | 'trailing-silence' | 'continuous-silence' | 'wait-30' | 'target-control' | 'echo' | 'no-resumption' | 'guide-transcripts' | 'guide-rest' | 'unlocked-token';
+const experiments: Experiment[] = ['long-speech','trailing-silence','continuous-silence','wait-30','target-control','echo','no-resumption','guide-transcripts','guide-rest','unlocked-token'];
 export type AttemptContext = Direction & { attempt: number; variant: SetupVariant };
 export type Speech = { frame: AudioFrame; sample: { requestedLanguage: string; spokenLanguage: string; fallback: boolean; file: string } };
 export type SafeError = { stage: string; code?: string | number; status?: string; fields: string[]; schemaRejection: boolean; message?: string };
@@ -22,8 +25,11 @@ export type AttemptResult = AttemptContext & {
   sourceTranscript: boolean; translatedTranscript: boolean; translatedAudio: boolean;
   sourceCodes: string[]; translatedCodes: string[]; configuredTarget: string;
   firstAudioMs: number | null; completion: string; errors: SafeError[];
+  audioOutput: { frameCount: number; durationMs: number; nonSilentFrameCount: number; exactZeroFrameCount: number; firstNonSilentAudioMs: number | null; lastNonSilentAudioAtMs: number | null; lastNonZeroAtMs: number | null; maxRms: number; peak: number };
   sample: Omit<Speech['sample'], 'file'> & { file: string };
   taskSession?: number;
+  experiment: Experiment | 'baseline';
+  inputPattern: { sampleDurationMs: number; speechSentMs: number; silenceSentMs: number; speechStartedAtMs?: number; speechEndedAtMs?: number; endInputAtMs?: number; endInput: 'sent' | 'omitted'; drainLimitMs: number; drainElapsedMs: number; chunkMs: number; paceMs: number };
   diagnostics?: { messages: MessageDiagnostic[]; closes: CloseDiagnostic[]; clientClosedAtMs?: number };
 };
 export type CheckReport = {
@@ -40,6 +46,8 @@ export type CheckOptions = {
   directions?: Direction[];
   sessionLimit?: number;
   diagnostic?: string;
+  experiment?: Experiment;
+  longSpeech?: () => Speech;
   taskLease?: TaskLease;
   timings?: Partial<{ setup: number; drain: number; quiet: number; pace: number; sampleLimit: number }>;
 };
@@ -113,15 +121,24 @@ export function sanitizeError(value: unknown, stage: string, secrets: string[] =
     ...(typeof payload.message === 'string' ? { message: '[omitted: provider free text]' } : {}) };
 }
 
-/** Diagnostic transformations live outside production. They are attempted only after schema rejection. */
+/** Explicit diagnostic transformations stay outside production; live calls never automatically retry. */
 export function alternativeSetup(setup: ObjectValue, variant: SetupVariant): ObjectValue {
-  if (variant.socket !== 'guide-transcripts') return setup;
-  const { inputAudioTranscription, outputAudioTranscription, ...rest } = setup;
-  return { ...rest, generationConfig: { ...object(setup.generationConfig), inputAudioTranscription, outputAudioTranscription } };
+  let configured = setup;
+  if (variant.echoTargetLanguage !== undefined) configured = { ...configured, generationConfig: { ...object(configured.generationConfig),
+    translationConfig: { ...object(object(configured.generationConfig)?.translationConfig), echoTargetLanguage: variant.echoTargetLanguage } } };
+  if (variant.omitSessionResumption) {
+    const { sessionResumption: _discarded, ...rest } = configured; void _discarded; configured = rest;
+  }
+  if (variant.socket !== 'guide-transcripts') return configured;
+  const { inputAudioTranscription, outputAudioTranscription, ...rest } = configured;
+  return { ...rest, generationConfig: { ...object(configured.generationConfig), inputAudioTranscription, outputAudioTranscription } };
 }
 export function alternativeToken(body: ObjectValue, variant: SetupVariant): ObjectValue {
   const setup = object(body.bidiGenerateContentSetup);
   if (!setup) return body;
+  if (variant.omitTokenSetup) {
+    const { bidiGenerateContentSetup: _discarded, ...rest } = body; void _discarded; return rest;
+  }
   const transformed = alternativeSetup(setup, variant);
   if (variant.token === 'production') return { ...body, bidiGenerateContentSetup: transformed };
   const { bidiGenerateContentSetup: _discarded, ...rest } = body;
@@ -138,9 +155,12 @@ async function bounded<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 async function runAttempt(context: AttemptContext, key: string, options: CheckOptions): Promise<AttemptResult> {
   const timing = { setup: 15_000, drain: 12_000, quiet: 1_000, pace: 100, sampleLimit: 20_000, ...options.timings };
+  if (options.experiment === 'wait-30') timing.drain = 30_000;
   const result: AttemptResult = { ...context, setupAccepted: false, sourceTranscript: false, translatedTranscript: false, translatedAudio: false,
     sourceCodes: [], translatedCodes: [], configuredTarget: context.provider === 'gemini' && context.target === 'zh' ? 'zh-Hans' : context.target,
-    firstAudioMs: null, completion: 'not_started', errors: [], sample: { requestedLanguage: context.source, spokenLanguage: 'unknown', fallback: true, file: '' },
+    firstAudioMs: null, completion: 'not_started', errors: [], sample: { requestedLanguage: context.source, spokenLanguage: 'unknown', fallback: true, file: '' }, experiment: options.experiment ?? 'baseline',
+    audioOutput: { frameCount: 0, durationMs: 0, nonSilentFrameCount: 0, exactZeroFrameCount: 0, firstNonSilentAudioMs: null, lastNonSilentAudioAtMs: null, lastNonZeroAtMs: null, maxRms: 0, peak: 0 },
+    inputPattern: { sampleDurationMs: 0, speechSentMs: 0, silenceSentMs: 0, endInput: 'omitted', drainLimitMs: timing.drain, drainElapsedMs: 0, chunkMs: 100, paceMs: timing.pace },
     ...(options.diagnostic ? { diagnostics: { messages: [], closes: [] } } : {}) };
   const startedAt = Date.now();
   let sequence = 0;
@@ -157,10 +177,12 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     if (typeof value === 'string' && /^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,3}$/.test(value) && !secrets.includes(value) && !target.includes(value)) target.push(value);
   };
   try {
-    const speech = options.speech(context.source);
+    const speech = options.experiment === 'long-speech' ? options.longSpeech?.() : options.speech(context.source);
+    if (!speech) throw new Error('sample_missing');
     result.sample = { requestedLanguage: speech.sample.requestedLanguage, spokenLanguage: speech.sample.spokenLanguage, fallback: speech.sample.fallback, file: speech.sample.file };
     const frame = speech.frame;
     if (!frame.samples.length || !Number.isFinite(frame.sampleRate) || frame.sampleRate < 8000 || frame.sampleRate > 96000) throw new Error('sample_invalid');
+    result.inputPattern.sampleDurationMs = frame.samples.length / frame.sampleRate * 1000;
     const observingFetch: typeof fetch = async (url, init) => {
       const original = JSON.parse(String(init?.body)) as ObjectValue;
       const body = context.provider === 'gemini' ? alternativeToken(original, context.variant) : original;
@@ -217,10 +239,23 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     provider = context.provider === 'openai' ? new OpenAIProvider(new OpenAIPcmTransport(observed)) : new GeminiProvider(observed, timing.setup);
     provider.onSourceText(() => { if (inputStarted !== undefined) result.sourceTranscript = true; });
     provider.onTranslatedText(() => { if (inputStarted !== undefined) result.translatedTranscript = true; });
-    provider.onTranslatedAudio(() => {
+    provider.onTranslatedAudio(frame => {
       if (inputStarted === undefined) return;
       result.translatedAudio = true; lastAudio = Date.now();
       if (result.firstAudioMs === null) result.firstAudioMs = Math.max(0, lastAudio - inputStarted);
+      const output = result.audioOutput;
+      output.frameCount++; output.durationMs += frame.samples.length / frame.sampleRate * 1000;
+      let sumSquares = 0; let peak = 0;
+      for (const sample of frame.samples) { sumSquares += sample*sample; peak = Math.max(peak,Math.abs(sample)); }
+      const rms = frame.samples.length ? Math.sqrt(sumSquares/frame.samples.length) : 0;
+      output.maxRms = Math.max(output.maxRms,rms); output.peak = Math.max(output.peak,peak);
+      if (peak === 0) output.exactZeroFrameCount++;
+      else output.lastNonZeroAtMs = lastAudio-startedAt;
+      if (rms > 0.001) {
+        output.nonSilentFrameCount++;
+        output.firstNonSilentAudioMs ??= Math.max(0,lastAudio-inputStarted);
+        output.lastNonSilentAudioAtMs = lastAudio-startedAt;
+      }
     });
     provider.onTurnEnd(() => { if (inputStarted !== undefined) turnComplete = true; });
     provider.onError(code => addError(new Error(code), 'provider'));
@@ -230,20 +265,42 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     if (!result.setupAccepted) { if (!failed) addError(new Error('setup_timeout'), 'setup'); result.completion = 'setup_failed'; return result; }
     if (failed) { result.completion = 'setup_failed'; return result; }
     inputStarted = Date.now();
+    result.inputPattern.speechStartedAtMs = inputStarted-startedAt;
     const chunkSize = Math.round(frame.sampleRate / 10);
     const limit = Math.min(frame.samples.length, Math.round(frame.sampleRate * timing.sampleLimit / 1000));
     for (let offset = 0; offset < limit && !failed; offset += chunkSize) {
       provider.sendAudio({ sampleRate: frame.sampleRate, samples: frame.samples.subarray(offset, Math.min(offset + chunkSize, limit)) });
+      result.inputPattern.speechSentMs += Math.min(chunkSize, limit-offset) / frame.sampleRate * 1000;
       await pause(timing.pace);
     }
-    provider.endInput();
-    const deadline = Date.now() + timing.drain;
+    result.inputPattern.speechEndedAtMs = Date.now()-startedAt;
+    const sendSilence = () => {
+      provider!.sendAudio({ sampleRate: frame.sampleRate, samples: new Float32Array(chunkSize) });
+      result.inputPattern.silenceSentMs += 100;
+    };
+    if (options.experiment === 'trailing-silence') {
+      for (let index=0; index<20 && !failed; index++) { sendSilence(); await pause(timing.pace); }
+    }
+    if (options.experiment !== 'continuous-silence' && !failed) {
+      provider.endInput(); result.inputPattern.endInput = 'sent'; result.inputPattern.endInputAtMs = Date.now()-startedAt;
+    }
+    const drainStarted = Date.now();
+    const deadline = drainStarted + timing.drain;
+    let observedCompletion: 'turn_complete' | 'output_quiet' | undefined;
     while (!failed && Date.now() < deadline) {
-      if (result.sourceTranscript && result.translatedTranscript && result.translatedAudio && (turnComplete || Date.now() - lastAudio >= timing.quiet)) {
-        result.completion = turnComplete ? 'turn_complete' : 'output_quiet';
-        return result;
+      if (result.sourceTranscript && result.translatedTranscript && result.audioOutput.nonSilentFrameCount > 0 && (turnComplete || Date.now() - lastAudio >= timing.quiet)) {
+        observedCompletion = turnComplete ? 'turn_complete' : 'output_quiet';
+        if (options.experiment !== 'continuous-silence') {
+          result.completion = observedCompletion; result.inputPattern.drainElapsedMs = Date.now()-drainStarted; return result;
+        }
       }
-      await pause(20);
+      if (options.experiment === 'continuous-silence') { sendSilence(); await pause(Math.min(timing.pace, Math.max(0, deadline-Date.now()))); }
+      else await pause(20);
+    }
+    result.inputPattern.drainElapsedMs = Date.now()-drainStarted;
+    if (!failed && observedCompletion) { result.completion = observedCompletion; return result; }
+    if (!failed && result.sourceTranscript && result.translatedTranscript && result.audioOutput.nonSilentFrameCount > 0) {
+      result.completion = 'output_observed_at_deadline'; return result;
     }
     const sameLanguageFallback = speech.sample.fallback && speech.sample.spokenLanguage === context.target;
     result.completion = failed ? 'stream_failed' : sameLanguageFallback ? 'inconclusive_same_language_fallback' : 'drain_timeout';
@@ -266,6 +323,11 @@ export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> 
   if (!options.fixture && !options.taskLease) throw new Error('task_budget_required');
   if (!options.fixture && options.directions?.some(direction => direction.provider !== 'gemini')) throw new Error('task_provider_not_authorized');
   if (options.diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(options.diagnostic) || options.directions?.length !== 1 || options.directions[0].provider !== 'gemini')) throw new Error('invalid_diagnostic');
+  if (options.experiment) {
+    const direction = options.directions?.[0];
+    if (!options.diagnostic || !experiments.includes(options.experiment) || direction?.source !== 'en' ||
+      (options.experiment === 'target-control' ? direction.target !== 'es' && direction.target !== 'fr' : direction.target !== 'ar')) throw new Error('invalid_experiment');
+  }
   const limit = options.diagnostic ? 1 : options.sessionLimit ?? 12;
   if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new Error('session_limit');
   const report: CheckReport = { mode: options.fixture ? 'fixture' : 'live', attempts: [], skipped: [], sessions: 0, limit, budgetReached: false,
@@ -274,6 +336,11 @@ export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> 
     const key = options.keys[direction.provider];
     if (!key) { if (!report.skipped.includes(direction.provider)) report.skipped.push(direction.provider); continue; }
     let variant: SetupVariant = { token: 'production', socket: 'production' };
+    if (options.experiment === 'echo') variant.echoTargetLanguage = true;
+    if (options.experiment === 'no-resumption') variant.omitSessionResumption = true;
+    if (options.experiment === 'guide-transcripts') variant.socket = 'guide-transcripts';
+    if (options.experiment === 'guide-rest') variant.token = 'guide-rest';
+    if (options.experiment === 'unlocked-token') variant.omitTokenSetup = true;
     while (true) {
       if (!options.fixture && options.taskLease!.status().remaining === 0) { report.budgetReached = true; break; }
       if (report.sessions >= limit) { report.budgetReached = true; break; }
@@ -337,13 +404,14 @@ export function renderReport(report: CheckReport): string {
     ...(report.taskBudget ? [`Task budget: ${report.taskBudget.used}/${report.taskBudget.limit} consumed; ${report.taskBudget.remaining} remain. No automatic live retry.`, ''] : []),
     'The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.', '',
     'Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.', '',
+    'Audio metrics contain numbers only. Non-silent frames have RMS above 0.001; first non-silent latency is measured from sample input and last non-silent time from attempt start. output_observed_at_deadline means source/translated captions and non-silent output arrived, but full completion was not confirmed before the bound.', '',
     'Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.', '',
     '## Attempts', '', '| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |', '|---|---|---|---|---|---|---|---|'];
-  for (const attempt of report.attempts) lines.push(`| ${attempt.attempt} | ${attempt.provider} ${attempt.source}→${attempt.target}${attempt.probe ? ' probe' : ''} | ${attempt.variant.token} / ${attempt.variant.socket} | ${attempt.setupAccepted} | ${attempt.sourceTranscript} / ${attempt.translatedTranscript} | ${attempt.translatedAudio} / ${attempt.firstAudioMs ?? '—'} | ${attempt.sourceCodes.join(',') || '—'} / ${attempt.translatedCodes.join(',') || '—'} | ${attempt.completion} |`);
+  for (const attempt of report.attempts) lines.push(`| ${attempt.attempt} | ${attempt.provider} ${attempt.source}→${attempt.target}${attempt.probe ? ' probe' : ''} | ${attempt.experiment}; ${attempt.variant.token} / ${attempt.variant.socket} | ${attempt.setupAccepted} | ${attempt.sourceTranscript} / ${attempt.translatedTranscript} | ${attempt.translatedAudio} / ${attempt.firstAudioMs ?? '—'} | ${attempt.sourceCodes.join(',') || '—'} / ${attempt.translatedCodes.join(',') || '—'} | ${attempt.completion} |`);
   lines.push('', '## Configuration and sanitized errors', '', 'Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained. No audio or transcripts are saved.', '');
   for (const attempt of report.attempts) {
     lines.push(`### Attempt ${attempt.attempt}`, '', '```json', JSON.stringify({ sample: attempt.sample, configuredTarget: attempt.configuredTarget,
-      taskSession: attempt.taskSession, credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors,
+      taskSession: attempt.taskSession, experiment: attempt.experiment, inputPattern: attempt.inputPattern, audioOutput: attempt.audioOutput, credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors,
       ...(attempt.diagnostics ? { diagnostics: attempt.diagnostics } : {}) }, null, 2), '```', '');
   }
   lines.push('## Still needs live evidence', '', report.mode === 'fixture'
@@ -364,14 +432,15 @@ export function checkFailed(report: CheckReport): boolean {
   const finalDirections = new Map<string, AttemptResult>();
   for (const attempt of report.attempts) finalDirections.set(`${attempt.provider}/${attempt.source}/${attempt.target}/${!!attempt.probe}`, attempt);
   return report.budgetReached || [...finalDirections.values()].some(attempt => !attempt.setupAccepted || attempt.errors.length > 0 ||
-    (attempt.completion !== 'inconclusive_same_language_fallback' && (!attempt.sourceTranscript || !attempt.translatedTranscript || !attempt.translatedAudio)));
+    (attempt.completion !== 'inconclusive_same_language_fallback' && (!attempt.sourceTranscript || !attempt.translatedTranscript || attempt.audioOutput.nonSilentFrameCount === 0)));
 }
 
-export async function main({ fixture, reportPath, diagnostic, source, target }: { fixture: boolean; reportPath?: string; diagnostic?: string; source?: string; target?: string }): Promise<void> {
+export async function main({ fixture, reportPath, diagnostic, source, target, experiment }: { fixture: boolean; reportPath?: string; diagnostic?: string; source?: string; target?: string; experiment?: string }): Promise<void> {
   let lease: TaskLease | undefined;
   try {
     const languages = new Set(['ar','en','zh','ur','hi','id','tr','fr','es','bn']);
     if (diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(diagnostic) || !source || !target || !languages.has(source) || !languages.has(target) || source === target)) throw new Error('invalid_diagnostic');
+    if (experiment && (!diagnostic || !experiments.includes(experiment as Experiment) || source !== 'en' || (experiment === 'target-control' ? target !== 'es' && target !== 'fr' : target !== 'ar'))) throw new Error('invalid_experiment');
     let keys: Partial<Record<ProviderId, string>> = {};
     if (!fixture) {
       lease = acquireTaskLease();
@@ -386,6 +455,9 @@ export async function main({ fixture, reportPath, diagnostic, source, target }: 
     const dependencies = useFixtures ? fixtureDependencies() : { fetcher: fetch, socketFactory: (_context: AttemptContext, diagnostics: { onClose: (event: { code: number; reason: string }) => void }) => new NodeSocketTransport({ onClose: diagnostics.onClose }) };
     const report = await runLiveCheck({ ...dependencies, keys: useFixtures ? { openai: 'fixture-key', gemini: 'fixture-key' } : keys,
       speech: readSpeechSample, fixture: useFixtures, taskLease: useFixtures ? undefined : lease,
+      ...(experiment ? { experiment: experiment as Experiment } : {}),
+      longSpeech: () => ({ frame: parsePcmWav(readFileSync(new URL('../tests/fixtures/speech/en-long.wav', import.meta.url))),
+        sample: JSON.parse(readFileSync(new URL('../tests/fixtures/speech/en-long.json', import.meta.url),'utf8')) as Speech['sample'] }),
       ...(diagnostic ? { diagnostic, directions: [{ provider: 'gemini' as const, source: source as Language, target: target as Language }] } : {}),
       ...(useFixtures ? { timings: { pace: 20, quiet: 20, drain: 1000, sampleLimit: 400 } } : {}) });
     await appendCheckReport(report, reportPath ?? new URL('../docs/live-check.md', import.meta.url));

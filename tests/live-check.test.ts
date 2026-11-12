@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Speech } from '../scripts/live-check-runner';
+import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Experiment, type Speech } from '../scripts/live-check-runner';
+import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import { parseArguments } from '../scripts/live-check.mjs';
 import type { TaskLease } from '../scripts/live-budget';
 import type { Language, SocketTransport } from '../src/providers/types';
@@ -316,5 +317,131 @@ describe('credential-free live harness', () => {
       if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-history-test-')) throw new Error('unsafe_temp_cleanup');
       rmSync(target, { recursive: true, force: true });
     }
+  });
+
+  it('changes only sample duration, trailing zeros, continuous zeros or wait in separate input experiments', async () => {
+    vi.useFakeTimers();
+    const evidence = async (experiment?: Experiment) => {
+      const packets: { at: number; value: { setup?: unknown; realtimeInput?: { audio?: { data: string }; audioStreamEnd?: boolean } } }[] = [];
+      const socketFactory: CheckOptions['socketFactory'] = () => {
+        let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+        return { connect: async (_url, value) => { handlers = value; }, send: value => {
+          const packet = value as (typeof packets)[number]['value']; packets.push({ at: Date.now(), value: packet });
+          if (packet.setup) handlers?.message({ setupComplete: {} });
+        }, close: () => { handlers = undefined; } };
+      };
+      const report = await settle(runLiveCheck(options({ diagnostic: experiment ?? 'baseline', experiment,
+        directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], socketFactory,
+        timings: { setup: 100, drain: 12_000, pace: 100, quiet: 20 },
+        longSpeech: () => ({ ...speech('en'), frame: { samples: new Float32Array(168000).fill(0.2), sampleRate: 24000 }, sample: { ...speech('en').sample, file: 'en-long.wav' } }),
+      })));
+      return { attempt: report.attempts[0], packets };
+    };
+    const baseline = await evidence();
+    expect(baseline.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 12000, drainElapsedMs: 12000 });
+    const long = await evidence('long-speech');
+    expect(long.attempt.sample.file).toBe('en-long.wav');
+    expect(long.attempt.inputPattern).toMatchObject({ speechSentMs: 7000, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 12000 });
+    const trailing = await evidence('trailing-silence');
+    expect(trailing.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 2000, endInput: 'sent', drainLimitMs: 12000 });
+    expect(trailing.attempt.inputPattern.endInputAtMs! - trailing.attempt.inputPattern.speechEndedAtMs!).toBe(2000);
+    const tailAudio = trailing.packets.filter(packet => packet.value.realtimeInput?.audio).slice(2);
+    expect(tailAudio).toHaveLength(20);
+    expect(tailAudio.every(packet => decodePcm16(packet.value.realtimeInput!.audio!.data,16000).samples.every(value => value === 0))).toBe(true);
+    const continuous = await evidence('continuous-silence');
+    expect(continuous.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 12000, endInput: 'omitted', drainLimitMs: 12000, drainElapsedMs: 12000 });
+    expect(continuous.packets.some(packet => packet.value.realtimeInput?.audioStreamEnd)).toBe(false);
+    const silence = continuous.packets.filter(packet => packet.value.realtimeInput?.audio).slice(2);
+    expect(silence).toHaveLength(120);
+    expect(silence.slice(1).every((packet, index) => packet.at-silence[index].at === 100)).toBe(true);
+    const longerWait = await evidence('wait-30');
+    expect(longerWait.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 30000, drainElapsedMs: 30000 });
+    for (const { attempt } of [long,trailing,continuous,longerWait]) {
+      expect(attempt.setupMessage).toEqual(baseline.attempt.setupMessage);
+      expect(attempt.credentialRequest).toMatchObject({ bidiGenerateContentSetup: (baseline.attempt.setupMessage as { setup: unknown }).setup });
+    }
+  });
+
+  it('aligns each single setup experiment across token constraints and socket setup', async () => {
+    vi.useFakeTimers();
+    type Setup = { model: string; generationConfig: { responseModalities: string[]; translationConfig: { targetLanguageCode: string; echoTargetLanguage: boolean }; inputAudioTranscription?: object; outputAudioTranscription?: object }; inputAudioTranscription?: object; outputAudioTranscription?: object; sessionResumption?: object };
+    const run = async (experiment?: Experiment, target: Language = 'ar') => (await settle(runLiveCheck(options({ diagnostic: experiment ?? 'baseline', experiment, directions: [{ provider: 'gemini', source: 'en', target }] })))).attempts[0];
+    const base = (await run()).setupMessage as { setup: Setup };
+    for (const experiment of ['echo','no-resumption','guide-transcripts','guide-rest','target-control','unlocked-token'] as Experiment[]) {
+      const result = await run(experiment, experiment === 'target-control' ? 'es' : 'ar');
+      expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 500 });
+      const actual = (result.setupMessage as { setup: Setup }).setup;
+      const expected: Setup = structuredClone(base.setup);
+      if (experiment === 'echo') expected.generationConfig.translationConfig.echoTargetLanguage = true;
+      if (experiment === 'no-resumption') delete expected.sessionResumption;
+      if (experiment === 'target-control') expected.generationConfig.translationConfig.targetLanguageCode = 'es';
+      if (experiment === 'guide-transcripts') {
+        expected.generationConfig.inputAudioTranscription = {}; expected.generationConfig.outputAudioTranscription = {};
+        delete expected.inputAudioTranscription; delete expected.outputAudioTranscription;
+      }
+      expect(actual).toEqual(expected);
+      if (experiment === 'unlocked-token') {
+        expect(Object.keys(result.credentialRequest as object)).toEqual(['uses','expireTime','newSessionExpireTime']);
+        expect(result.credentialRequest).toMatchObject({ uses: 1 });
+      } else if (experiment === 'guide-rest') {
+        const { model, generationConfig, ...rest } = expected;
+        expect(result.credentialRequest).toMatchObject({ liveConnectConstraints: { model, config: { ...generationConfig, ...rest } } });
+        expect(result.credentialRequest).not.toHaveProperty('bidiGenerateContentSetup');
+      } else expect(result.credentialRequest).toMatchObject({ bidiGenerateContentSetup: expected });
+    }
+    expect(parseArguments(['--diagnostic','control-fr','--source','en','--target','fr','--experiment','target-control'])).toMatchObject({ experiment: 'target-control', target: 'fr' });
+    expect(() => parseArguments(['--experiment','echo'])).toThrow('invalid_arguments');
+    expect(() => parseArguments(['--diagnostic','mixed','--source','en','--target','es','--experiment','echo'])).toThrow('invalid_arguments');
+    await expect(runLiveCheck(options({ diagnostic: 'mixed', experiment: 'long-speech', directions: [{ provider: 'gemini', source: 'ar', target: 'en' }] }))).rejects.toThrow('invalid_experiment');
+  });
+
+  it('keeps continuous silence for the full wait even after an early successful output', async () => {
+    vi.useFakeTimers();
+    const report = await settle(runLiveCheck(options({ diagnostic: 'continuous-success', experiment: 'continuous-silence',
+      directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], timings: { setup: 100, drain: 12000, quiet: 20, pace: 100 } })));
+    const attempt = report.attempts[0];
+    expect(attempt.completion).toBe('turn_complete');
+    expect(attempt.inputPattern).toMatchObject({ silenceSentMs: 12000, drainElapsedMs: 12000, endInput: 'omitted' });
+    expect(attempt.firstAudioMs).toBe(0);
+  });
+
+  it.each(['speech-then-zero','only-zero','low-noise'] as const)('measures %s without logging PCM and distinguishes observed output from completion', async mode => {
+    vi.useFakeTimers();
+    const socketFactory: CheckOptions['socketFactory'] = () => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      let interval: ReturnType<typeof setInterval> | undefined;
+      let emitted = false;
+      const sendAudio = (amplitude: number, captions = false) => handlers?.message({ serverContent: {
+        ...(captions ? { inputTranscription: { text: 'PRIVATE_SOURCE', languageCode: 'en' }, outputTranscription: { text: 'PRIVATE_TRANSLATION', languageCode: 'ar' } } : {}),
+        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: encodePcm16(new Float32Array(240).fill(amplitude)) } }] },
+      } });
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) { handlers?.message({ setupComplete: {} }); return; }
+        if (!emitted) {
+          emitted = true;
+          sendAudio(mode === 'speech-then-zero' ? 0.05 : mode === 'low-noise' ? 0.0005 : 0, true);
+          interval = setInterval(() => sendAudio(mode === 'low-noise' ? 0.0005 : 0),250);
+        }
+      }, close: () => { clearInterval(interval); handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ diagnostic: 'audio-measurement', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
+      socketFactory, timings: { setup: 100, drain: 1000, quiet: 400, pace: 100 } })));
+    const result = report.attempts[0];
+    expect(result.firstAudioMs).toBe(0); expect(result.audioOutput.frameCount).toBe(5); expect(result.audioOutput.durationMs).toBe(50);
+    expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, endInput: 'sent', drainElapsedMs: 1000 });
+    if (mode === 'speech-then-zero') {
+      expect(result.completion).toBe('output_observed_at_deadline'); expect(result.errors).toEqual([]); expect(checkFailed(report)).toBe(false);
+      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 1, exactZeroFrameCount: 4, firstNonSilentAudioMs: 0, lastNonSilentAudioAtMs: 0, lastNonZeroAtMs: 0 });
+      expect(result.audioOutput.peak).toBeGreaterThan(0.04); expect(result.audioOutput.maxRms).toBeGreaterThan(0.04);
+    } else {
+      expect(result.completion).toBe('drain_timeout'); expect(checkFailed(report)).toBe(true);
+      expect(result.audioOutput.nonSilentFrameCount).toBe(0); expect(result.audioOutput.firstNonSilentAudioMs).toBeNull();
+      expect(result.audioOutput.exactZeroFrameCount).toBe(mode === 'only-zero' ? 5 : 0);
+      expect(result.audioOutput.lastNonZeroAtMs).toBe(mode === 'only-zero' ? null : 1000);
+    }
+    const text = renderReport(report);
+    expect(text).toContain('full completion was not confirmed');
+    expect(text).not.toContain('PRIVATE_SOURCE'); expect(text).not.toContain('PRIVATE_TRANSLATION');
+    expect(text).not.toContain('AAAAAAAAAAAA');
   });
 });

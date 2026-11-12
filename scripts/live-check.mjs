@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 export function parseArguments(args) {
   const options = { fixture: false };
-  const values = new Map([['--report','reportPath'],['--diagnostic','diagnostic'],['--source','source'],['--target','target']]);
+  const values = new Map([['--report','reportPath'],['--diagnostic','diagnostic'],['--source','source'],['--target','target'],['--experiment','experiment']]);
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
     if (flag === '--fixture' && !options.fixture) { options.fixture = true; continue; }
@@ -16,6 +16,11 @@ export function parseArguments(args) {
     const languages = new Set(['ar','en','zh','ur','hi','id','tr','fr','es','bn']);
     if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(options.diagnostic) || !languages.has(options.source) || !languages.has(options.target) || options.source === options.target) throw new Error('invalid_arguments');
   } else if (options.source || options.target) throw new Error('invalid_arguments');
+  if (options.experiment) {
+    const experiments = new Set(['long-speech','trailing-silence','continuous-silence','wait-30','target-control','echo','no-resumption','guide-transcripts','guide-rest','unlocked-token']);
+    if (!options.diagnostic || !experiments.has(options.experiment) || options.source !== 'en' ||
+      (options.experiment === 'target-control' ? !['es','fr'].includes(options.target) : options.target !== 'ar')) throw new Error('invalid_arguments');
+  }
   return options;
 }
 
@@ -24,7 +29,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   let options;
   try { options = parseArguments(process.argv.slice(2)); }
   catch {
-    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar]');
+    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar] [--experiment name]');
     process.exitCode = 1;
   }
   if (options) {

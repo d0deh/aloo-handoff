@@ -10,9 +10,9 @@ Hard limit: 40 Gemini sessions total for this brief, enforced by a persistent le
 - [x] Build, lint, typecheck, 157 unit and 36 E2E pass; step 1 commit.
 
 ## 2. Isolate the input pattern
-- [ ] One-variable experiments in the brief's order, compared with baseline.
-- [ ] Stop after one variant succeeds twice consecutively; record every attempt.
-- [ ] All five checks pass; commit.
+- [x] First prescribed experiment: only sample length changed to 6.9945 seconds; input setup/end/wait unchanged.
+- [x] Sessions 5 and 6 consecutively returned source/translated captions and measured non-silent Arabic audio. Stopped isolation; later variants not run. Session 4 had output but exposed the continuous-zero-tail harness assumption; retained its original timeout result.
+- [x] All five checks pass (163 unit, 36 E2E); step 2 commit.
 
 ## 3. Real speech fixtures
 - [ ] Save successful Arabic and Mandarin translated audio as short PCM WAVs with provenance.
