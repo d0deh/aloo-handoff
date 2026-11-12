@@ -1,0 +1,21 @@
+'use client';
+import {useEffect,useState,type ReactNode} from 'react';
+import {phonePlatform} from '@/browser/platform';
+import {registerAppWorker} from '@/browser/service-worker';
+import {useLocale} from './locale';
+import {Icon} from './ui';
+export function AppShell({children}:{children:ReactNode}) {
+  const [locale]=useLocale();const ar=locale==='ar';
+  const [environment,setEnvironment]=useState({offline:false,embedded:false});
+  const [copy,setCopy]=useState<'idle'|'pending'|'done'|'error'>('idle');
+  const [worker,setWorker]=useState<'loading'|'ready'|'error'>('loading');
+  async function setup(){setWorker('loading');try{const result=await registerAppWorker();setWorker(result==='failed'?'error':'ready');}catch{setWorker('error');}}
+  useEffect(()=>{
+    const sync=()=>setEnvironment({offline:!navigator.onLine,embedded:phonePlatform(navigator.userAgent,navigator.maxTouchPoints).embedded});sync();
+    void registerAppWorker().then(result=>setWorker(result==='failed'?'error':'ready'));window.addEventListener('online',sync);window.addEventListener('offline',sync);
+    return()=>{window.removeEventListener('online',sync);window.removeEventListener('offline',sync);};
+  },[]);
+  if(environment.embedded)return <main className="error-page" dir={ar?'rtl':'ltr'}><Icon name="external"/><h1>{ar?'افتح في Safari أو Chrome':'Open in Safari or Chrome'}</h1><p>{ar?'انسخ الرابط وافتحه في متصفح الهاتف.':'Copy this link and open it in your phone’s browser.'}</p><button className="start-button" disabled={copy==='pending'} onClick={async()=>{setCopy('pending');try{await navigator.clipboard.writeText(location.origin+location.pathname);setCopy('done');}catch{setCopy('error');}}}>{copy==='pending'?(ar?'جارٍ النسخ…':'Copying…'):copy==='done'?(ar?'تم النسخ':'Copied'):(ar?'نسخ الرابط':'Copy link')}</button>{copy==='error'&&<><p role="alert">{ar?'تعذّر النسخ. انسخ الرابط أدناه.':'Could not copy. Select the link below.'}</p><input aria-label={ar?'الرابط':'Link'} readOnly value={typeof location==='undefined'?'':location.origin+location.pathname}/></>}</main>;
+  if(environment.offline)return <main className="error-page" dir={ar?'rtl':'ltr'}><Icon name="offline"/><h1>{ar?'غير متصل':'Offline'}</h1><p>{ar?'اتصل بالإنترنت لبدء محادثة.':'Connect to the internet to start a conversation.'}</p><button className="start-button" onClick={()=>location.reload()}>{ar?'حاول مجددًا':'Try again'}</button></main>;
+  return <>{children}{worker==='error'&&<aside className="shell-notice" role="alert"><span>{ar?'تعذّر إعداد شاشة عدم الاتصال.':'Offline screen setup failed.'}</span><button onClick={()=>void setup()}>{ar?'إعادة المحاولة':'Retry'}</button></aside>}</>;
+}

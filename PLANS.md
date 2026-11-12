@@ -9,11 +9,11 @@ After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit
 - [x] All five checks pass (92 unit, 19 E2E); local milestone commit.
 
 ## 2. Installed-app shell
-- [ ] Official platform docs; concept then SVG mark/export script/icons; manifest/meta/theme.
-- [ ] Safe areas incl rotated panel, native interaction/viewport behavior and Android haptics.
-- [ ] Localized install/in-app-browser/offline/loading screens; standalone and dismiss behavior.
-- [ ] Offline navigation fallback and deferred service-worker updates without private caching.
-- [ ] Installability/manifest check, behavior tests and reviewed screenshot matrix; all five checks and commit.
+- [x] Official platform docs; concept then SVG mark/export script/icons; manifest/meta/theme.
+- [x] Safe areas incl rotated panel, native interaction/viewport behavior and Android haptics.
+- [x] Localized install/in-app-browser/offline/loading screens; standalone and dismiss behavior.
+- [x] Offline navigation fallback and deferred service-worker updates without private caching.
+- [x] Installability/manifest check, behavior tests and reviewed screenshot matrix; all five checks and commit.
 
 ## 3. Launch checklist
 - [ ] Bilingual per-page SEO/OG, noindex states, robots/sitemap and linked terms/privacy.

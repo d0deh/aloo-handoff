@@ -5,6 +5,7 @@ import type { Side } from '@/providers/types';
 import { languages } from '@/providers/languages';
 import { panelCopy } from '@/core/panel-copy';
 import { messageFor } from '@/core/messages';
+import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
@@ -28,10 +29,10 @@ function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}</p>}
       {!own&&!incoming&&snapshot.error!=='idle'&&<p className="processing-notice">{copy.notice}</p>}
     </div>
-    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} disabled={blocked} aria-label={`${copy.hold} · ${language.native}`}
-      onPointerDown={event=>{event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);controller.hold(side);}}
+    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={`${copy.hold} · ${language.native}`}
+      onPointerDown={event=>{event.preventDefault();holdHaptic(!blocked);if(blocked)return;event.currentTarget.setPointerCapture(event.pointerId);controller.hold(side);}}
       onPointerUp={()=>controller.release(side)} onPointerCancel={()=>controller.release(side)} onLostPointerCapture={()=>controller.release(side)} onContextMenu={event=>event.preventDefault()}
-      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();controller.hold(side);}}}
+      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();holdHaptic(!blocked);if(!blocked)controller.hold(side);}}}
       onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();controller.release(side);}}} onBlur={()=>controller.release(side)}>
       <Icon name={listening?'wave':blocked?'mic-off':'mic'}/><span>{label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><Icon name={listening?'wave':'mic-off'}/><span>{status}</span></div>}

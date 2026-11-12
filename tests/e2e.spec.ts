@@ -473,3 +473,61 @@ test('tester gate distinguishes hourly global exhaustion from the per-IP wait',a
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await expect(page.locator('form').getByRole('alert')).toHaveText('بلغنا حد محاولات الدخول. حاول بعد ساعة.');
 });
+
+
+for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,height:812},{width:1280,height:800}]){
+ test(`installed shell screens ${locale} ${viewport.width}`,async({page,context})=>{
+  await page.setViewportSize(viewport);
+  await page.addInitScript(locale=>{localStorage.setItem('tarjimak.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
+  await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
+  await page.goto('/');
+  const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);await page.screenshot({path:`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`,fullPage:true});};
+  await expect(page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true})).toBeVisible();await shot('install-home');
+  await page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true}).click();await expect(page.locator('.install-instructions')).toBeVisible();await shot('install-instructions');
+  await page.getByRole('button',{name:locale==='ar'?'ليس الآن':'Not now',exact:true}).click();await page.reload();await expect(page.locator('.install-control')).toHaveCount(0);
+  await page.evaluate(()=>Object.defineProperty(navigator,'userAgent',{value:'Instagram iPhone'}));
+  // The online event refreshes capability detection without altering browser APIs.
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));await expect(page.getByRole('heading',{name:locale==='ar'?'افتح في Safari أو Chrome':'Open in Safari or Chrome'})).toBeVisible();await shot('inapp-browser');
+  await page.goto('/offline.html');await expect(page.getByRole('heading',{name:locale==='ar'?'غير متصل':'Offline'})).toBeVisible();await shot('offline');
+  void context;
+ });
+}
+
+test('Android install prompt is user-triggered, one-shot, and hidden in standalone',async({page})=>{
+ await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 Android Chrome/140 Mobile'}));await page.goto('/');await page.getByRole('button',{name:'English',exact:true}).click();
+ await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});Object.assign(event,{prompt:async()=>{document.body.dataset.prompted='yes';},userChoice:Promise.resolve({outcome:'accepted'})});window.dispatchEvent(event);});
+ expect(await page.locator('body').getAttribute('data-prompted')).toBeNull();await page.getByRole('button',{name:'Install app',exact:true}).click();await expect(page.locator('body')).toHaveAttribute('data-prompted','yes');await expect(page.locator('.install-control')).toHaveCount(0);
+ await page.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));await page.reload();await expect(page.locator('.install-control')).toHaveCount(0);
+});
+
+test('safe area clears both facing controls and Android haptics distinguish accepted/refused holds',async({page})=>{
+ await page.setViewportSize({width:375,height:812});
+ await page.addInitScript(()=>{Object.defineProperty(navigator,'userAgent',{value:'Android Chrome Mobile'});navigator.vibrate=pattern=>{document.body.dataset.vibration=JSON.stringify(pattern);return true;};});
+ const fixture=await installFixture(page);await startEnglish(page);
+ await page.evaluate(()=>{document.documentElement.style.setProperty('--safe-top','44px');document.documentElement.style.setProperty('--safe-bottom','34px');});
+ const top=await page.getByTestId('speaker-b').locator('.hold-button').boundingBox();const bottom=await page.getByTestId('speaker-a').locator('.hold-button').boundingBox();expect(top!.y).toBeGreaterThanOrEqual(44);expect(bottom!.y+bottom!.height).toBeLessThanOrEqual(812-34);
+ await hold(page,page.getByTestId('speaker-a').getByRole('button'));await expect(page.locator('body')).toHaveAttribute('data-vibration','20');
+ await page.getByTestId('speaker-b').getByRole('button').dispatchEvent('pointerdown',{pointerId:2});await expect(page.locator('body')).toHaveAttribute('data-vibration','[15,35,15]');
+ await fixture.voice(false);await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();
+});
+
+test.describe('worker-enabled shell checks',()=>{
+test.use({serviceWorkers:'allow'});
+test('installed worker serves only the localized offline shell after a failed navigation',async({page,context})=>{
+ await page.goto('/');await page.getByRole('button',{name:'English',exact:true}).click();await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>undefined));await page.reload();
+ await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await context.setOffline(true);await page.reload();await expect(page.getByRole('heading',{name:'Offline',exact:true})).toBeVisible();
+ const cached=await page.evaluate(async()=>{const keys=await caches.keys();return (await Promise.all(keys.map(async key=>(await(await caches.open(key)).keys()).map(request=>new URL(request.url).pathname)))).flat();});
+ expect(cached.every(path=>path.startsWith('/offline')||path==='/icon.svg')).toBe(true);await context.setOffline(false);
+});
+
+
+test('Chromium manifest installability check reports no errors',async({page,context})=>{
+ await page.goto('/');await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>undefined));await page.reload();
+ const cdp=await context.newCDPSession(page);await cdp.send('Page.enable');
+ const manifest=await cdp.send('Page.getAppManifest');expect(manifest.errors).toEqual([]);
+ const result=await cdp.send('Page.getInstallabilityErrors');expect(result.installabilityErrors).toEqual([]);
+ await import('node:fs/promises').then(fs=>fs.writeFile('docs/qa/overhaul/installability.json',JSON.stringify({engine:'Chromium',context:'localhost production build, not a physical phone',manifestErrors:manifest.errors,installabilityErrors:result.installabilityErrors},null,2)+'\n'));
+});
+
+});

@@ -12,12 +12,13 @@ import { BrowserAudio } from '@/browser/audio';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
+import { useLocale } from './locale';
+import { InstallControl } from './install-control';
 import { AccessForm } from './access-form';
 import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
 import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
 
-type Locale = 'ar'|'en';
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const copy={
   ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:'تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية. لا نخزن الصوت أو النصوص على خادمنا. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع'},
@@ -27,7 +28,7 @@ function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);
 function errorText(code:string|null|undefined,t:typeof copy.en){return messageFor(code,t===copy.ar?'ar':'en');}
 
 export default function Home(){
-  const [locale,setLocale]=useState<Locale>('ar');
+  const [locale,setLocale]=useLocale();
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [consent,setConsent]=useState(false);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
@@ -52,9 +53,7 @@ export default function Home(){
       // Browser-only preferences are hydrated after the server-rendered defaults.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));
-      const language=localStorage.getItem('tarjimak.locale'); if(language==='en')setLocale('en');
     }catch{}
-    if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
     const hidden=()=>{if(document.hidden)controller.current?.pause();};
     const offline=()=>controller.current?.pause();
     const pagehide=()=>controller.current?.end();
@@ -115,6 +114,7 @@ export default function Home(){
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       <button className="start-button" disabled={access==='loading'} onClick={start}>{access==='loading'?t.connecting:t.start}<Icon name="play"/></button>
     </div>
+    {!consent&&<InstallControl locale={locale}/>}
     <footer inert={consent}><Link href="/privacy">{t.privacy}</Link></footer>
     {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={event=>{if(event.key==='Escape')setConsent(false);if(event.key==='Tab'){const buttons=event.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="text-button" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
   </main>;

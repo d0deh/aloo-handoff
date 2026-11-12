@@ -1,5 +1,9 @@
 export function Icon({name}:{name:string}){
   const paths:Record<string,React.ReactNode>={
+    share:<path d="M12 15V2m-4 4 4-4 4 4M7 9H4v13h16V9h-3"/>,
+    'add-home':<><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 7v10M7 12h10"/></>,
+    external:<path d="M14 3h7v7M21 3 10 14M10 4H4v16h16v-6"/>,
+    offline:<path d="m3 3 18 18M2 8a17 17 0 0 1 4-2M10 5a17 17 0 0 1 12 3M5 12a12 12 0 0 1 4-2M13 10a12 12 0 0 1 6 2M8 16a6 6 0 0 1 7-1M12 20h.01"/>,
     mic:<><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></>,
     'mic-off':<><path d="m3 3 18 18M9 9v3a3 3 0 0 0 5 2M9 5a3 3 0 0 1 6 0v4M5 10v2a7 7 0 0 0 12 5M19 10v2M12 19v3M8 22h8"/></>,
     swap:<><path d="M8 20V4m-4 4 4-4 4 4M16 4v16m-4-4 4 4 4-4"/></>,

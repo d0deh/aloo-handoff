@@ -53,4 +53,9 @@
 
 
 ## ASTRA installed-app run — 12 November 2026
-- M1 fixed (this milestone): per-IP access bucket first; sixty requests from one IP leave another able to attempt. Old-code regression failed; corrected tests pass. Supersedes the previous global-first decision.
+- M1 fixed `bb65bd7`: per-IP access bucket first; sixty requests from one IP leave another able to attempt. Old-code regression failed; corrected tests pass. Supersedes the previous global-first decision.
+- M2 fixed (this milestone): Arabic standalone portrait manifest, token-derived theme, Apple metadata, hand-drawn SVG and reproducible PNG/maskable/Apple/favicon/OG exports; no new dependency.
+- M2 fixed: unrotated safe-area container, dynamic viewport, controlled overscroll, selectable captions, Android accepted/refused vibration, localized install/in-app-browser/offline states and remembered dismissal.
+- M2 fixed: six explicit offline assets only; no API/audio/transcript caching; worker updates wait until all old clients close, never reload a conversation.
+- M2 verified: 103 unit tests; Chromium CDP reports zero manifest/installability errors; 16 new screenshots inspected individually in both locales/sizes. First-visit offline, immediate Android prompt and real-phone installation cannot be guaranteed from desktop checks.
+- Platform evidence: https://web.dev/articles/install-criteria ; https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios ; https://webkit.org/blog/7929/designing-websites-for-iphone-x/ ; https://web.dev/articles/service-worker-lifecycle .
