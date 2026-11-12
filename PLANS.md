@@ -1,40 +1,33 @@
-# Tester readiness plan
+# ASTRA run — installed web app and first live-test readiness
 
-Work locally on `codex/tarjimak`. No push, deployment, account changes, paid services or live provider calls. Preserve REVIEW.md and ASTRA_PROMPT.md.
+Local branch only. No push, deploy, Vercel change, paid services, accounts or live provider calls. Preserve untracked ASTRA_PROMPT.md and REVIEW.md. No keys are available; milestone 4 builds and fixture-tests the harness only.
 
-## A — Cost and correctness
-- [x] C2: activate remote WebRTC audio with a muted media element; real oscillator/loopback regression test, including old-code failure.
-- [x] C1: tester passcode, signed secure cookie, bounded access/session requests, Redis REST or memory store, daily budget, environment documentation and tests.
-- [x] C3: pause after three idle minutes; regression test.
-- [x] Acceptance: build, lint, typecheck, 59 unit and 10 E2E pass; committed as `675cc5b`.
+After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit. New screens: Arabic/English 375x812 and 1280x800 screenshots, individually inspected. Final commit repeats all five checks.
 
-## B — Should-fix findings (in review order)
-- [x] S1 completion signals and late-output guard.
-- [x] S2 cancel silent taps.
-- [x] S3 capture release tail and flush.
-- [x] S4 longer hold limit and visible limit state.
-- [x] S5 inbound/outbound jitter buffers.
-- [x] S6 Gemini resumption and explicit expiry pause.
-- [x] S7 audio interruption pause.
-- [x] S8 separate provider arrival and playback metrics.
-- [x] S9 panel-language labels and processing notice logic.
-- [x] S10 precise error handling and nonfatal OpenAI errors.
-- [x] S11 portable OpenAI PCM WebSocket mode.
-- [x] Acceptance: regression tests per finding; build, lint, typecheck, 76 unit and 10 E2E pass; committed as `0451dcf`.
+## 1. Access limit order
+- [x] Per-IP before global; regression 60 attempts from one IP leaves another able to attempt.
+- [x] All five checks pass (92 unit, 19 E2E); local milestone commit.
 
-## C — Complete UI overhaul
-- [x] Read design skill; generate layout concept before implementation.
-- [x] Rebuild Home, conversation and debug; self-host IBM Plex fonts, central tokens, localized panels, accessible controls and error/access/privacy screens.
-- [x] Verify responsive sizes, Arabic rotation, reduced motion, console and async states.
-- [x] Capture and inspect required Arabic/English mobile/desktop screenshot matrix in docs/qa/overhaul.
-- [x] Update README, AGENTS, acceptance and run-report (under 80 lines).
-- [x] Acceptance: build, lint, typecheck, 78 unit and 17 E2E pass; repeat all five on the final local commit before delivery. Local commits only.
+## 2. Installed-app shell
+- [ ] Official platform docs; concept then SVG mark/export script/icons; manifest/meta/theme.
+- [ ] Safe areas incl rotated panel, native interaction/viewport behavior and Android haptics.
+- [ ] Localized install/in-app-browser/offline/loading screens; standalone and dismiss behavior.
+- [ ] Offline navigation fallback and deferred service-worker updates without private caching.
+- [ ] Installability/manifest check, behavior tests and reviewed screenshot matrix; all five checks and commit.
 
-## External acceptance pending
-Provider keys/live protocol, translation quality and physical iOS/Android verification require the owner. Automated fixtures do not establish those results.
+## 3. Launch checklist
+- [ ] Bilingual per-page SEO/OG, noindex states, robots/sitemap and linked terms/privacy.
+- [ ] CSP/security headers with fixture conversation/console proof.
+- [ ] server-only guards, anonymous hashed OpenAI safety identifier, Pause releases mic and Resume reacquires; assess already-fixed scheduling.
+- [ ] Async loading/error audit, tests/screenshots; all five checks and commit.
 
-## Follow-up — Unattended cost guard and access hardening
-- [x] Add independent ten-minute screen-interaction guard in both modes and five-empty-turn Auto pause; localized idle notices and fake-clock regressions including repeated VAD.
-- [x] Authenticate session requests before reading/parsing the body; invalid unauthenticated body regression.
-- [x] Cap global access attempts at 60/hour using the same store, with 429/retry hint and multi-IP/reset regressions.
-- [x] Build, lint, typecheck, 92 unit and 19 E2E pass; report appended; one local commit, no push/deploy. Repeat all five on the final commit before delivery.
+## 4. Live-check harness
+- [ ] Single live:check command, same minting code, portable Node transports, <=12 sessions, keys optional per provider.
+- [ ] OS-generated speech WAVs/script, safe report/setup/language/timing diagnostics and alternative Gemini shape path if needed.
+- [ ] Fixture tests including missing keys/budgets/redaction; docs/live-check.md explicitly not live.
+- [ ] All five checks and commit.
+
+## 5. Native path on paper
+- [ ] Current official docs; native-plan under60 lines with TWA/wrapper/RN requirements and recommendation.
+- [ ] README/AGENTS/acceptance current; dated report section under60 lines with milestone item status/commits and ordered owner steps ending phone install.
+- [ ] All five checks, final milestone commit then all five on that final commit. Report no live/phone claims.

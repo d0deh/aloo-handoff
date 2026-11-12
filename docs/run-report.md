@@ -50,3 +50,7 @@
 - Regression evidence: old code failed the new no-touch/no-output and access tests; review caught and tests reproduced unresolved-output miscount before correction.
 - Verification: build, lint, typecheck, 92 unit and 19 Chromium E2E pass; all five repeat on the final commit before delivery. Browser idle notice inspected; live provider and real-phone checks remain pending.
 - No dependencies or features removed; no provider calls, push or deployment. One local follow-up commit contains this section (git log -1 -- docs/run-report.md).
+
+
+## ASTRA installed-app run — 12 November 2026
+- M1 fixed (this milestone): per-IP access bucket first; sixty requests from one IP leave another able to attempt. Old-code regression failed; corrected tests pass. Supersedes the previous global-first decision.

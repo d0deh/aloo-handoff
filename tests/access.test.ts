@@ -72,24 +72,28 @@ describe('global access attempts', () => {
     now = 3600000;
     await expect(limitAccess(req(100), store)).resolves.toBeUndefined();
   });
-  it('also counts guesses already rejected by the per-IP cap', async () => {
-    const store = new MemoryRateLimitStore(); const req = request('access', { passcode: 'wrong' });
-    for (let index = 0; index < 60; index++) {
-      try { await limitAccess(req, store); } catch (error) { expect(error).toMatchObject({ code: 'rate_limited', status: 429 }); }
+  it('does not let sixty attempts from one IP exhaust the global bucket for another IP', async () => {
+    vi.stubEnv('VERCEL','1');
+    const store = new MemoryRateLimitStore(); const req = request('access', {passcode:'wrong'});
+    req.headers.set('x-vercel-forwarded-for','192.0.2.1');
+    for(let index=0;index<60;index++) {
+      if(index<6) await limitAccess(req,store);
+      else await expect(limitAccess(req,store)).rejects.toMatchObject({code:'rate_limited',status:429});
     }
-    await expect(limitAccess(req, store)).rejects.toMatchObject({ code: 'global_access_rate_limited', status: 429 });
+    req.headers.set('x-vercel-forwarded-for','192.0.2.2');
+    await expect(limitAccess(req,store)).resolves.toBeUndefined();
   });
   it('returns HTTP 429 and an hour retry hint when the shared global counter denies access', async () => {
     vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
     vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fixture.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'fixture-token');
-    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: 0 })));
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({result:1}))).mockResolvedValueOnce(new Response(JSON.stringify({result:0})));
     vi.stubGlobal('fetch', fetcher);
     const response = await access(request('access', { passcode: 'fixture-pass' }));
     expect(response.status).toBe(429);
     expect(await response.json()).toEqual({ error: 'global_access_rate_limited' });
     expect(response.headers.get('retry-after')).toBe('3600');
-    expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetcher.mock.calls[0][1].body).slice(2)).toEqual([1, 'tarjimak:access:global', 1, 60, 3600]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetcher.mock.calls[1][1].body).slice(2)).toEqual([1, 'tarjimak:access:global', 1, 60, 3600]);
   });
 });
 
