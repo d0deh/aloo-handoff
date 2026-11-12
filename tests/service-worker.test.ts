@@ -73,15 +73,18 @@ it('reports unsupported and failed registration, and permits an explicit retry',
 
 function offline(locale:string) {
   const nodes=Object.fromEntries(['heading','description','retry','error'].map(id=>[id,{textContent:'',hidden:false,disabled:false,addEventListener:vi.fn()}]));
-  const doc={documentElement:{lang:'',dir:''},title:'',getElementById:(id:string)=>nodes[id]};
+  const meta={content:''};
+  const doc={documentElement:{lang:'',dir:''},title:'',getElementById:(id:string)=>nodes[id],querySelector:(selector:string)=>selector==='meta[name=description]'?meta:null};
   const replace=vi.fn();const fetcher=vi.fn();
   runInNewContext(readFileSync('public/offline.js','utf8'),{document:doc,localStorage:{getItem:()=>locale},fetch:fetcher,AbortSignal,location:{pathname:'/privacy',href:'https://test.example/privacy',replace}});
   const click=nodes.retry.addEventListener.mock.calls[0][1] as ()=>Promise<void>;
-  return {nodes,doc,fetcher,replace,click};
+  return {nodes,doc,meta,fetcher,replace,click};
 }
 it.each(['ar','en'])('localizes the offline shell and provides pending/error/retry states (%s)',async locale=>{
   const o=offline(locale);expect(o.doc.documentElement).toEqual({lang:locale,dir:locale==='ar'?'rtl':'ltr'});
   expect(o.nodes.heading.textContent).toBe(locale==='ar'?'غير متصل':'Offline');
+  expect(o.meta.content).toBe(o.nodes.description.textContent);
+  expect(o.meta.content.length).toBeGreaterThan(0);
   let reject!:(reason:unknown)=>void;o.fetcher.mockReturnValueOnce(new Promise((_,failure)=>{reject=failure;}));
   const retry=o.click();expect(o.nodes.retry.disabled).toBe(true);expect(o.nodes.error.hidden).toBe(true);
   reject(new Error('offline'));await retry;expect(o.nodes.retry.disabled).toBe(false);expect(o.nodes.error.hidden).toBe(false);

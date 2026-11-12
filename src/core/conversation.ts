@@ -5,6 +5,7 @@ import type { UtteranceMetric } from './metrics';
 export interface ConversationAudio {
   unlock(): Promise<void>;
   initialize(): Promise<void>;
+  releaseMicrophone?(): void;
   onFrame(callback: (frame: AudioFrame) => void): void;
   onDrain(callback: () => void): void;
   onError?(callback: (code: string) => void): void;
@@ -88,8 +89,6 @@ export class ConversationController {
   private interactionTimer: ReturnType<typeof setTimeout> | null = null;
   private emptyAutoTurns = 0;
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
-  private initialized = false;
-  private initialization: Promise<void> | null = null;
   private lastReplay: { frames: AudioFrame[]; side: Side } | null = null;
   private replaying = false;
   private readonly now: () => number;
@@ -138,13 +137,9 @@ export class ConversationController {
     this.recordInteraction();
     this.capture(false);
     try {
-      await this.options.audio.unlock();
-      if (epoch !== this.epoch) return;
-      if (!this.initialized) {
-        this.initialization ??= this.options.audio.initialize();
-        await this.initialization;
-        this.initialized = true;
-      }
+      // Both platform calls begin synchronously in the Start/Resume gesture.
+      // Pause releases capture, so each connection reacquires before minting.
+      await Promise.all([this.options.audio.unlock(), this.options.audio.initialize()]);
       if (epoch !== this.epoch) return;
       const credentials = await this.options.getCredentials();
       if (epoch !== this.epoch) return;
@@ -412,6 +407,7 @@ export class ConversationController {
     this.complete('cancelled',false);
     for (const session of Object.values(this.providers)) session.stop();
     this.providers = {};
+    this.options.audio.releaseMicrophone?.();
     this.update({phase:'paused',micLive:false,error:reason,fallback:reason === 'idle' || this.state.fallback === 'paused' ? null : this.state.fallback});
   }
   async resume() { if (this.state.phase === 'paused') await this.connect(); }

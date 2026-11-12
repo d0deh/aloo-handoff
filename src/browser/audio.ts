@@ -5,6 +5,9 @@ import type { ConversationAudio } from '../core/conversation';
 export class BrowserAudio implements ConversationAudio {
   readonly context: AudioContext;
   private stream?: MediaStream;
+  private pendingStream?: MediaStream;
+  private microphoneEpoch = 0;
+  private workletModule?: Promise<void>;
   private source?: MediaStreamAudioSourceNode;
   private captureNode?: AudioWorkletNode;
   private readonly output: GainNode;
@@ -46,34 +49,74 @@ export class BrowserAudio implements ConversationAudio {
 
   async initialize() {
     if (this.closed) throw new Error('audio_closed');
+    if (this.stream) return;
     if (!navigator.mediaDevices?.getUserMedia || !this.context.audioWorklet) throw new Error('audio_unsupported');
-    await this.context.audioWorklet.addModule('/capture-worklet.js');
-    if (this.closed) return;
-    let stream: MediaStream;
+    const epoch = ++this.microphoneEpoch;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
-    } catch (error) {
-      throw new Error(error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError') ? 'mic_denied' : 'mic_unavailable');
-    }
-    // A permission prompt can resolve after End or a failed connection.
-    if (this.closed) { stream.getTracks().forEach(track => track.stop()); return; }
-    this.stream = stream;
-    for (const track of stream.getAudioTracks()) {
-      track.enabled = false;
-      track.onended = () => { if (!this.closed) this.errorHandler('mic_unavailable'); };
-      track.onmute = () => { if (!this.closed) this.interruptionHandler('mic_unavailable'); };
-    }
-    this.source = this.context.createMediaStreamSource(stream);
-    this.captureNode = new AudioWorkletNode(this.context, 'tarjimak-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    this.captureNode.port.onmessage = event => {
-      if (event.data.flushed && event.data.generation === this.generation) {
-        if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
-        return;
+      // Start permission acquisition before yielding so Resume retains its user
+      // gesture. Load the worklet in parallel, once for this AudioContext.
+      const permission = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false })
+        .then(stream => {
+          if (this.closed || epoch !== this.microphoneEpoch) stream.getTracks().forEach(track => track.stop());
+          else {
+            this.pendingStream = stream;
+            stream.getAudioTracks().forEach(track => { track.enabled = false; });
+          }
+          return stream;
+        }, error => {
+          throw new Error(error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError') ? 'mic_denied' : 'mic_unavailable');
+        });
+      this.workletModule ??= this.context.audioWorklet.addModule('/capture-worklet.js');
+      const [stream] = await Promise.all([permission, this.workletModule]);
+      if (this.closed || epoch !== this.microphoneEpoch) return;
+      this.stream = stream;
+      this.pendingStream = undefined;
+      for (const track of stream.getAudioTracks()) {
+        track.enabled = false;
+        track.onended = () => { if (!this.closed && this.stream === stream && epoch === this.microphoneEpoch) this.errorHandler('mic_unavailable'); };
+        track.onmute = () => { if (!this.closed && this.stream === stream && epoch === this.microphoneEpoch) this.interruptionHandler('mic_unavailable'); };
       }
-      if (!this.closed && this.capture && event.data.generation === this.generation) this.frameHandler({samples: event.data.samples, sampleRate: event.data.sampleRate});
-    };
-    this.source.connect(this.captureNode);
-    this.captureNode.connect(this.context.destination);
+      this.source = this.context.createMediaStreamSource(stream);
+      const node = new AudioWorkletNode(this.context, 'tarjimak-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      this.captureNode = node;
+      node.port.onmessage = event => {
+        if (this.closed || epoch !== this.microphoneEpoch || this.captureNode !== node) return;
+        if (event.data.flushed && event.data.generation === this.generation) {
+          if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
+          return;
+        }
+        if (this.capture && event.data.generation === this.generation) this.frameHandler({samples: event.data.samples, sampleRate: event.data.sampleRate});
+      };
+      this.source.connect(node);
+      node.connect(this.context.destination);
+    } catch (error) {
+      // A worklet failure can precede a permission grant. Invalidate the request
+      // so its later stream is stopped rather than keeping the microphone open.
+      if (epoch === this.microphoneEpoch) this.releaseMicrophone();
+      throw error;
+    }
+  }
+
+  releaseMicrophone() {
+    this.microphoneEpoch++;
+    this.setCapture(false);
+    if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
+    const streams = [this.stream, this.pendingStream];
+    this.stream = undefined;
+    this.pendingStream = undefined;
+    if (this.captureNode) {
+      this.captureNode.port.onmessage = null;
+      this.captureNode.port.close();
+      this.captureNode.disconnect();
+      this.captureNode = undefined;
+    }
+    this.source?.disconnect();
+    this.source = undefined;
+    for (const track of streams.flatMap(stream => stream?.getTracks() ?? [])) {
+      track.onended = null;
+      track.onmute = null;
+      track.stop();
+    }
   }
 
   onFrame(callback: (frame: AudioFrame) => void) { this.frameHandler = callback; }
@@ -144,8 +187,7 @@ export class BrowserAudio implements ConversationAudio {
 
   close() {
     if (this.closed) return;
-    if (this.pendingFlush) { clearTimeout(this.pendingFlush.timer); this.pendingFlush.resolve(); this.pendingFlush = undefined; }
-    this.setCapture(false);
+    this.releaseMicrophone();
     this.closed = true;
     this.stopPlayback();
     this.frameHandler = () => {};
@@ -153,9 +195,6 @@ export class BrowserAudio implements ConversationAudio {
     this.errorHandler = () => {};
     this.interruptionHandler = () => {};
     this.context.onstatechange = null;
-    this.captureNode?.disconnect();
-    this.source?.disconnect();
-    this.stream?.getTracks().forEach(track => track.stop());
     this.output.disconnect();
     void this.context.close().catch(() => {});
   }

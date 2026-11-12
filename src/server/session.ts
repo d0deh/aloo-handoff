@@ -1,3 +1,5 @@
+import 'server-only';
+import { createHash, randomUUID } from 'node:crypto';
 import { outputLanguages, supportsPair } from '../providers/languages';
 import type { Language, ProviderId, SessionCredential } from '../providers/types';
 
@@ -17,6 +19,8 @@ export async function mintCredentials(provider: ProviderId, targets: Language[],
     throw new SessionError('unsupported_pair',400);
   }
   const now = Date.now();
+  // One anonymous conversation-pair identifier, with no account, IP or key input.
+  const safetyIdentifier = provider === 'openai' ? createHash('sha256').update(randomUUID()).digest('hex') : '';
   return Promise.all(targets.map(async target => {
     const openai = provider === 'openai';
     const request = openai ? {
@@ -37,7 +41,7 @@ export async function mintCredentials(provider: ProviderId, targets: Language[],
       ? 'https://api.openai.com/v1/realtime/translations/client_secrets'
       : 'https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
       method:'POST', cache:'no-store', signal:AbortSignal.timeout(15_000),
-      headers:openai ? {'Content-Type':'application/json',Authorization:`Bearer ${key}`} : {'Content-Type':'application/json','x-goog-api-key':key},
+      headers:openai ? {'Content-Type':'application/json',Authorization:`Bearer ${key}`,'OpenAI-Safety-Identifier':safetyIdentifier} : {'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify(request),
     });
     // Do not forward provider error bodies: they can contain credentials or request details.

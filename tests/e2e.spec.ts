@@ -150,7 +150,7 @@ test('Home defaults to OpenAI with supported languages and provider choice lives
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Tarjimak', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle(/ترجمك/);
+  await expect(page).toHaveTitle('Voice conversation · Tarjimak');
   const a = page.getByRole('combobox', { name: 'Person A’s language' });
   const b = page.getByRole('combobox', { name: 'Person B’s language' });
   await expect(a.locator('option')).toHaveCount(6);
@@ -190,8 +190,12 @@ test('legacy Gemini default migrates to OpenAI until an explicit debug choice', 
 });
 
 test('hold fixture: both directions, caption sides, playback/replay gates, pause/resume, mute and end', async ({ page }) => {
+  const problems:string[]=[];page.on('pageerror',error=>problems.push(error.message));page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
+  await page.addInitScript(()=>{document.addEventListener('securitypolicyviolation',event=>{document.documentElement.dataset.cspViolation=event.violatedDirective;});});
+  const response=await page.request.get('/');const policy=response.headers()['content-security-policy'];expect(policy).toContain("default-src 'self'");expect(policy).not.toContain('unsafe-eval');expect(response.headers()['x-content-type-options']).toBe('nosniff');
   const fixture = await installFixture(page);
   await startEnglish(page);
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
   const a = page.getByTestId('speaker-a').getByRole('button');
   const b = page.getByTestId('speaker-b').getByRole('button');
   await hold(page, a);
@@ -230,16 +234,21 @@ test('hold fixture: both directions, caption sides, playback/replay gates, pause
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones.every(stream=>stream.getTracks().every(track=>track.readyState==='ended')))).toBe(true);
   const pausedCount = fixture.count();
   await page.waitForTimeout(200);
   expect(fixture.count()).toBe(pausedCount);
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await ready(page);
   expect(fixture.requests).toBe(2);
+  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones.length)).toBe(2);
+  expect(await page.evaluate(()=>window.__tarjimakFixtureAudio.microphones[1].getTracks().every(track=>track.readyState==='live'))).toBe(true);
   await page.getByRole('button', { name: 'Unmute translated audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Mute translated audio', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start conversation', exact: true })).toBeVisible();
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
+  expect(await page.locator('html').getAttribute('data-csp-violation')).toBeNull();expect(problems).toEqual([]);
   expect(await page.evaluate(() => window.__tarjimakFixtureAudio.microphones.every(stream => stream.getTracks().every(track => track.readyState === 'ended')))).toBe(true);
   const metrics = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '[]'), METRICS_STORAGE_KEY);
   expect(metrics[0]).toMatchObject({ provider: 'gemini', languageA: 'ar', languageB: 'en', sourceLanguage: 'ar', targetLanguage: 'en', mode: 'hold', outcome: 'completed' });
@@ -530,4 +539,27 @@ test('Chromium manifest installability check reports no errors',async({page,cont
  await import('node:fs/promises').then(fs=>fs.writeFile('docs/qa/overhaul/installability.json',JSON.stringify({engine:'Chromium',context:'localhost production build, not a physical phone',manifestErrors:manifest.errors,installabilityErrors:result.installabilityErrors},null,2)+'\n'));
 });
 
+});
+
+
+for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,height:812},{width:1280,height:800}]){
+ test(`terms and localized metadata ${locale} ${viewport.width}`,async({page})=>{
+  await page.setViewportSize(viewport);await page.addInitScript(locale=>localStorage.setItem('tarjimak.locale',locale),locale);
+  const response=await page.goto('/terms');expect(await response!.text()).toContain('شروط الاستخدام / Terms');
+  await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ترجمك':'Terms · Tarjimak');
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',locale==='ar'?'قواعد استخدام نسخة الاختبار وحدود الترجمة الصوتية.':'Use of the test version and limits of voice translation.');
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
+  await page.evaluate(()=>document.fonts.ready);await assertLayout(page);await page.screenshot({path:`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`,fullPage:true});
+  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Tarjimak':'شروط الاستخدام · ترجمك');
+  await page.goto('/debug');await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
+ });
+}
+
+test('public crawler files exclude debug/API and passcode is noindex',async({page})=>{
+ const sitemap=await(await page.request.get('/sitemap.xml')).text();expect(sitemap.match(/<loc>/g)).toHaveLength(3);expect(sitemap).toContain('/privacy</loc>');expect(sitemap).toContain('/terms</loc>');expect(sitemap).not.toMatch(/debug|api|offline/);
+ const robots=await(await page.request.get('/robots.txt')).text();expect(robots).toContain('Disallow: /api/');expect(robots).toContain('Disallow: /debug');expect(robots).toContain('Sitemap: https://tarjimak.vercel.app/sitemap.xml');
+ await page.route('**/api/access',route=>route.fulfill({json:{access:false}}));await page.goto('/');
+ await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ترجمك');
+ await page.getByRole('button',{name:'رجوع',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
+ await page.getByRole('link',{name:'الشروط',exact:true}).click();await expect(page).toHaveURL(/\/terms$/);
 });

@@ -8,6 +8,7 @@
   document.documentElement.lang = locale;
   document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.title = copy.title;
+  document.querySelector('meta[name=description]').content = copy.description;
   document.getElementById('heading').textContent = copy.title;
   document.getElementById('description').textContent = copy.description;
   const retry = document.getElementById('retry');

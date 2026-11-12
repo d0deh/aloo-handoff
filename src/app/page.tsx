@@ -9,9 +9,11 @@ import { OpenAIProvider } from '@/providers/openai';
 import { createBrowserSocketTransport } from '@/browser/socket-transport';
 import { OpenAIWebRTCTransport } from '@/browser/openai-transport';
 import { BrowserAudio } from '@/browser/audio';
+import { requestCredentials } from '@/browser/session';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
+import { usePageMetadata } from './page-metadata';
 import { useLocale } from './locale';
 import { InstallControl } from './install-control';
 import { AccessForm } from './access-form';
@@ -40,6 +42,7 @@ export default function Home(){
   const sessionId=useRef(0);
   const wake=useRef<WakeLockSentinel|null>(null);
   const t=copy[locale];
+  usePageMetadata(snapshot&&snapshot.phase!=='ended'?'conversation':accessForm?'access':'home',locale);
   useEffect(()=>{
     const abort=new AbortController();
     let mounted=true;
@@ -71,22 +74,16 @@ export default function Home(){
     controller.current?.end();
     try{
       const audio=new BrowserAudio();
-      // Called in the tap handler before any network await, required by mobile Safari.
-      const unlocked=audio.unlock();
       const current=new ConversationController({
         settings,audio,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
-        getCredentials:async()=>{
-          const response=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});
-          const result=await response.json(); if(!response.ok)throw new Error(result.error||'connection_failed');
-          return {a:result.toB,b:result.toA};
-        },
+        getCredentials:()=>requestCredentials(settings),
         onMetric:metric=>{try{const values=parseMetrics(localStorage.getItem(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
       });
       controller.current=current;
       current.subscribe(state=>{if(sessionId.current===id)setSnapshot({...state});});
       setSnapshot({...current.getSnapshot()});
-      await unlocked;
+      // start synchronously unlocks audio and requests the microphone in this tap.
       await current.start();
       if(sessionId.current===id&&current.getSnapshot().phase==='ready')await lockScreen();
     }catch(error){
@@ -115,7 +112,7 @@ export default function Home(){
       <button className="start-button" disabled={access==='loading'} onClick={start}>{access==='loading'?t.connecting:t.start}<Icon name="play"/></button>
     </div>
     {!consent&&<InstallControl locale={locale}/>}
-    <footer inert={consent}><Link href="/privacy">{t.privacy}</Link></footer>
+    <footer inert={consent}><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
     {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={event=>{if(event.key==='Escape')setConsent(false);if(event.key==='Tab'){const buttons=event.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="text-button" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
   </main>;
 }

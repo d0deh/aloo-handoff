@@ -35,6 +35,18 @@ describe('session boundary',()=>{
     await expect(mintCredentials('openai',['en'],'server-secret',f)).rejects.toThrow('provider_access_denied');
   });
 
+  it('sends a fresh nonpersonal hashed safety identifier for each OpenAI mint invocation',async()=>{
+    const expiresAt=Math.floor(Date.now()/1000)+60;
+    const fetcher=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({value:'ek_fixture',expires_at:expiresAt})));
+    const credentials=await mintCredentials('openai',['en','zh'],'fixture-secret',fetcher);
+    await mintCredentials('openai',['en'],'fixture-secret',fetcher);
+    const ids=fetcher.mock.calls.map(([,options])=>options.headers['OpenAI-Safety-Identifier']);
+    expect(ids[0]).toMatch(/^[a-f0-9]{64}$/);
+    expect(ids[1]).toBe(ids[0]);expect(ids[2]).not.toBe(ids[0]);
+    expect(JSON.stringify(credentials)).not.toContain(ids[0]);
+    expect(ids[0]).not.toContain('fixture-secret');
+  });
+
   it('rejects malformed credentials and never returns a server key as a token',async()=>{
     for(const response of [{name:'server-secret'},{name:'not-a-token'},null,[],{name:42}]){
       const f=vi.fn().mockResolvedValue(new Response(JSON.stringify(response)));

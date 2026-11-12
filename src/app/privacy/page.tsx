@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
+import {usePageMetadata} from '../page-metadata';
 import {useLocale} from '../locale';
 import {Icon} from '../ui';
 export default function Privacy(){
-  const [locale,setLocale]=useLocale();const ar=locale==='ar';
+  const [locale,setLocale]=useLocale();const ar=locale==='ar';usePageMetadata('privacy',locale);
   return <main className="document-page" dir={ar?'rtl':'ltr'}><header className="page-header"><h1>{ar?'الخصوصية':'Privacy'}</h1><nav><Link href="/"><Icon name="back"/>{ar?'الرئيسية':'Home'}</Link><button className="locale-switch" onClick={()=>setLocale(ar?'en':'ar')} lang={ar?'en':'ar'}>{ar?'English':'العربية'}</button></nav></header><article>
     <section><h2>{ar?'الصوت والترجمة':'Audio and translation'}</h2><p>{ar?'عند التحدث، يُرسل صوتك مباشرة إلى OpenAI أو Google للمعالجة خارج المملكة العربية السعودية. تستقبل الترجمة النصية والصوتية على جهازك. لا يمر الصوت أو النصوص بخادمنا، ولا نخزنهما عليه.':'When you speak, your audio goes directly to OpenAI or Google for processing outside Saudi Arabia. Translated text and audio return to your device. Audio and transcripts do not pass through or get stored on our server.'}</p></section>
     <section><h2>{ar?'على جهازك':'On your device'}</h2><p>{ar?'نحفظ اللغات والإعدادات وموافقة المعالجة وقياسات التوقيت في المتصفح. لا تحتوي القياسات على صوت أو نصوص. يبقى صوت إعادة التشغيل في الذاكرة مؤقتًا ويُحذف عند إنهاء المحادثة. يمكنك مسح القياسات من صفحة القياسات أو مسح بيانات الموقع من المتصفح.':'Languages, preferences, processing consent and timing measurements are saved in your browser. Measurements contain no audio or transcripts. Replay audio stays temporarily in memory and is discarded when you end the conversation. Clear measurements on the measurements page or clear site data in your browser.'}</p></section>

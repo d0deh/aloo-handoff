@@ -13,6 +13,7 @@ class FakeAudio implements ConversationAudio {
   frameHandler: (frame:AudioFrame)=>void = () => {};
   drainHandler: ()=>void = () => {};
   interruptionHandler: (code:string)=>void = () => {};
+  releaseMicrophone = vi.fn(() => {this.capture=false;});
   initialize = vi.fn(async () => {});
   unlock = vi.fn(async () => {});
   onFrame(callback:(frame:AudioFrame)=>void) {this.frameHandler=callback;}
@@ -157,7 +158,7 @@ describe('half-duplex hold conversation',()=>{
     controller.pause();expect(audio.capture).toBe(false);expect(controller.getSnapshot().phase).toBe('paused');
     expect(sessions.a[0].stop).toHaveBeenCalledOnce();expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(metrics[0].outcome).toBe('cancelled');
     sessions.a[0].source({text:'late'});sessions.a[0].audio(frame());expect(audio.playCalls).toHaveLength(0);
-    await controller.resume();expect(getCredentials).toHaveBeenCalledTimes(2);expect(audio.initialize).toHaveBeenCalledTimes(1);
+    await controller.resume();expect(getCredentials).toHaveBeenCalledTimes(2);expect(audio.initialize).toHaveBeenCalledTimes(2);
     controller.hold('b');sessions.a[0].source({text:'stale'});expect(controller.getSnapshot().captions.a.source).toBe('');controller.end();
     expect(audio.closed).toBe(true);expect(sessions.b[1].stop).toHaveBeenCalledOnce();
   });
@@ -308,5 +309,27 @@ describe('unattended session cost guards',()=>{
     for(let index=0;index<5;index++){f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(12500);}
     expect(f.controller.getSnapshot().phase).toBe('ready');f.sessions.a[0].error('connection_lost');
     expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+});
+
+
+describe('microphone release and user-gesture reacquisition',()=>{
+  it('releases the microphone on Pause and starts unlock and reacquisition synchronously on Resume',async()=>{
+    const f=make();await f.controller.start();f.controller.pause();expect(f.audio.releaseMicrophone).toHaveBeenCalledOnce();
+    let unlocked!:()=>void;f.audio.unlock.mockImplementationOnce(()=>new Promise(resolve=>{unlocked=resolve;}));
+    const resuming=f.controller.resume();expect(f.audio.unlock).toHaveBeenCalledTimes(2);expect(f.audio.initialize).toHaveBeenCalledTimes(2);
+    expect(f.getCredentials).toHaveBeenCalledTimes(1);unlocked();await resuming;expect(f.getCredentials).toHaveBeenCalledTimes(2);f.controller.end();
+  });
+  it('does not mint sessions when microphone reacquisition is denied',async()=>{
+    const f=make();await f.controller.start();f.controller.pause();f.audio.initialize.mockRejectedValueOnce(new Error('mic_denied'));
+    await f.controller.resume();expect(f.getCredentials).toHaveBeenCalledTimes(1);expect(f.controller.getSnapshot()).toMatchObject({phase:'error',error:'mic_denied',micLive:false});expect(f.audio.closed).toBe(true);f.controller.end();
+  });
+  it('ignores an old initialization completion after Pause/Resume and End during a new permission prompt',async()=>{
+    const f=make();let initial!:()=>void;f.audio.initialize.mockImplementationOnce(()=>new Promise(resolve=>{initial=resolve;}));
+    const first=f.controller.start();f.controller.pause();await f.controller.resume();initial();await first;
+    expect(f.getCredentials).toHaveBeenCalledTimes(1);expect(f.controller.getSnapshot().phase).toBe('ready');
+    f.controller.pause();let permission!:()=>void;f.audio.initialize.mockImplementationOnce(()=>new Promise(resolve=>{permission=resolve;}));
+    const pending=f.controller.resume();f.controller.end();permission();await pending;
+    expect(f.getCredentials).toHaveBeenCalledTimes(1);expect(f.controller.getSnapshot().phase).toBe('ended');
   });
 });

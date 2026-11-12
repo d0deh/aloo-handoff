@@ -1,0 +1,17 @@
+import {expect,it} from 'vitest';
+import {bilingualMetadata,localizedMetadata,pageCopy,isPublicPage,type PageName} from '../src/app/metadata-copy';
+import robots from '../src/app/robots';
+import sitemap from '../src/app/sitemap';
+it('gives every page distinct Arabic and English titles/descriptions and private states noindex',()=>{
+ for(const page of Object.keys(pageCopy) as PageName[]){
+  const ar=localizedMetadata(page,'ar'),en=localizedMetadata(page,'en');
+  expect(ar.title).toContain('ترجمك');expect(en.title).toContain('Tarjimak');expect(ar.description).not.toEqual(en.description);
+  expect(bilingualMetadata(page).description).toContain(ar.description);expect(bilingualMetadata(page).description).toContain(en.description);
+  expect(bilingualMetadata(page).robots.index).toBe(isPublicPage(page));
+ }
+ for(const page of ['debug','access','conversation','offline','browser','missing','error'] as const)expect(bilingualMetadata(page).robots.index).toBe(false);
+});
+it('publishes only Home, privacy and terms in the sitemap and excludes private endpoints',()=>{
+ expect(sitemap().map(item=>new URL(item.url).pathname)).toEqual(['/','/privacy','/terms']);
+ expect(robots().rules).toMatchObject({disallow:['/api/','/debug','/offline.html']});
+});

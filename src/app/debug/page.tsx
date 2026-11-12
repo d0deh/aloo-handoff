@@ -4,11 +4,12 @@ import Link from 'next/link';
 import {DEFAULT_SETTINGS,SETTINGS_STORAGE_KEY,LEGACY_SETTINGS_STORAGE_KEY,readSettings,changeProvider,type Settings} from '@/core/settings';
 import type {ProviderId} from '@/providers/types';
 import {METRICS_STORAGE_KEY,parseMetrics,summarizeMetrics,metricsToCsv,type UtteranceMetric} from '@/core/metrics';
+import {usePageMetadata} from '../page-metadata';
 import {useLocale} from '../locale';
 import {Icon} from '../ui';
 const timing=(value:number|null)=>value===null?'—':`${Math.round(value)} ms`;
 export default function Debug(){
-  const [locale,setLocale]=useLocale();const ar=locale==='ar';
+  const [locale,setLocale]=useLocale();const ar=locale==='ar';usePageMetadata('debug',locale);
   const [rows,setRows]=useState<UtteranceMetric[]>([]);
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [storageError,setStorageError]=useState(false);

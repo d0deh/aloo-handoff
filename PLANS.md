@@ -16,10 +16,10 @@ After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit
 - [x] Installability/manifest check, behavior tests and reviewed screenshot matrix; all five checks and commit.
 
 ## 3. Launch checklist
-- [ ] Bilingual per-page SEO/OG, noindex states, robots/sitemap and linked terms/privacy.
-- [ ] CSP/security headers with fixture conversation/console proof.
-- [ ] server-only guards, anonymous hashed OpenAI safety identifier, Pause releases mic and Resume reacquires; assess already-fixed scheduling.
-- [ ] Async loading/error audit, tests/screenshots; all five checks and commit.
+- [x] Bilingual per-page SEO/OG, noindex states, robots/sitemap and linked terms/privacy.
+- [x] CSP/security headers with fixture conversation/console proof.
+- [x] server-only guards, anonymous hashed OpenAI safety identifier, Pause releases mic and Resume reacquires; assess already-fixed scheduling.
+- [x] Async loading/error audit, tests/screenshots; all five checks and commit.
 
 ## 4. Live-check harness
 - [ ] Single live:check command, same minting code, portable Node transports, <=12 sessions, keys optional per provider.

@@ -30,8 +30,8 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | 92 unit/regression tests |
-| `npm run test:e2e` | 19 Chromium tests; run build first and leave port 3000 free |
+| `npm test` | Unit/regression tests |
+| `npm run test:e2e` | Chromium integration tests; run build first and leave port 3000 free |
 
 E2E starts its own production server with empty provider keys and a nonsecret fixture passcode. Provider/audio fixtures never call live services. One separate test uses an actual oscillator and loopback RTCPeerConnection. Reviewed screenshots are in `docs/qa/overhaul`; normal tests preserve them. To refresh explicitly in PowerShell, set `$env:UPDATE_QA='1'`, run E2E, then `Remove-Item Env:UPDATE_QA`. Inspect every updated image before committing it.
 
@@ -51,7 +51,7 @@ Hold mode captures a 250 ms release tail and flushes the partial worklet buffer 
 
 Capture is gated before playback/replay. Playback has 180 ms initial headroom; outbound WebRTC primes 60 ms. Gemini completion uses provider completion signals after playback drains, with a six-second fallback. OpenAI uses 2.5 seconds of output quiet. Both retain a 350 ms echo tail and an 800 ms late-output guard. Finite guards cannot prove alignment for arbitrarily late provider output; live testing is still required.
 
-Pause, errors, backgrounding and interruptions stop provider sessions and gate capture. Three idle minutes auto-pause and release Wake Lock. Independently, ten minutes without screen interaction pause either mode, even while noise keeps triggering turns. Pointer/touch, keyboard and accessible click events anywhere in the conversation reset only this interaction deadline; provider/VAD events do not. Five consecutive Auto turns with no translated text or audio also pause: the first four empty turns retry, a translated result resets the count, and unresolved output still requires the existing manual fallback. These pauses show a notice in each participant’s language and require Resume; starting/resuming gives a fresh deadline and empty-turn count. Gemini expiry pauses with an explicit Resume action; resumption is enabled in setup/constraints, but reconnect creates fresh sessions without retained history. Resume/reconnect remain user actions. Paused microphone tracks remain disabled until End/reconnect stops them.
+Pause, errors, backgrounding and interruptions stop provider sessions and gate capture. Three idle minutes auto-pause and release Wake Lock. Independently, ten minutes without screen interaction pause either mode, even while noise keeps triggering turns. Pointer/touch, keyboard and accessible click events anywhere in the conversation reset only this interaction deadline; provider/VAD events do not. Five consecutive Auto turns with no translated text or audio also pause: the first four empty turns retry, a translated result resets the count, and unresolved output still requires the existing manual fallback. These pauses show a notice in each participant’s language and require Resume; starting/resuming gives a fresh deadline and empty-turn count. Gemini expiry pauses with an explicit Resume action; resumption is enabled in setup/constraints, but reconnect creates fresh sessions without retained history. Resume/reconnect remain user actions. Pause stops microphone tracks and detaches the capture graph. Resume reacquires microphone permission directly from its tap before fresh credential minting; late grants after Pause/End are stopped.
 
 ## UI, metrics and privacy
 

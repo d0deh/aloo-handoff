@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts'],
+  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 40_000,

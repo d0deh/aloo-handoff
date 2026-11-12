@@ -1,3 +1,4 @@
+import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
 import { SessionError } from './session';
 export const noStore = { 'Cache-Control': 'no-store, private', Pragma: 'no-cache' };

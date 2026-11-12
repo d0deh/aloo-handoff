@@ -54,8 +54,13 @@
 
 ## ASTRA installed-app run — 12 November 2026
 - M1 fixed `bb65bd7`: per-IP access bucket first; sixty requests from one IP leave another able to attempt. Old-code regression failed; corrected tests pass. Supersedes the previous global-first decision.
-- M2 fixed (this milestone): Arabic standalone portrait manifest, token-derived theme, Apple metadata, hand-drawn SVG and reproducible PNG/maskable/Apple/favicon/OG exports; no new dependency.
-- M2 fixed: unrotated safe-area container, dynamic viewport, controlled overscroll, selectable captions, Android accepted/refused vibration, localized install/in-app-browser/offline states and remembered dismissal.
-- M2 fixed: six explicit offline assets only; no API/audio/transcript caching; worker updates wait until all old clients close, never reload a conversation.
-- M2 verified: 103 unit tests; Chromium CDP reports zero manifest/installability errors; 16 new screenshots inspected individually in both locales/sizes. First-visit offline, immediate Android prompt and real-phone installation cannot be guaranteed from desktop checks.
+- M2 fixed `61a068b`: Arabic standalone portrait manifest, token-derived theme, Apple metadata, hand-drawn SVG and reproducible PNG/maskable/Apple/favicon/OG exports; no new dependency.
+- M2 fixed `61a068b`: unrotated safe-area container, dynamic viewport, controlled overscroll, selectable captions, Android accepted/refused vibration, localized install/in-app-browser/offline states and remembered dismissal.
+- M2 fixed `61a068b`: six explicit offline assets only; no API/audio/transcript caching; worker updates wait until all old clients close, never reload a conversation.
+- M2 verified `61a068b`: 103 unit tests; Chromium CDP reports zero manifest/installability errors; 16 new screenshots inspected individually in both locales/sizes. First-visit offline, immediate Android prompt and real-phone installation cannot be guaranteed from desktop checks.
 - Platform evidence: https://web.dev/articles/install-criteria ; https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios ; https://webkit.org/blog/7929/designing-websites-for-iphone-x/ ; https://web.dev/articles/service-worker-lifecycle .
+- M3 fixed (this milestone): bilingual page metadata, private-state noindex, public robots/sitemap, SVG-derived OG and linked terms; server-only guards and anonymous SHA-256 safety identifiers.
+- M3 fixed: exact-endpoint CSP and security headers; static Next bootstrap needs unsafe-inline, but production excludes unsafe-eval. Fixture conversation asserts no CSP/console errors.
+- M3 fixed: Pause stops tracks/capture graph; Resume starts fresh permission in the tap before credentials. Late grants/callbacks cannot reactivate capture. Existing one-onset-timer-per-stream already solved scheduling, so unchanged.
+- M3 async audit: added twenty-second credential deadline, offline retry pending/error and service-worker retry feedback; existing access, consent/start, reconnect/resume, install/copy and audio errors retain loading/recovery paths. Optional Wake Lock denial stays nonfatal.
+- M3 verified: build, lint, typecheck, 122 unit tests and 36 Chromium tests pass; four terms screenshots and eight changed install/Home screenshots inspected individually.
