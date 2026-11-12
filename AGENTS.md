@@ -21,7 +21,9 @@ Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/prov
 
 Keep `src/providers` and `src/core` plain portable TypeScript, free of DOM, React, Next.js and Node imports. Browser media belongs in `src/browser`; access, limits and key handling in `src/server`/API routes. UI components live in `src/app`.
 
-Use the frontend-design skill before major visual changes and generate a concept before implementation. CSS tokens (palette, five type sizes, spacing, radius, stroke, motion) live only in `src/app/globals.css`. Use logical properties. Self-host IBM Plex Sans/Arabic; retain font license. Arabic/Urdu line height 1.7, Latin 1.5; system fallback for Hindi/Bengali/Chinese. Do not ship generated raster UI or text. Every panel uses that participant's language via `src/core/panel-copy.ts`.
+Use Impeccable for visual work and Superpowers for planning, test-first work and debugging when approved and installed; AGENTS.md wins every conflict. Both official packs were reviewed and skipped under this run's no-data-sending/no-global-settings rule; see `docs/skill-review.md`. Continue without them, using these project rules. Generate a reference concept before major visual implementation.
+
+CSS tokens (palette, five type sizes, spacing, radius, stroke, motion) live only in `src/app/globals.css`. Use logical properties. Self-host IBM Plex Sans/Arabic; retain font license. Arabic/Urdu line height 1.7, Latin 1.5; system fallback for Hindi/Bengali/Chinese. Do not ship generated raster UI or text. Every panel uses that participant's language via `src/core/panel-copy.ts`.
 
 `APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name. Provider switch lives only on `/debug`, default OpenAI. Exact models: `gpt-realtime-translate`, `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic/Urdu/Turkish/Bengali: never silently substitute a model. Read both provider research files and current official docs before protocol changes.
 

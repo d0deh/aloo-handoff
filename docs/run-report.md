@@ -115,3 +115,11 @@ Needs the owner:
 - Unverified: real iOS/Android and rotated Arabic, acoustic latency/echo, broad speech/dialect/overlap quality, OpenAI live acceptance and account billing controls. Six-second quiet is local completion, not a server completion signal.
 - No dependencies, UI copy or user-facing features removed. Keys were never printed/committed; only explicitly permitted short speech fixtures/captions were saved. No push/deploy or account creation.
 - Full evidence: docs/live-check.md; updated research/acceptance/README. NEXT_PROMPT.md remains unread until this brief's final commit.
+
+## Alo identity run — 12 November 2026
+- Prerequisite: LIVE_FIX completed in ce6f8fc; NEXT_PROMPT then read in full. No further provider calls, push, deploy, account or paid service.
+- M1 DONE (this section's initial commit): both skill packs reviewed and skipped under the owner's pre-install rule; AGENTS sets intended use and precedence without pretending they are installed.
+- Impeccable 4.8.2, official pbakaus/impeccable at b4bff1626c344067788c2679f048a20057c7cc5a: external catalog/context requests and telemetry instructions.
+- Superpowers 7.0.2, official obra/superpowers at 22f0b463e7a5e579904dd6211a520321035526f7: global Codex configuration and visual-companion telemetry instructions.
+- Installed location/removal: none/nothing to uninstall. Inert review clones are in the chat workspace's work/alo-skill-review/{impeccable,superpowers}; delete those review folders to remove them. Exact sources/steps/evidence: docs/skill-review.md.
+- M1 verification: build, lint, typecheck, 208 unit tests and 37 Chromium E2E passed; no application behavior changed.
