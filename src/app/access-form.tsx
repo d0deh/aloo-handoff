@@ -8,7 +8,7 @@ export function AccessForm({ locale, onAccess, onCancel }: { locale: 'ar' | 'en'
   return <form className="consent" onSubmit={async event => {
     event.preventDefault(); if (pending) return; setPending(true); setError('');
     try {
-      const response = await fetch('/api/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passcode }) });
+      const response = await fetch('/api/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passcode }), signal:AbortSignal.timeout(15000) });
       if (response.ok) { setPasscode(''); onAccess(); }
       else setError(response.status === 401 ? (ar ? 'رمز الدخول غير صحيح.' : 'Incorrect passcode.') : response.status === 429 ? (ar ? 'محاولات كثيرة. حاول بعد ١٠ دقائق.' : 'Too many attempts. Try in 10 minutes.') : (ar ? 'الدخول غير متاح الآن. حاول لاحقًا.' : 'Access is unavailable. Try later.'));
     } catch { setError(ar ? 'تعذّر الاتصال. حاول مجددًا.' : 'Could not connect. Try again.'); }

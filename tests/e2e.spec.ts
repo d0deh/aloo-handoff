@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';
 import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/settings';
 
@@ -105,8 +106,8 @@ async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
   await page.goto('/debug');
   await page.getByRole('button', { name: 'Gemini', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if(await page.getByRole('button', { name: 'English', exact: true }).isVisible())await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('combobox', { name: 'Person A’s language' }).selectOption(pair.a);
   await page.getByRole('combobox', { name: 'Person B’s language' }).selectOption(pair.b);
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
@@ -119,7 +120,7 @@ async function startEnglish(page: Page, auto = false) {
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await expect(page.locator('.conversation')).toBeVisible();
-  await expect(page.locator('.speaker-status').first()).toHaveText('Ready');
+  await expect(page.locator('.speaker-status').first()).toHaveText(auto?'Listening':'Ready');
 }
 
 async function hold(page: Page, button: Locator) {
@@ -127,7 +128,7 @@ async function hold(page: Page, button: Locator) {
   await expect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.down('Space');
-  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  await expect(page.locator('.mic-state')).toHaveText(/^(Microphone live|الميكروفون يعمل)$/);
 }
 
 async function ready(page: Page) {
@@ -255,6 +256,8 @@ test('Arabic/Mandarin fixture keeps source and translated captions on their lang
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await ready(page);
+  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('按住说话 · 中文');
+  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('OpenAI 或 Google 将在沙特阿拉伯境外处理您的语音。');
   await hold(page, page.getByTestId('speaker-a').getByRole('button'));
   await expect.poll(() => fixture.countTarget('zh')).toBeGreaterThan(0);
   fixture.translate('zh', 'أين الفندق؟', '酒店在哪里？', 'ar', 0.3);
@@ -340,4 +343,99 @@ test('microphone permission denial is actionable and creates no provider session
   await expect(page.getByText('Allow microphone access in your browser settings, then try again.', { exact: true })).toBeVisible();
   expect(fixture.requests).toBe(0);
   expect(fixture.sessions).toHaveLength(0);
+});
+
+async function assertLayout(page:Page, conversation=false){
+  const viewport=page.viewportSize()!;
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+  if(conversation){
+    const controls=page.locator('.session-controls button');
+    await expect(controls).toHaveCount(4);
+    for(const control of await controls.all()){
+      await expect(control).toHaveText('');
+      await expect(control).toHaveAttribute('aria-label',/.+/);
+    }
+    const buttons=page.locator('.conversation button');
+    for(let index=0;index<await buttons.count();index++){
+      const box=await buttons.nth(index).boundingBox();expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(-1);expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+1);
+      expect(box!.y).toBeGreaterThanOrEqual(-1);expect(box!.y+box!.height).toBeLessThanOrEqual(viewport.height+1);
+      expect(box!.height).toBeGreaterThanOrEqual(48);
+    }
+    for(const side of ['a','b']){
+      const button=page.getByTestId(`speaker-${side}`).locator('.hold-button');
+      const box=await button.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(72);
+    }
+  }
+}
+
+for(const locale of ['ar','en'] as const){
+  for(const viewport of [{width:375,height:812},{width:1280,height:800}]){
+    test(`overhaul visual matrix ${locale} ${viewport.width}x${viewport.height}`,async({page})=>{
+      await page.setViewportSize(viewport);
+      const problems:string[]=[];
+      page.on('pageerror',error=>problems.push(error.message));
+      page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
+      const fixture=await installFixture(page);
+      await page.addInitScript(({locale,key})=>{
+        localStorage.setItem('tarjimak.locale',locale);
+        if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({provider:'gemini',a:'en',b:'ar',mode:'hold'}));
+      },{locale,key:SETTINGS_STORAGE_KEY});
+      let locked=true;
+      await page.route('**/api/access',route=>{
+        if(route.request().method()==='POST')locked=false;
+        return route.fulfill({json:{access:!locked}});
+      });
+      const directory='docs/qa/overhaul';await mkdir(directory,{recursive:true});
+      const shot=async(name:string,conversation=false)=>{
+        await page.evaluate(async()=>{await Promise.all(Array.from(document.fonts,face=>face.load()));await document.fonts.ready;});await assertLayout(page,conversation);
+        expect(await page.evaluate(()=>Array.from(document.fonts).filter(font=>font.status==='loaded').length)).toBeGreaterThanOrEqual(4);
+        const path=`${directory}/${name}-${locale}-${viewport.width}x${viewport.height}.png`;
+        if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:!conversation,animations:'disabled',caret:'hide'});
+      };
+      await page.goto('/');
+      const start=page.getByRole('button',{name:locale==='ar'?'ابدأ المحادثة':'Start conversation',exact:true});
+      await expect(start).toBeEnabled();
+      const startBox=await start.boundingBox();expect(startBox!.y+startBox!.height).toBeLessThanOrEqual(viewport.height);
+      await shot('home');await start.click();await expect(page.locator('input[type=password]')).toBeVisible();await shot('passcode');
+      await page.locator('input[type=password]').fill('fixture-only');await page.locator('form button[type=submit],form .start-button').click();
+      await expect(page.getByRole('dialog')).toBeVisible();await shot('consent');
+      await page.getByRole('button',{name:locale==='ar'?'أوافق وأبدأ':'Agree and start',exact:true}).click();await ready(page);await shot('conversation-idle',true);
+      const talk=page.getByTestId('speaker-a').getByRole('button');await hold(page,talk);
+      await expect.poll(()=>fixture.countTarget('ar')).toBeGreaterThan(0);
+      fixture.source('ar','Where is the entrance?','en');await expect(page.getByTestId('source-a')).toHaveText('Where is the entrance?');await shot('conversation-listening',true);
+      fixture.translate('ar','','أين المدخل؟ السلام عليكم.','en',1.5);await page.keyboard.up('Space');
+      await expect(page.getByTestId('speaker-b')).toHaveAttribute('data-speaking','true');await shot('conversation-speaking',true);
+      await ready(page);await shot('conversation-arabic-rotated',true);
+      const caption=page.getByTestId('translation-b');await expect(caption).toHaveText('أين المدخل؟ السلام عليكم.');
+      expect(await caption.evaluate(element=>parseFloat(getComputedStyle(element).lineHeight)/parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(1.7);
+      await expect(page.getByTestId('speaker-b')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
+      fixture.disconnect('ar');await expect(page.locator('.session-message')).toBeVisible();await shot('conversation-error',true);
+      await page.getByRole('button',{name:locale==='ar'?'إنهاء':'End',exact:true}).click();
+      await page.goto('/debug');await expect(page.locator('.utterance-list')).toBeVisible();await shot('debug');
+      await page.goto('/privacy');await expect(page.locator('article')).toBeVisible();await shot('privacy');
+      expect(problems).toEqual([]);
+    });
+  }
+}
+
+for(const viewport of [{width:320,height:568},{width:844,height:390}]){
+  test(`overhaul compact controls ${viewport.width}x${viewport.height}`,async({page})=>{
+    await page.setViewportSize(viewport);await page.emulateMedia({reducedMotion:'reduce'});
+    const fixture=await installFixture(page);await startEnglish(page);await assertLayout(page,true);
+    await expect(page.getByTestId('speaker-a').getByRole('button')).toHaveCSS('transition-duration','0s');
+    await hold(page,page.getByTestId('speaker-a').getByRole('button'));await expect.poll(()=>fixture.count()).toBeGreaterThan(0);
+    fixture.translate('en','أين المدخل؟','Where is the entrance?','ar',0.3);await page.keyboard.up('Space');await ready(page);await assertLayout(page,true);
+    fixture.disconnect('en');await expect(page.locator('.session-message')).toBeVisible();await assertLayout(page,true);
+    const path=`docs/qa/overhaul/compact-error-en-${viewport.width}x${viewport.height}.png`;
+    if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path});
+  });
+}
+
+test('custom not found screen contains Arabic and English and returns Home',async({page})=>{
+  await page.goto('/no-such-tarjimak-page');
+  await expect(page.getByRole('heading',{name:'الصفحة غير موجودة',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
+  if(process.env.UPDATE_QA==='1'||!existsSync('docs/qa/overhaul/not-found.png'))await page.screenshot({path:'docs/qa/overhaul/not-found.png'});
+  await page.getByRole('link',{name:'الرئيسية / Home',exact:true}).click();await expect(page.locator('.home')).toBeVisible();
 });

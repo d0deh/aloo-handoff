@@ -13,15 +13,15 @@ import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
 import { AccessForm } from './access-form';
-import { panelCopy } from '@/core/panel-copy';
+import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
 import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
 
 type Locale = 'ar'|'en';
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const copy={
-  ar:{name:APP_NAME_AR,intro:'تحدّثا بلغتين، على هاتف واحد.',languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',listening:'يستمع',translating:'يترجم',speaking:'يتحدث',ready:'جاهز',paused:'متوقف مؤقتًا',pause:'إيقاف مؤقت',resume:'متابعة',end:'إنهاء',replay:'إعادة الصوت',mute:'كتم الصوت',unmute:'تشغيل الصوت',muteAudio:'كتم صوت الترجمة',unmuteAudio:'تشغيل صوت الترجمة',mic:'الميكروفون يعمل',micOff:'الميكروفون مغلق',holdButton:'اضغط مطولًا للتحدث',empty:'تحدث عندما تكون مستعدًا',wait:'انتظر الترجمة',reconnect:'إعادة الاتصال',fallback:'استخدم الضغط للتحدث',uncertain:'لم يتضح المتحدث.',consentTitle:'قبل أن تبدأ',consent:'يُعالَج صوتك لدى خدمة ذكاء اصطناعي خارج المملكة العربية السعودية. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع',notConfigured:'خدمة الترجمة لم تُفعّل بعد. أضف مفتاح الخدمة في إعدادات الاستضافة.',denied:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.',unavailable:'تعذّر الاتصال بخدمة الترجمة. حاول مرة أخرى.',unsupported:'هذا الزوج من اللغات غير مدعوم.',noAudio:'لم يصل صوت مترجم. حاول التحدث مجددًا.',audioUnsupported:'هذا المتصفح لا يدعم الصوت المطلوب. افتح التطبيق في Safari أو Chrome محدث.',error:'انقطع الاتصال',swap:'تبديل اللغتين'},
-  en:{name:APP_NAME_EN,intro:'Two languages. One shared phone.',languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',listening:'Listening',translating:'Translating',speaking:'Speaking',ready:'Ready',paused:'Paused',pause:'Pause',resume:'Resume',end:'End',replay:'Replay',mute:'Mute',unmute:'Unmute',muteAudio:'Mute translated audio',unmuteAudio:'Unmute translated audio',mic:'Microphone live',micOff:'Microphone off',holdButton:'Hold to talk',empty:'Speak when you’re ready',wait:'Wait for translation',reconnect:'Reconnect',fallback:'Use hold to talk',uncertain:'Speaker not identified.',consentTitle:'Before you start',consent:'Your audio is processed by a third-party AI service outside Saudi Arabia. Translations can be wrong. Do not rely on them for medical, legal, or emergency decisions.',agree:'Agree and start',cancel:'Go back',notConfigured:'Translation is not configured yet. Add this provider’s key in the hosting settings.',denied:'Allow microphone access in your browser settings, then try again.',unavailable:'Could not connect to the translation service. Try again.',unsupported:'This language pair is not supported.',noAudio:'No translated audio arrived. Try speaking again.',audioUnsupported:'This browser does not support the required audio. Open a current Safari or Chrome browser.',error:'Connection lost',swap:'Swap languages'},
+  ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:'تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية. لا نخزن الصوت أو النصوص على خادمنا. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع'},
+  en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:'OpenAI or Google processes your audio outside Saudi Arabia. We do not store audio or transcripts on our server. Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.',agree:'Agree and start',cancel:'Go back'},
 };
 function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* Private browsing/storage full: the session still works. */}}
 function errorText(code:string|null|undefined,t:typeof copy.en){return messageFor(code,t===copy.ar?'ar':'en');}
@@ -41,9 +41,12 @@ export default function Home(){
   const t=copy[locale];
   useEffect(()=>{
     const abort=new AbortController();
-    fetch('/api/access',{signal:abort.signal}).then(async response=>{const data=await response.json();setAccess(response.ok&&data.access?'allowed':'required');}).catch(()=>{if(!abort.signal.aborted)setAccess('required');});
-    return()=>abort.abort();
+    let mounted=true;
+    const timeout=setTimeout(()=>abort.abort(),15000);
+    fetch('/api/access',{signal:abort.signal}).then(async response=>{const data=await response.json();if(mounted){setAccess(response.ok&&data.access?'allowed':'required');if(!response.ok)setHomeError(data.error??'connection_failed');}}).catch(()=>{if(mounted){setAccess('required');setHomeError('connection_failed');}}).finally(()=>clearTimeout(timeout));
+    return()=>{mounted=false;clearTimeout(timeout);abort.abort();};
   },[]);
+  useEffect(()=>{if(snapshot?.phase==='paused'||snapshot?.phase==='error'){void wake.current?.release();wake.current=null;}},[snapshot?.phase]);
   useEffect(()=>{
     try{
       // Browser-only preferences are hydrated after the server-rendered defaults.
@@ -86,74 +89,33 @@ export default function Home(){
       setSnapshot({...current.getSnapshot()});
       await unlocked;
       await current.start();
-      if(sessionId.current===id)await lockScreen();
+      if(sessionId.current===id&&current.getSnapshot().phase==='ready')await lockScreen();
     }catch(error){
       if(sessionId.current===id){controller.current?.end();controller.current=null;setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{starting.current=false;}
   }
   function start(){if(access!=='allowed'){setAccessForm(true);return;}try{if(localStorage.getItem('tarjimak.consent.v1')==='yes'){void begin();return;}}catch{}setConsent(true);}
   function end(){++sessionId.current;controller.current?.end();controller.current=null;setSnapshot(null);void wake.current?.release();wake.current=null;starting.current=false;}
-  function resume(){void controller.current?.resume();void lockScreen();}
+  function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
   const active=snapshot&&snapshot.phase!=='ended';
-  if(active){
-    const blocked=['connecting','translating','speaking','paused','error'].includes(snapshot.phase);
-    const panel=(side:Side)=>{
-      const other=side==='a'?'b':'a';const lang=languages.find(l=>l.code===settings[side])!;
-      const p=panelCopy[settings[side]];
-      const own=snapshot.captions[side].source;const incoming=snapshot.captions[other].translation;
-      const outgoing=snapshot.captions[side].translation;
-      const status=snapshot.phase==='listening'&&snapshot.activeSide===side?p.listening:snapshot.phase==='speaking'&&snapshot.speakingSide===side?p.speaking:snapshot.phase==='translating'?p.wait:snapshot.phase==='paused'?p.paused:snapshot.phase==='connecting'?p.connecting:p.ready;
-      return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} aria-label={lang.native} lang={settings[side]} dir={lang.rtl?'rtl':'ltr'}>
-        <div className="speaker-top"><span className="speaker-language">{lang.native}</span><span className="speaker-status" role="status"><i className={snapshot.micLive?'dot live':'dot'}/>{status}</span></div>
-        <div className="captions" aria-live="polite" aria-atomic="false">
-          {incoming?<p className="caption-main" lang={settings[side]} data-testid={`translation-${side}`}>{incoming}</p>:own?<p className="caption-main" lang={settings[side]} data-testid={`source-${side}`}>{own}</p>:<p className="caption-empty">{snapshot.phase==='connecting'?p.connecting:snapshot.mode==='auto'?p.ready:p.hold}</p>}
-          {(incoming?snapshot.captions[other].source:outgoing)&&<p className="caption-secondary" dir="auto" lang={settings[other]}>{incoming?snapshot.captions[other].source:outgoing}</p>}
-        </div>
-        {!own&&!incoming&&<p className="processing-notice">{p.notice}</p>}
-        {snapshot.mode==='hold'&&<button className={`hold-button ${snapshot.activeSide===side&&snapshot.phase==='listening'?'holding':''}`} disabled={blocked || (snapshot.activeSide!==null&&snapshot.activeSide!==side&&snapshot.phase==='listening')} aria-label={`${p.hold} · ${lang.native}`}
-          onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controller.current?.hold(side);}}
-          onPointerUp={()=>controller.current?.release(side)} onPointerCancel={()=>controller.current?.release(side)} onLostPointerCapture={()=>controller.current?.release(side)} onContextMenu={e=>e.preventDefault()}
-          onKeyDown={e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();controller.current?.hold(side);}}}
-          onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();controller.current?.release(side);}}} onBlur={()=>controller.current?.release(side)}>
-          <Icon name="mic"/><span>{snapshot.activeSide===side&&snapshot.phase==='listening'?p.listening:p.hold}</span>
-        </button>}
-        {snapshot.mode==='auto'&&<div className="auto-indicator" aria-label={snapshot.micLive?p.mic:p.micOff}><Icon name={snapshot.micLive?'mic':'mic-off'}/><span>{snapshot.micLive?p.mic:p.micOff}</span></div>}
-      </section>;
-    };
-    return <main className="conversation" dir={locale==='ar'?'rtl':'ltr'}>
-      {panel('b')}
-      <div className="conversation-center">
-        {(snapshot.error||snapshot.fallback)&&<div className="session-message" role="status">
-          <span>{messageFor(snapshot.error??snapshot.fallback,locale)}</span>
-          {snapshot.phase==='error'?<button onClick={()=>void begin()}>{t.reconnect}</button>:snapshot.fallback?<button onClick={()=>{controller.current?.setMode('hold');setSettings(s=>({...s,mode:'hold'}));}}>{t.fallback}</button>:null}
-        </div>}
-        <div className="session-controls">
-          <button disabled={snapshot.phase==='connecting'||snapshot.phase==='error'} aria-label={snapshot.phase==='paused'?t.resume:t.pause} onClick={()=>snapshot.phase==='paused'?resume():controller.current?.pause()}><Icon name={snapshot.phase==='paused'?'play':'pause'}/><span>{snapshot.phase==='paused'?t.resume:t.pause}</span></button>
-          <button aria-label={t.replay} disabled={!snapshot.canReplay||snapshot.phase==='listening'||snapshot.phase==='paused'||snapshot.phase==='error'} onClick={()=>controller.current?.replay()}><Icon name="replay"/><span>{t.replay}</span></button>
-          <button aria-label={snapshot.muted?t.unmuteAudio:t.muteAudio} onClick={()=>controller.current?.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/><span>{snapshot.muted?t.unmute:t.mute}</span></button>
-          <button className="end-button" aria-label={t.end} onClick={end}><Icon name="close"/><span>{t.end}</span></button>
-        </div>
-        <span className="mic-state"><i className={snapshot.micLive?'dot live':'dot'}/>{snapshot.micLive?t.mic:t.micOff}</span>
-        {snapshot.mode==='auto'&&!snapshot.fallback&&<button className="manual-fallback" onClick={()=>{controller.current?.setMode('hold');setSettings(s=>({...s,mode:'hold'}));}}>{t.fallback}</button>}
-      </div>
-      {panel('a')}
-    </main>;
-  }
-  if(accessForm)return <main className="home"><AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={()=>setAccessForm(false)}/></main>;
-  return <main className="home">
-    <header className="home-header" inert={consent}><Link href="/" className="brand" aria-label={APP_NAME_EN}><Icon name="mark"/><span>{t.name}</span></Link><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
+  if(active)return <ConversationView snapshot={snapshot} settings={settings} locale={locale} controller={{hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/>;
+  if(accessForm)return <main className="home access-page" dir={locale==='ar'?'rtl':'ltr'}><AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={()=>setAccessForm(false)}/></main>;
+  return <main className="home" dir={locale==='ar'?'rtl':'ltr'}>
+    <header className="home-header" inert={consent}><h1>{t.name}</h1><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
     <div className="home-content" inert={consent}>
-      <div className="introduction"><div className="conversation-mark" aria-hidden="true"><span>أ</span><Icon name="swap"/><span>A</span></div><h1>{t.name}</h1><p>{t.intro}</p></div>
       <div className="language-pair">
-        {(['a','b'] as Side[]).map(side=><label key={side} className={`language-field language-${side}`}><span>{side==='a'?t.languageA:t.languageB}</span><select aria-label={side==='a'?t.languageA:t.languageB} value={settings[side]} onChange={e=>{const next=e.target.value as Language;const other=side==='a'?'b':'a';setSettings({...settings,[side]:next,...(next===settings[other]?{[other]:settings[side]}:{})});setHomeError(undefined);}}>
-          {languages.filter(l=>outputLanguages[settings.provider].includes(l.code)).map(l=><option key={l.code} value={l.code}>{l.native}{locale==='ar'&&l.code!=='ar'?` — ${l.ar}`:locale==='en'&&l.code!=='en'?` — ${l.en}`:''}</option>)}
-        </select><Icon name="chevron"/></label>)}
-        <button className="swap-button" aria-label={t.swap} onClick={()=>setSettings({...settings,a:settings.b,b:settings.a})}><Icon name="swap"/></button>
+        {(['a','b'] as Side[]).map((side,index)=><div className="language-row" key={side}>
+          {index===1&&<div className="swap-row"><button className="swap-button" aria-label={t.swap} onClick={()=>setSettings({...settings,a:settings.b,b:settings.a})}><Icon name="swap"/></button></div>}
+          <label className="language-field"><span>{side==='a'?t.languageA:t.languageB}</span><select aria-label={side==='a'?t.languageA:t.languageB} value={settings[side]} onChange={event=>{const next=event.target.value as Language;const other=side==='a'?'b':'a';setSettings({...settings,[side]:next,...(next===settings[other]?{[other]:settings[side]}:{})});setHomeError(undefined);}}>
+            {languages.filter(language=>outputLanguages[settings.provider].includes(language.code)).map(language=><option key={language.code} value={language.code}>{language.native}</option>)}
+          </select><Icon name="chevron"/></label>
+        </div>)}
       </div>
-      <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(m=><button key={m} type="button" aria-pressed={settings.mode===m} onClick={()=>setSettings({...settings,mode:m})}><Icon name={m==='hold'?'mic':'wave'}/>{m==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
+      <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(mode=><button key={mode} type="button" aria-pressed={settings.mode===mode} onClick={()=>setSettings({...settings,mode})}>{mode==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
-      <button className="start-button" disabled={access==='loading'} onClick={start}><Icon name="mic"/>{access==='loading'?t.connecting:t.start}</button>
+      <button className="start-button" disabled={access==='loading'} onClick={start}>{access==='loading'?t.connecting:t.start}<Icon name="play"/></button>
     </div>
-    {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={e=>{if(e.key==='Escape')setConsent(false);if(e.key==='Tab'){const buttons=e.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="consent-cancel" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
+    <footer inert={consent}><Link href="/privacy">{t.privacy}</Link></footer>
+    {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={event=>{if(event.key==='Escape')setConsent(false);if(event.key==='Tab'){const buttons=event.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="text-button" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
   </main>;
 }

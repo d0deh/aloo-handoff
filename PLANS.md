@@ -20,15 +20,15 @@ Work locally on `codex/tarjimak`. No push, deployment, account changes, paid ser
 - [x] S9 panel-language labels and processing notice logic.
 - [x] S10 precise error handling and nonfatal OpenAI errors.
 - [x] S11 portable OpenAI PCM WebSocket mode.
-- [x] Acceptance: regression tests per finding; build, lint, typecheck, unit and E2E pass; commit milestone.
+- [x] Acceptance: regression tests per finding; build, lint, typecheck, 76 unit and 10 E2E pass; committed as `0451dcf`.
 
 ## C — Complete UI overhaul
-- [ ] Read design skill; generate layout concept before implementation.
-- [ ] Rebuild Home, conversation and debug; self-host IBM Plex fonts, central tokens, localized panels, accessible controls and error/access/privacy screens.
-- [ ] Verify responsive sizes, Arabic rotation, reduced motion, console and async states.
-- [ ] Capture and inspect required Arabic/English mobile/desktop screenshot matrix in docs/qa/overhaul.
-- [ ] Update README, AGENTS, acceptance and run-report (under 80 lines).
-- [ ] Acceptance: build, lint, typecheck, unit and E2E pass on final commit; local commits only.
+- [x] Read design skill; generate layout concept before implementation.
+- [x] Rebuild Home, conversation and debug; self-host IBM Plex fonts, central tokens, localized panels, accessible controls and error/access/privacy screens.
+- [x] Verify responsive sizes, Arabic rotation, reduced motion, console and async states.
+- [x] Capture and inspect required Arabic/English mobile/desktop screenshot matrix in docs/qa/overhaul.
+- [x] Update README, AGENTS, acceptance and run-report (under 80 lines).
+- [x] Acceptance: build, lint, typecheck, 78 unit and 17 E2E pass; repeat all five on the final local commit before delivery. Local commits only.
 
 ## External acceptance pending
 Provider keys/live protocol, translation quality and physical iOS/Android verification require the owner. Automated fixtures do not establish those results.

@@ -1,76 +1,66 @@
 # Tarjimak · ترجمك
 
-A shared-phone, two-way voice translation test app. Next.js App Router, TypeScript and Tailwind; Arabic and English interface. OpenAI is the default, with the AI-provider switch available only on `/debug`. The specified OpenAI model cannot output Arabic; choose Gemini on `/debug` to enable Arabic conversation pairs.
+A shared-phone voice translation test app: two people face each other, with one rotated panel each. Next.js App Router and TypeScript. Arabic/English app navigation; conversation controls and processing notices use each speaker's language.
 
-Deployed test build: **https://tarjimak.vercel.app**. Vercel reports READY. The stable production alias and manifest return HTTP 200 without authentication; the individual deployment hostname is protected. Provider keys are still missing.
+## Status
 
-## Current status
+All Critical and Should-fix findings from the review are implemented locally with regression coverage. The redesigned UI and local checks are documented in [acceptance](docs/acceptance.md) and [run report](docs/run-report.md). This run made no live provider calls, push or deployment. Existing hosted builds do not include these changes. Real-provider and real-phone acceptance remain pending.
 
-Implementation and local automated verification are recorded in [acceptance.md](docs/acceptance.md): build/lint/TypeScript, 48 unit tests and 8 browser tests passed. Live provider acceptance is **pending credentials**. The secure OpenAI setup destination was declined; no key was created or stored. No Gemini key is configured. The app reports this explicitly and does not return pretend translations.
+OpenAI is the default; change the AI provider only on `/debug`. Exact models remain `gpt-realtime-translate` and `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic, Urdu, Turkish or Bengali, so two-way selectors omit those languages for OpenAI. Choose Gemini for Arabic pairs. No model substitution occurs. Fresh settings use English/Mandarin with an Arabic interface. `APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name definition.
 
-The exact requested OpenAI model cannot pass Arabic ↔ English or Arabic ↔ Mandarin: Arabic is supported as input, but not output. Both conversation languages must be output-capable, so Arabic is hidden when OpenAI is selected. New sessions default to English/Mandarin and the Arabic interface. No alternate model is silently substituted.
+## Local setup
 
-The Arabic name is defined once as `APP_NAME_AR` in `src/core/settings.ts`; Home, page metadata, Apple web-app metadata and the PWA manifest use that constant. English branding remains Tarjimak. Saved settings use `tarjimak.settings.v2`; the old implicit Gemini default migrates to OpenAI, retaining compatible language/mode choices. An explicit provider selection on `/debug` is remembered. Home has no role or provider toggle. The mute button uses speaker/speaker-off SVG icons and names translated-audio playback in its accessibility label.
+Use Node.js 22.12 or newer and `npm ci`. Copy `.env.example` to ignored `.env.local`; never prefix secrets with `NEXT_PUBLIC_`.
 
-## Setup and commands
+| Variable | Purpose |
+|---|---|
+| `TESTER_PASSCODE` | Strong shared tester passcode; production minting fails closed when absent |
+| `OPENAI_API_KEY` / `GEMINI_API_KEY` | Server-only provider credentials; configure the provider being tested |
+| `DAILY_SESSION_BUDGET` | Global daily credential mint budget, default 300, resets at UTC midnight |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Set both for shared atomic counters; otherwise counters are in-process and reset on restart |
 
-Use Node.js 22.12 or newer. Install with `npm ci`. Copy `.env.example` to ignored `.env.local` and supply `OPENAI_API_KEY` and `GEMINI_API_KEY`. Never use a `NEXT_PUBLIC_` prefix for secrets. On Vercel, put them in [Tarjimak's Environment Variables settings](https://vercel.com/d0deh7-6662s-projects/tarjimak/settings/environment-variables) for Production and redeploy. API funding/model access is separate from a ChatGPT subscription.
+`/api/access` exchanges the passcode for a signed eight-hour HttpOnly, Secure, SameSite=Strict cookie. It allows six attempts per IP per ten minutes. `/api/session` requires that cookie and allows six credential mints per IP per ten minutes; a two-way connection costs two units. Failed provider attempts remain counted. Rate exhaustion returns 429, daily exhaustion 503. Store failures deny minting. Only Vercel's overwritten IP header is trusted; other hosts share one bucket until a trusted proxy adapter is added. IPs are hashed before use as counter keys.
+
+These are credential-issuance limits, not a hard currency or active-session spending cap. Use provider-side billing controls too. Memory counters are suitable for local work, not shared multi-instance enforcement.
 
 | Command | Purpose |
 |---|---|
-| `npm run dev` | Local app at http://localhost:3000 |
-| `npm run build` | Production build and framework TypeScript validation |
-| `npm start` | Serve the production build |
+| `npm run dev` | Development server on port 3000 |
+| `npm run build` | Production build |
+| `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | Provider, audio state machine, metrics and server tests |
-| `npm run test:e2e` | Chromium browser flow with simulated provider/audio fixtures |
+| `npm test` | 78 unit/regression tests |
+| `npm run test:e2e` | 17 Chromium tests; run build first and leave port 3000 free |
 
-Phone microphone access requires HTTPS (or localhost on the same device). The web manifest, SVG-derived PNG icons, and minimal service worker support installation. There is deliberately no offline translation or cache of sessions. iOS installation uses Safari's Add to Home Screen. Real-device verification is still required.
+E2E starts its own production server with empty provider keys and a nonsecret fixture passcode. Provider/audio fixtures never call live services. One separate test uses an actual oscillator and loopback RTCPeerConnection. Reviewed screenshots are in `docs/qa/overhaul`; normal tests preserve them. To refresh explicitly in PowerShell, set `$env:UPDATE_QA='1'`, run E2E, then `Remove-Item Env:UPDATE_QA`. Inspect every updated image before committing it.
 
-## Confirmed provider output languages
+Phone microphone access requires HTTPS or device-local localhost. The installable manifest/service worker does not provide offline translation or cache conversations.
 
-Checked against current official documentation on **12 November 2026**.
+## Architecture and audio
 
-**OpenAI `gpt-realtime-translate` — 13 outputs:** Spanish (`es`), Portuguese (`pt`), French (`fr`), Japanese (`ja`), Russian (`ru`), Chinese (`zh`), German (`de`), Korean (`ko`), Hindi (`hi`), Indonesian (`id`), Vietnamese (`vi`), Italian (`it`), English (`en`). Of Tarjimak's ten requested choices, the two-way selector exposes English, Mandarin Chinese, Hindi, Indonesian, French and Spanish. Arabic, Urdu, Turkish and Bengali cannot be output. [Official language list](https://developers.openai.com/cookbook/examples/voice_solutions/realtime_translation_guide#supported-languages).
+- `src/core`: platform-independent conversation state machine, panel copy, settings and metrics.
+- `src/providers`: portable translation protocols and PCM helpers; no DOM, React, Next.js or Node imports.
+- `src/browser`: AudioContext, microphone, worklets, browser WebSocket and WebRTC adapters.
+- `src/server` and API routes: access checks, limits and constrained ephemeral credentials. Long-lived provider keys never reach clients.
+- `src/app`: UI and CSS tokens; self-hosted IBM Plex Sans/Arabic via `next/font/local` (license included).
 
-**Gemini `gemini-3.5-live-translate-preview` — 78 documented language/script/region entries:** Afrikaans, Akan, Albanian, Amharic, Arabic, Armenian, Azerbaijani, Basque, Belarusian, Bengali, Bulgarian, Burmese, Catalan, Chinese (Simplified), Chinese (Traditional), Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French, Galician, Georgian, German, Greek, Gujarati, Hausa, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Javanese, Kannada, Kazakh, Khmer, Kinyarwanda, Korean, Lao, Latvian, Lithuanian, Macedonian, Malay, Malayalam, Marathi, Mongolian, Nepali, Norwegian, Persian, Polish, Portuguese (Brazil), Portuguese (Portugal), Punjabi, Romanian, Russian, Serbian, Sindhi, Sinhala, Slovak, Slovenian, Spanish, Sundanese, Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Uzbek, Vietnamese, Zulu. The full code table is in [Gemini research](docs/gemini-research.md). All ten requested app languages are exposed. Mandarin maps to documented Chinese (Simplified), `zh-Hans`; the table does not separately certify dialect quality. [Official language list](https://aistudio.google.com/docs/live-api/live-translate#supported-languages).
+The browser OpenAI transport uses WebRTC and a retained muted media element to activate remote audio. Translated PCM is played only through the gated audio engine. Portable `OpenAIPcmTransport` provides the alternative 24 kHz PCM16 WebSocket contract, 200 ms chunks including silence, bounded queues, and graceful close. A React Native host must implement the injected socket with authorization headers and native audio; native integration has not been tested.
 
-## Portable architecture
+Hold mode captures a 250 ms release tail and flushes the partial worklet buffer before closing the capture gate. Silent taps cancel immediately. Hold ends at 60 seconds with a visible limit notice; Auto ends at 20 seconds. Auto uses local energy VAD with 300 ms pre-roll and 600 ms silence detection, Gemini language metadata or conservative OpenAI script detection. Ambiguous direction offers manual mode; there is no overlapping-speaker guarantee.
 
-`src/providers/types.ts` defines `TranslationProvider`: `start`, `sendAudio`, `onSourceText`, `onTranslatedText`, `onTranslatedAudio`, `stop`, plus input-end/error/lifecycle hooks. `AudioFrame` is Float32 mono samples plus sample rate. No provider module imports DOM, React, Next.js or Node APIs.
+Capture is gated before playback/replay. Playback has 180 ms initial headroom; outbound WebRTC primes 60 ms. Gemini completion uses provider completion signals after playback drains, with a six-second fallback. OpenAI uses 2.5 seconds of output quiet. Both retain a 350 ms echo tail and an 800 ms late-output guard. Finite guards cannot prove alignment for arbitrarily late provider output; live testing is still required.
 
-- `src/providers/openai.ts`: translation protocol, injected `RealtimeTransport`. Browser transport uses WebRTC, the documented browser recommendation. The outbound media source emits silence when input is gated; the received stream is captured into buffers and never directly played.
-- `src/providers/gemini.ts`: constrained WebSocket protocol, injected `SocketTransport`. `pcm.ts` handles portable resampling/base64/PCM16. Input is mono 16 kHz; output is mono 24 kHz.
-- `src/browser/`: WebRTC, WebSocket, AudioContext, microphone and AudioWorklet adapters. These are the replacement boundary for React Native's native audio/WebRTC/WebSocket implementation.
-- `src/core/conversation.ts`: platform-independent turn state machine with injected providers, audio, credentials and clock. `metrics.ts` is also portable.
-- `src/app/api/session/route.ts` and `src/server/session.ts`: server-only key access. Mint one constrained short-lived credential per direction; return only ephemeral credentials. No audio/transcript upload to the Next.js server, database, logs, or server storage.
+Pause, errors, backgrounding and interruptions stop provider sessions and gate capture. Three idle minutes auto-pause and release Wake Lock. Gemini expiry pauses with an explicit Resume action; resumption is enabled in setup/constraints, but reconnect creates fresh sessions without retained history. Resume/reconnect remain user actions. Paused microphone tracks remain disabled until End/reconnect stops them.
 
-For React Native reuse, copy `src/providers` and `src/core`, implement the three platform interfaces (`ConversationAudio`, `RealtimeTransport`, `SocketTransport`), and replace localStorage with native storage for settings/metrics. Keep credential minting on a trusted server. The browser necessarily receives short-lived session credentials; the long-lived environment API keys must never reach it.
+## UI, metrics and privacy
 
-## Audio and modes
+Home contains two language pickers, swap, mode and Start. Conversation has rotated facing panels, 72 px talk controls, four 48 px central icon controls, and prominent mic state. Mute affects translated playback, not recording. Captions scroll within their panel when space is tight. Light-only CSS tokens define the palette, five type sizes, spacing, radius and SVG stroke. Arabic/Urdu use 1.7 line height, Latin 1.5; Chinese, Devanagari and Bengali use system fonts. Motion is 160 ms and disabled for reduced motion.
 
-**Hold to talk:** holding A routes audio into the session targeting B, and vice versa. Received output is buffered while holding. On release, capture is gated before queued playback starts. Pause, End, errors, backgrounding and microphone removal gate capture and clear scheduled output. Replay passes through the same gate. Pause closes provider sessions; Resume creates fresh sessions to exclude delayed responses. Reconnect creates a new audio engine.
+`/debug` is reachable on the site; its metrics are local to the current browser, not a private administrative endpoint. It shows source-caption arrival, translated-caption arrival, translated-audio arrival and playback onset separately, relative to speech onset, with median/p95 and CSV. Speech-end-to-playback remains separate. Missing observations stay null; legacy caption values are not attributed to the new fields. Only completed records enter summaries; muted rows do not enter audible playback summaries. The timestamps are software observations, not acoustic measurements.
 
-**Auto:** local energy VAD starts a turn with 300 ms pre-roll and ends it after 600 ms silence. The utterance is sent to both direction sessions. Gemini source language metadata selects the output direction with same-target echo disabled. OpenAI lacks source-language metadata; Auto is offered only for distinguishable scripts (for example English/Chinese), using a conservative caption-script heuristic. Pairs with the same script immediately offer the manual fallback. Ambiguous/foreign/mixed direction, interrupted output and long utterances stop automatic capture and offer Hold to talk. There is always a one-tap manual switch. No single-mic overlapping-speaker claim is made.
+Up to 1,000 timing/language records and preferences are stored locally. No transcripts/audio are included in metrics. Replay audio exists only in memory. Audio goes directly to OpenAI or Google outside Saudi Arabia; our server stores no audio or transcripts. The server does keep short-lived access/rate/budget state in memory or Redis, and the browser holds the signed access cookie. Provider retention is governed separately by provider terms. The bilingual `/privacy` page discloses these distinctions.
 
-Both models stream continuously, sometimes before the person finishes speaking. Neither is treated like an ordinary voice assistant. The OpenAI translation protocol has no commit/response-create or per-utterance completion event. Completion therefore uses 1,100 ms output quiet and a minimum 350 ms playback echo tail. Network gaps and very late captions/audio can still make boundaries ambiguous; this requires live testing. No acoustic guarantee follows solely from automated routing tests.
+## Outstanding acceptance
 
-## Measurement and privacy
-
-The unlinked `/debug` page shows per-utterance timings, median/p95 grouped by provider/language pair/mode, and CSV export. `tarjimak.metrics.v1` stores up to 1,000 records on the current device. No transcripts or audio are in these records. Playback buffers live only in memory and are discarded on End/reconnect. Clear removes local measurement records.
-
-Metrics include caption latency, end-of-speech to scheduled audio onset, actual audio sample seconds sent, direction, mode, muted flag, and outcome. Auto's sent-audio figure includes both streams. Missing observations stay null, not zero. Only completed records enter summaries; muted records are excluded from audible-latency summaries. Audio onset is the WebAudio schedule, not an external acoustic measurement. Small-sample p95 is not a validated performance result.
-
-The first Start requires consent to third-party audio processing outside Saudi Arabia and a warning against reliance for medical, legal or emergency decisions. No account, payment, analytics or metering layer is included. The session route validates same-origin JSON requests and supported pairs and avoids caching/error-body leakage; this is not an account-based abuse-control system.
-
-## Documentation differences and verification limits
-
-1. OpenAI Arabic output is unavailable. This is an upstream capability gap, not a missing selector.
-2. Both named translation models exist, but they use continuous translation rather than turn-commit assistant APIs.
-3. Gemini's translation guide contains raw payload examples inconsistent with its schema: REST uses `bidiGenerateContentSetup`, while `liveConnectConstraints` is SDK input. Transcript config is under `setup`; translation config is under `generationConfig`. The implementation follows the current discovery schema and official SDK converters, documented in [research](docs/gemini-research.md).
-4. Neither model accepts a translation system prompt for Saudi dialect tuning. Hijazi/Najdi recognition, translation adequacy, accents, noisy environments, multilingual switching and Mandarin pronunciation remain live acceptance work.
-5. Desktop fixtures do not validate iOS audio unlock, physical echo suppression, Wake Lock retention, phone speaker loudness, installation, background interruption or Android/Safari permissions. Wake Lock is best effort; backgrounding pauses the session. Real iOS Safari and Android Chrome Arabic-shaping checks in the rotated upper panel are explicitly pending at the user's request after no accessible devices were found; see [device status](docs/qa/real-device-status.md).
-6. Development dependency audit: seven moderate findings currently trace to the same upstream `minimatch` advisory in the lint tooling. `npm audit --omit=dev` reports zero production vulnerabilities. No forced incompatible major override was applied.
-
-Design: a built-in imagegen concept informed the white/teal, facing-panel layout. No generated raster UI or text is shipped; text is real HTML, icons are SVG, and the PWA PNG icons are rendered from the SVG. No requested feature was removed for visual simplicity. Unsupported provider languages are hidden as required.
+See [OpenAI research](docs/openai-research.md), [Gemini research](docs/gemini-research.md) and [acceptance](docs/acceptance.md). Required owner checks include authenticated protocol acceptance (especially Gemini transcription setup and returned Mandarin code), translation quality/latency, billing, and physical iOS Safari/Android Chrome microphone, interruption, echo, loudness and joined RTL Arabic in the rotated half. No live or phone success is claimed.

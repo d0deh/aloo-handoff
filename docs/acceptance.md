@@ -1,42 +1,37 @@
-# Acceptance record — 12 November 2026
+# Local acceptance — 12 November 2026
 
-This record distinguishes implementation checks from live provider and real-phone evidence. No credentials were available for live requests. Browser provider fixtures cannot establish speech translation quality.
+This run changed the local checkout only. No push/deployment, live provider call or real-phone test was performed. The previous hosted build is not evidence for these changes.
 
-| Requested check | Result |
+## Automated evidence
+
+Milestone A (`675cc5b`): build, lint, strict TypeScript, 59 unit tests and 10 Chromium E2E tests passed. Milestone B (`0451dcf`): the same checks with 76 unit tests and 10 E2E passed. Milestone C adds the rebuilt UI, responsive/locale checks and bilingual error/loading tests. Final verification: production build, ESLint, strict TypeScript, all 78 unit tests (11 files) and all 17 Chromium E2E tests pass. The same five commands are the final-commit delivery gate; no code edits follow that verification.
+
+| Area | Evidence and limits |
 |---|---|
-| Arabic → English and English → Arabic in one conversation | Gemini protocol/routing implemented; live acceptance pending key. Impossible for the specified OpenAI model because Arabic output is unsupported. |
-| Arabic ↔ Mandarin end to end | Gemini `zh-Hans` path implemented; live speech acceptance pending key. Same OpenAI limitation. |
-| App never translates its own playback, both modes | Unit/worklet gating tests pass; browser simulated-audio checks are recorded below. Physical acoustic echo and network-delay behavior remain phone tests. |
-| Pause, resume, end, replay, mute | State-machine tests pass; browser fixture checks recorded below. |
-| Captions remain on correct language side | Source-direction mapping unit tested; browser fixture checks recorded below. |
-| Both providers work; switch moved to /debug per approved design | OpenAI is now default. Debug selection persists and Home filters languages accordingly. Live authenticated sessions pending both keys. |
-| No API key in client bundle/network | Server keys are only accessed in the server route; boundary tests reject key echo and sanitize errors. Browser carries ephemeral session credentials by design. No real-key network check was possible. |
+| C1 tester gate and spending exposure | Constant-time passcode, signed secure cookie, bounded request body, access/session rate limits, daily budget, Redis atomicity and fail-closed tests. Production without passcode denies minting. Real Redis service not contacted. |
+| C2 remote WebRTC audio | Actual oscillator and loopback RTCPeerConnection through the production transport; non-zero samples and media cleanup asserted. Removing the media activation reproduced zero samples and a failing test. No OpenAI call required. |
+| C3 idle sessions | Fake-clock regression asserts pause at three idle minutes and fresh sessions only on explicit Resume. |
+| S1–S4 turn lifecycle | Completion signals/quiet timers, late-output guard, silent taps, release tail/flush, longer hold and visible limit covered by controller/provider/worklet tests. |
+| S5–S7 media and expiry | Scheduling headroom, outbound priming, Gemini resumption constraints/expiry, context interruptions and track mute covered. Physical audio routes unverified. |
+| S8 metrics | Source-caption, translated-caption, received-audio and playback-onset timestamps separated in controller, persistence, summaries, UI and CSV; absent/legacy values stay null. |
+| S9–S10 participant UX | Native panel labels/notices in ten languages; English/Arabic error mappings and nonfatal OpenAI events covered. Chinese notice and caption sides exercised in browser fixtures. |
+| S11 portability | PCM WebSocket transport tests cover authorization, 24 kHz PCM16, 200 ms chunks including silence, output validation, queues and close. Native host integration pending. |
+| Audio safety controls | Browser fixtures cover capture gates during translated/replayed playback, mute gain, pause/resume, reconnect, End and permission failure. Physical echo remains unverified. |
+| UI | Four Arabic/English mobile/desktop matrices, two compact layouts, custom 404 and unit-rendered bilingual error/loading states; console and page errors absent in matrix tests. |
 
-Build, lint, strict TypeScript and all 48 unit tests pass. All 8 Chromium browser tests pass against the local production build, using controlled microphone and Gemini WebSocket fixtures. These cover ar/en and ar/zh directions, caption sides, physical track gates during playback and replay, mute gain, pause/resume/new sessions, end/track cleanup, consent persistence, reconnect, Auto fallback and permission denial. Thirteen built client JavaScript files scanned: zero API-key variable names, OpenAI secret-key markers, or x-goog-api-key headers. This is structural/fixture evidence, not a scan with live credentials.
+## Screenshots and design review
 
-Screenshots: [Home](qa/home-ar-mobile.png), [Conversation fixture](qa/conversation-fixture-mobile.png).
+All 43 application screenshots in `docs/qa/overhaul` were opened and visually inspected individually. The 40-image matrix covers Home, passcode, consent, conversation idle/listening/speaking/error/rotated Arabic, debug and privacy, in Arabic and English at 375x812 and 1280x800. Additional captures cover 320x568, 844x390 and bilingual 404. See [review](qa/overhaul/review.md).
 
-Source commit deployed: `761a5d6ba24ddee334f504bedc56f3e3a3eeda9b`. A later documentation-only commit may contain this completed record.
+Start is visible without scrolling at 375x812. No horizontal overflow or clipped buttons was found at the four required sizes; centre controls are at least 48 px and talk controls 72 px. Long captions scroll inside their panel. Tests verify reduced motion, font loading, Arabic line height and rotation. Desktop Chromium displays joined RTL Arabic in the rotated half; this does not establish iOS/Android shaping.
 
-## Hosted verification
+The generated concept informed layout/color/mood only. All shipped UI text is real HTML; icons are SVG. Self-hosted IBM Plex Sans and Arabic include the license. No runtime external-font dependency or new package dependency was added.
 
-- URL: https://tarjimak.vercel.app
-- Deployment: `dpl_G2v85iHwLP1ixk34TE1LtGKphwCm`, production, READY; remote build succeeded.
-- Stable alias and `/manifest.webmanifest` return 200 without authentication. Service worker registers; Arabic/English interface switch hydrates and changes direction.
-- Hosted session route returns 503 `provider_not_configured` for both providers and 400 `unsupported_pair` for OpenAI Arabic; responses are `no-store, private`.
-- No unexpected production page errors observed; deliberately tested 503/400 requests produce expected browser network errors. The protected deployment hostname's manifest can hit Vercel SSO/CORS; use the stable production alias above for PWA tests.
-- Neither provider key is configured. No fabricated translation, latency statistics or live provider success is reported.
+## Needs the owner
 
-Unverified device checks: iOS Safari and Android Chrome microphone permissions, user-gesture unlock, speaker/mic echo, mute/replay acoustics, Wake Lock and screen sleep, OS interruption/background behavior, installed-PWA behavior, Saudi dialects and crowded-Hajj noise. Target medians and p95 remain unmeasured with real providers.
+- Configure TESTER_PASSCODE and provider keys. Configure both Redis REST variables for multi-instance limits; memory fallback resets per process. Choose daily budget and provider billing controls. Mint limits are not hard spending caps.
+- Make one authenticated call per provider. Confirm Gemini accepts transcription at setup level, REST bidiGenerateContentSetup and sessionResumption constraints; record its Mandarin languageCode. Validate expiry and OpenAI errors with live sessions.
+- Measure Arabic/English and Arabic/Mandarin speech quality, Saudi dialects, crowd noise, latency, output gaps and boundary alignment. OpenAI's specified model cannot output Arabic, so use Gemini for Arabic pairs without model substitution.
+- Test real iOS Safari and Android Chrome: rotated joined Arabic/RTL, microphone permissions, audio unlock/loudness, interruptions, echo, mute/replay, backgrounding, Wake Lock and installed-PWA behavior. Real-phone verification remains pending as requested.
 
-## Responsive and debug verification
-
-Home and conversation checked at 320x568, 390x844, 844x390 and 1440x900. No horizontal overflow; all conversation controls remain accessible. The narrow debug Clear button issue was fixed and rechecked. CSV export and grouped median/p95 were validated using explicitly labeled fixtures; these are not live provider measurements. See [layout evidence](qa/layout-results.json).
-
-## Approved design revision
-
-Home no longer contains an AI-provider selector or provider limitation notice; both moved to `/debug`. There is no Provider/Pilgrim role toggle. OpenAI is the fresh-install default with a supported English/Mandarin pair. The previous implicit Gemini setting migrates to OpenAI; an explicit debug choice is retained. The Arabic app name has one runtime definition, `APP_NAME_AR` in `src/core/settings.ts`. Speaker/speaker-off icons and translated-playback accessibility labels identify Mute.
-
-Build, lint, TypeScript, 48 unit tests and 8 browser tests passed after these changes. Desktop Chromium confirms RTL Arabic, joined glyphs and the rotated upper panel using provider fixtures; see [revision evidence](qa/ui-revision-results.json). The user explicitly deferred real iOS Safari and Android Chrome verification after device-access discovery. See [device status](qa/real-device-status.md).
-
-Hosted revision verified: Home contains zero provider buttons; debug defaults to OpenAI; choosing Gemini and following Home exposes all ten languages and persists the selection. The manifest uses the shared Arabic brand. The production browser check reported zero console errors.
+No production latency, live translation quality or physical acoustic acceptance is inferred from fixtures. Review minor findings outside the requested C/S scope separately before a wider release.

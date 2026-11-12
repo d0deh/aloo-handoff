@@ -1,18 +1,28 @@
 # Tarjimak
 
-Next.js App Router, TypeScript and Tailwind. Two public screens; /debug is local-only measurement UI. Arabic default; English switch; RTL.
+Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/provider selection and `/privacy`. Arabic default; English switch. Debug is publicly reachable but reads only the current browser's local metrics.
 
-OpenAI is the default AI provider; its switch lives only on /debug. Arabic conversation pairs require Gemini. APP_NAME_AR in src/core/settings.ts is the only runtime definition of the Arabic app name. Mute affects translated playback and must use speaker icons. Real-phone Arabic rotation verification is explicitly pending; do not equate desktop fixtures with device acceptance.
+## Commands
 
-Commands: `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e`.
+- `npm ci`, `npm run dev` for local development.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `npm test` for checks.
+- Build first, then `npm run test:e2e`; it starts a production server on port 3000 with fixture credentials and no live provider keys.
+- Screenshots in `docs/qa/overhaul` are preserved on normal test runs. Set `UPDATE_QA=1` to refresh, inspect every changed image, then unset it.
+- Run all five checks before finishing changes. Commit after each requested milestone.
 
-Keep provider protocol code in src/providers plain TypeScript. Browser media belongs in src/browser. Never import DOM/Next.js into providers. All design tokens live in src/app/globals.css.
+## Boundaries
 
-Never log credentials, audio or transcripts. Only ephemeral tokens reach clients. Metrics contain timings and language codes only; persist locally. Credentials stay in ignored .env.local or Vercel environment variables.
+Keep `src/providers` and `src/core` plain portable TypeScript, free of DOM, React, Next.js and Node imports. Browser media belongs in `src/browser`; access, limits and key handling in `src/server`/API routes. UI components live in `src/app`.
 
-Exact requested models: gpt-realtime-translate and gemini-3.5-live-translate-preview. OpenAI cannot output Arabic, Urdu, Turkish or Bengali. Do not silently replace it. Read docs/openai-research.md and docs/gemini-research.md before protocol changes.
+Use the frontend-design skill before major visual changes and generate a concept before implementation. CSS tokens (palette, five type sizes, spacing, radius, stroke, motion) live only in `src/app/globals.css`. Use logical properties. Self-host IBM Plex Sans/Arabic; retain font license. Arabic/Urdu line height 1.7, Latin 1.5; system fallback for Hindi/Bengali/Chinese. Do not ship generated raster UI or text. Every panel uses that participant's language via `src/core/panel-copy.ts`.
 
-Capture must be gated before any translated/replayed audio plays. Clear pending output on pause/end/errors. Resume/reconnect is a fresh user action. Keep automated fixture evidence separate from real provider/phone acceptance. Commit after each milestone.
+`APP_NAME_AR` in `src/core/settings.ts` is the single runtime Arabic name. Provider switch lives only on `/debug`, default OpenAI. Exact models: `gpt-realtime-translate`, `gemini-3.5-live-translate-preview`. OpenAI cannot output Arabic/Urdu/Turkish/Bengali: never silently substitute a model. Read both provider research files and current official docs before protocol changes.
+
+Never log credentials, audio or transcripts. Only ephemeral provider credentials reach clients. Metrics contain timings and language codes only, persisted locally. Secrets belong in ignored `.env.local` or deployment environment settings. Production requires a tester passcode. Shared deployments need both Redis variables; the memory fallback resets and is per process. A conversation consumes two credential-budget units.
+
+Gate capture before translated/replayed playback. Clear pending output on pause/end/errors. Resume and reconnect create fresh sessions only after user action. Preserve 250 ms release tail, partial-buffer flush, silent cancellation, completion guard, idle pause and interruption handling. Browser OpenAI needs the muted media activation element. Portable PCM socket mode requires a host socket that supports authorization headers.
+
+Automated provider fixtures and desktop Chromium do not establish live provider quality or real-device acceptance. Real-phone rotated Arabic verification remains explicitly pending. Keep README, acceptance and run-report aligned with actual evidence.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -1,29 +1,36 @@
 'use client';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
-import {APP_NAME_EN,DEFAULT_SETTINGS,SETTINGS_STORAGE_KEY,LEGACY_SETTINGS_STORAGE_KEY,readSettings,changeProvider,type Settings} from '@/core/settings';
+import {DEFAULT_SETTINGS,SETTINGS_STORAGE_KEY,LEGACY_SETTINGS_STORAGE_KEY,readSettings,changeProvider,type Settings} from '@/core/settings';
 import type {ProviderId} from '@/providers/types';
 import {METRICS_STORAGE_KEY,parseMetrics,summarizeMetrics,metricsToCsv,type UtteranceMetric} from '@/core/metrics';
-const timing=(n:number|null)=>n===null?'—':`${Math.round(n)} ms`;
+import {useLocale} from '../locale';
+import {Icon} from '../ui';
+const timing=(value:number|null)=>value===null?'—':`${Math.round(value)} ms`;
 export default function Debug(){
+  const [locale,setLocale]=useLocale();const ar=locale==='ar';
   const [rows,setRows]=useState<UtteranceMetric[]>([]);
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [storageError,setStorageError]=useState(false);
-  useEffect(()=>{const read=()=>{try{setRows(parseMetrics(localStorage.getItem(METRICS_STORAGE_KEY)));setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));}catch{}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
-  function selectProvider(provider:ProviderId){
-    const next=changeProvider(settings,provider);
-    try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}
-  }
-  function download(){const url=URL.createObjectURL(new Blob(['\uFEFF'+metricsToCsv(rows)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`tarjimak-${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  const summaries=summarizeMetrics(rows);
-  return <main className="debug" dir="ltr"><header><h1>{APP_NAME_EN} / debug</h1><div className="debug-actions"><Link href="/">Home</Link><button onClick={download} disabled={!rows.length}>Export CSV</button><button disabled={!rows.length} onClick={()=>{try{localStorage.removeItem(METRICS_STORAGE_KEY);}catch{}setRows([]);}}>Clear</button></div></header>
-    <fieldset className="debug-provider"><legend>AI provider</legend><div className="segmented">{(['openai','gemini'] as ProviderId[]).map(provider=><button key={provider} aria-pressed={settings.provider===provider} onClick={()=>selectProvider(provider)}>{provider==='openai'?'OpenAI':'Gemini'}</button>)}</div></fieldset>
-    {settings.provider==='openai'&&<p>This OpenAI model cannot translate speech into Arabic. Choose Gemini for Arabic conversation pairs.</p>}
-    {storageError&&<p role="alert">The provider choice could not be saved. Allow browser storage and try again.</p>}
-    <p>Timings stay on this device. No audio or transcripts are saved. Median targets: first caption &lt; 1,500 ms; translated voice &lt; 3,000 ms, p95 &lt; 6,000 ms.</p>
-    {!rows.length?<p className="empty">No utterances recorded. Start a conversation to measure a provider.</p>:<>
-    <h2>Provider comparison</h2><p>Completed utterances only; muted audio is excluded from voice latency. Small samples do not establish a reliable p95. Missing observations are shown as —.</p>
-    <div className="table-wrap"><table><thead><tr>{['Provider','Pair','Mode','Utterances','Caption n','Caption median','Caption p95','Voice n','Voice median','Voice p95'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{summaries.map(s=><tr key={`${s.provider}-${s.languageA}-${s.languageB}-${s.mode}`}><td>{s.provider}</td><td>{s.languageA} ↔ {s.languageB}</td><td>{s.mode}</td><td>{s.count}</td><td>{s.captionSamples}</td><td>{timing(s.firstCaptionMedian)}</td><td>{timing(s.firstCaptionP95)}</td><td>{s.audioSamples}</td><td>{timing(s.endToAudioMedian)}</td><td>{timing(s.endToAudioP95)}</td></tr>)}</tbody></table></div>
-    <h2>Utterances</h2><div className="table-wrap"><table><thead><tr>{['Time','Provider','Direction','Mode','Source caption','Translated caption','Audio received','Playback onset','End → playback','Audio sent','Muted','Outcome'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{[...rows].reverse().map(r=><tr key={r.id}><td>{new Date(r.startedAt).toLocaleTimeString()}</td><td>{r.provider}</td><td>{r.sourceLanguage??'?'} → {r.targetLanguage??'?'}</td><td>{r.mode}</td><td>{timing(r.firstSourceCaptionMs)}</td><td>{timing(r.firstTranslatedCaptionMs)}</td><td>{timing(r.firstAudioReceivedMs)}</td><td>{timing(r.playbackOnsetMs)}</td><td>{timing(r.endToAudioMs)}</td><td>{r.audioSecondsSent.toFixed(2)} s</td><td>{r.muted?'Yes':'No'}</td><td>{r.outcome}</td></tr>)}</tbody></table></div></>}
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{const read=()=>{try{setRows(parseMetrics(localStorage.getItem(METRICS_STORAGE_KEY)));setSettings(readSettings(localStorage.getItem(SETTINGS_STORAGE_KEY),localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY)));setStorageError(false);}catch{setStorageError(true);}finally{setLoading(false);}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
+  function selectProvider(provider:ProviderId){const next=changeProvider(settings,provider);try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
+  function download(){try{const url=URL.createObjectURL(new Blob(['\uFEFF'+metricsToCsv(rows)],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`tarjimak-${new Date().toISOString().slice(0,10)}.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{setStorageError(true);}}
+  const t=ar?{title:'القياسات',home:'الرئيسية',export:'تصدير CSV',clear:'مسح',provider:'خدمة الذكاء الاصطناعي',source:'النص الأصلي',translated:'النص المترجم',received:'وصول الصوت',playback:'بدء التشغيل',summary:'مقارنة الخدمات',turns:'الأدوار',empty:'لا توجد قياسات بعد. ابدأ محادثة لتسجيل القياسات.',error:'تعذّر الوصول إلى بيانات المتصفح. اسمح بالتخزين وحاول مجددًا.',unsupported:'نموذج OpenAI لا يترجم إلى العربية. اختر Gemini للمحادثات العربية.',loading:'جارٍ تحميل القياسات…',sent:'الصوت المرسل',muted:'مكتوم',audible:'مسموع',hold:'ضغط',auto:'تلقائي',median:'الوسيط',count:'أدوار',end:'نهاية الكلام إلى التشغيل'}:{title:'Measurements',home:'Home',export:'Export CSV',clear:'Clear',provider:'AI provider',source:'Source caption',translated:'Translated caption',received:'Audio received',playback:'Playback onset',summary:'Provider comparison',turns:'Utterances',empty:'No utterances recorded. Start a conversation to measure a provider.',error:'Browser data could not be accessed. Allow storage and try again.',unsupported:'This OpenAI model cannot translate speech into Arabic. Choose Gemini for Arabic conversation pairs.',loading:'Loading measurements…',sent:'Audio sent',muted:'Muted',audible:'Audible',hold:'Hold',auto:'Auto',median:'Median',count:'turns',end:'Speech end to playback'};
+  const labels=[t.source,t.translated,t.received,t.playback];
+  const outcomes=ar?{completed:'مكتمل',cancelled:'ملغى',no_output:'لا صوت',ambiguous:'غير محدد',error:'خطأ'}:{completed:'Completed',cancelled:'Cancelled',no_output:'No audio',ambiguous:'Uncertain',error:'Error'};
+  return <main className="debug" dir={ar?'rtl':'ltr'}>
+    <header className="page-header"><h1>{t.title}</h1><nav><Link href="/"><Icon name="back"/>{t.home}</Link><button className="locale-switch" lang={ar?'en':'ar'} onClick={()=>setLocale(ar?'en':'ar')}>{ar?'English':'العربية'}</button></nav></header>
+    <fieldset className="debug-provider"><legend>{t.provider}</legend><div className="segmented">{(['openai','gemini'] as ProviderId[]).map(provider=><button key={provider} disabled={loading} aria-pressed={settings.provider===provider} onClick={()=>selectProvider(provider)}>{provider==='openai'?'OpenAI':'Gemini'}</button>)}</div></fieldset>
+    {settings.provider==='openai'&&<p className="debug-note">{t.unsupported}</p>}
+    {storageError&&<p className="debug-error" role="alert">{t.error}</p>}
+    <div className="debug-actions"><button onClick={download} disabled={!rows.length}>{t.export}</button><button disabled={!rows.length} onClick={()=>{try{localStorage.removeItem(METRICS_STORAGE_KEY);setRows([]);setStorageError(false);}catch{setStorageError(true);}}}>{t.clear}</button></div>
+    {loading?<p role="status" className="empty">{t.loading}</p>:!rows.length?<p className="empty">{t.empty}</p>:<>
+      <section className="metric-group"><h2>{t.summary}</h2>{summarizeMetrics(rows).map(summary=>{
+        const values=[[summary.sourceMedian,summary.sourceP95],[summary.firstCaptionMedian,summary.firstCaptionP95],[summary.receivedMedian,summary.receivedP95],[summary.playbackMedian,summary.playbackP95]];
+        return <section className="metric-group" key={`${summary.provider}-${summary.languageA}-${summary.languageB}-${summary.mode}`}><h3><bdi>{summary.provider==='openai'?'OpenAI':'Gemini'} · {summary.languageA} ↔ {summary.languageB}</bdi> · {summary.mode==='hold'?t.hold:t.auto} · {summary.count} {t.count}</h3><dl className="metric-grid">{values.map(([median,p95],index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi>{timing(median)}</bdi><small>{t.median} · <bdi>p95 {timing(p95)}</bdi></small></dd></div>)}</dl></section>;
+      })}</section>
+      <section><h2>{t.turns}</h2><ol className="utterance-list">{[...rows].reverse().map(row=><li key={row.id}><div className="utterance-heading"><time dateTime={row.startedAt}>{new Date(row.startedAt).toLocaleTimeString(locale)}</time><bdi>{row.provider==='openai'?'OpenAI':'Gemini'} · {row.sourceLanguage??'?'} → {row.targetLanguage??'?'}</bdi><span>{outcomes[row.outcome]}</span></div><dl className="metric-grid">{[row.firstSourceCaptionMs,row.firstTranslatedCaptionMs,row.firstAudioReceivedMs,row.playbackOnsetMs].map((value,index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi>{timing(value)}</bdi></dd></div>)}</dl><div className="utterance-details"><span>{t.sent}: <bdi>{row.audioSecondsSent.toFixed(2)} s</bdi></span><span>{row.muted?t.muted:t.audible}</span><span>{t.end}: <bdi>{timing(row.endToAudioMs)}</bdi></span></div></li>)}</ol></section>
+    </>}
   </main>;
 }
