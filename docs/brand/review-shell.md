@@ -31,3 +31,7 @@ All seven images in `docs/qa/brand/` were opened individually at full image size
 | `conversation-auto-en-375x812.png` | Pass. Listening is visible in each participant's language with matching active controls. The central Use hold to talk action remains legible and available; the rotated top half is aligned without clipping. |
 
 The conversation captures have English in the rotated half and Arabic in the lower half; they do not establish rotated Arabic acceptance on physical phones. Still images establish state legibility, not press timing, microphone capture or animation quality.
+
+## Final M4 shell re-review
+
+After the final `UPDATE_QA` refresh, all nine shell images in the first table were reopened individually at full image size: four embedded-browser views, four offline views and `not-found.png`. All remain visually sound. The paired wordmark/icon, joined Arabic, RTL/LTR alignment, browser-name wrapping and recovery controls remain clear, with no clipping or unintended residual animation state. No new visual issue was found; no application edits or tests were performed for this re-review. Motion behavior and timing are documented separately in `docs/qa/motion/`.

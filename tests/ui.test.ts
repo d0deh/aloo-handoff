@@ -17,7 +17,7 @@ it('offers bilingual recovery without exposing error details',()=>{
 it('announces loading in Arabic and English',()=>{
   const html=renderToStaticMarkup(createElement(Loading));
   expect(html).toContain('role="status"');expect(html).toContain('جارٍ التحميل');expect(html).toContain('Loading');
-  expect(html).toContain('brand-icon launch-mark');expect(html).toContain('aria-hidden="true"');
+  expect(html).toContain('class="launch-mark"');expect(html).toContain('brand-icon');expect(html).toContain('aria-hidden="true"');
 });
 it.each(['ar','en'] as const)('renders a path-only %s brand with a localized accessible name and no heading',locale=>{
   const html=renderToStaticMarkup(createElement(Brand,{locale}));

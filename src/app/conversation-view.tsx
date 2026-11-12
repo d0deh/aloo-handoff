@@ -1,4 +1,5 @@
 'use client';
+import {useEffect,useRef,type RefObject} from 'react';
 import type { ConversationController } from '@/core/conversation';
 import type { Settings } from '@/core/settings';
 import type { Side } from '@/providers/types';
@@ -9,8 +10,8 @@ import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
-type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
-function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'|'settings'|'controller'> & {side:Side}) {
+type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'snapshot'|'settings'|'controller'> & {side:Side;meter:RefObject<HTMLSpanElement|null>}) {
   const language=languages.find(value=>value.code===settings[side])!;
   const copy=panelCopy[language.code];
   const other=side==='a'?'b':'a';
@@ -25,8 +26,8 @@ function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'
     <div className="speaker-top"><span>{language.native}</span><span className="microphone-indicator" aria-label={listening?copy.mic:copy.micOff}><Icon name={listening?'mic':'mic-off'}/></span><span className="speaker-status sr-only" role="status">{status}</span></div>
     <div className="captions" aria-live="polite" aria-atomic="false" tabIndex={0}>
       {snapshot.error==='idle'&&<p className="idle-notice" role="status">{copy.idle}</p>}
-      {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}</p>}
-      {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}</p>}
+      {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
+      {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
       {!own&&!incoming&&snapshot.error!=='idle'&&<p className="processing-notice">{copy.notice}</p>}
     </div>
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={`${copy.hold} · ${language.native}`}
@@ -36,17 +37,47 @@ function Speaker({ side, snapshot, settings, controller }: Pick<Props,'snapshot'
       onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();controller.release(side);}}} onBlur={()=>controller.release(side)}>
       <Icon name={listening?'wave':blocked?'mic-off':'mic'}/><span>{label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><Icon name={listening?'wave':'mic-off'}/><span>{status}</span></div>}
+    <span ref={meter} className="voice-meter" data-side={side} aria-hidden="true"><i/><i/><i/><i/></span>
   </section>;
 }
-export function ConversationView({snapshot,settings,locale,controller,onEnd,onResume,onReconnect,onManual}:Props) {
+export function ConversationView({snapshot,settings,locale,readLevels,controller,onEnd,onResume,onReconnect,onManual}:Props) {
+  const meterA=useRef<HTMLSpanElement>(null),meterB=useRef<HTMLSpanElement>(null);
+  const {micLive,activeSide,speakingSide,phase}=snapshot;
+  useEffect(()=>{
+    const meters=[meterA.current,meterB.current];
+    const reset=()=>meters.forEach(meter=>{if(meter){meter.style.setProperty('--voice-level','0');meter.dataset.audioSource='none';}});
+    if(!micLive&&phase!=='speaking'){reset();return;}
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let frame=0;
+    const paint=()=>{
+      const levels=readLevels();
+      meters.forEach((meter,index)=>{
+        if(!meter)return;
+        const side=index===0?'a':'b';
+        // Before Auto knows the language, both existing listening indicators
+        // share the single microphone level; never invent a detected speaker.
+        const microphone=micLive&&(activeSide===side||snapshot.mode==='auto'&&!activeSide);
+        const playback=phase==='speaking'&&speakingSide===side;
+        const raw=microphone?levels.microphone:playback?levels.playback:0;
+        const amplitude=Math.sqrt(Math.min(1,Math.max(0,raw)*8));
+        const value=(reduced.matches?Math.ceil(amplitude*3)/3:amplitude).toFixed(3);
+        if(meter.style.getPropertyValue('--voice-level')!==value)meter.style.setProperty('--voice-level',value);
+        const source=microphone?'microphone':playback?'playback':'none';
+        if(meter.dataset.audioSource!==source)meter.dataset.audioSource=source;
+      });
+      frame=requestAnimationFrame(paint);
+    };
+    paint();
+    return()=>{cancelAnimationFrame(frame);reset();};
+  },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode]);
   const ar=locale==='ar';
   const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',continue:'متابعة',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use hold to talk',continue:'Continue',home:'Home',mic:'Microphone live',off:'Microphone off'};
   const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
   const needsHome=issue==='tester_access_required'||issue==='rate_limited'||issue==='daily_budget_exhausted';
   const action=needsHome?onEnd:snapshot.phase==='paused'?onResume:snapshot.phase==='error'?onReconnect:onManual;
   const actionLabel=needsHome?labels.home:snapshot.phase==='paused'?labels.resume:snapshot.phase==='error'?labels.reconnect:snapshot.fallback==='long_utterance'?labels.continue:labels.manual;
-  return <main className="conversation" onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
-    <Speaker side="b" snapshot={snapshot} settings={settings} controller={controller}/>
+  return <main className="conversation" data-screen="conversation" data-phase={snapshot.phase} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
+    <Speaker side="b" snapshot={snapshot} settings={settings} controller={controller} meter={meterB}/>
     <div className="conversation-center">
       {issue&&<div className="session-message" role="status"><p>{messageFor(issue,locale)}</p><button onClick={action}>{actionLabel}</button></div>}
       <div className="session-controls">
@@ -58,6 +89,6 @@ export function ConversationView({snapshot,settings,locale,controller,onEnd,onRe
       <span className="mic-state sr-only" role="status">{snapshot.micLive?labels.mic:labels.off}</span>
       {snapshot.mode==='auto'&&!issue&&<button className="manual-fallback" onClick={onManual}>{labels.manual}</button>}
     </div>
-    <Speaker side="a" snapshot={snapshot} settings={settings} controller={controller}/>
+    <Speaker side="a" snapshot={snapshot} settings={settings} controller={controller} meter={meterA}/>
   </main>;
 }

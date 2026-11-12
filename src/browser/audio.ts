@@ -10,13 +10,18 @@ export class BrowserAudio implements ConversationAudio {
   private workletModule?: Promise<void>;
   private source?: MediaStreamAudioSourceNode;
   private captureNode?: AudioWorkletNode;
+  private microphoneMeter?: AnalyserNode;
   private readonly output: GainNode;
+  private readonly playbackMeter: AnalyserNode;
+  private readonly microphoneSamples = new Float32Array(256);
+  private readonly playbackSamples = new Float32Array(256);
+  private readonly levels = { microphone: 0, playback: 0 };
   private capture = false;
   private generation = 0;
   private closed = false;
   private nextPlayTime = 0;
   private playbackGeneration = 0;
-  private nodes = new Set<AudioBufferSourceNode>();
+  private nodes = new Map<AudioBufferSourceNode, { start: number; end: number }>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private frameHandler: (frame: AudioFrame) => void = () => {};
   private drainHandler: () => void = () => {};
@@ -29,7 +34,10 @@ export class BrowserAudio implements ConversationAudio {
     if (!Context) throw new Error('audio_unsupported');
     this.context = new Context({ latencyHint: 'interactive' });
     this.output = this.context.createGain();
-    this.output.connect(this.context.destination);
+    this.playbackMeter = this.context.createAnalyser();
+    this.playbackMeter.fftSize = 256;
+    this.output.connect(this.playbackMeter);
+    this.playbackMeter.connect(this.context.destination);
     this.context.onstatechange = () => {
       if (!this.closed && this.stream && this.context.state !== 'running') this.interruptionHandler('audio_interrupted');
     };
@@ -77,6 +85,10 @@ export class BrowserAudio implements ConversationAudio {
         track.onmute = () => { if (!this.closed && this.stream === stream && epoch === this.microphoneEpoch) this.interruptionHandler('mic_unavailable'); };
       }
       this.source = this.context.createMediaStreamSource(stream);
+      this.microphoneMeter = this.context.createAnalyser();
+      this.microphoneMeter.fftSize = 256;
+      // AnalyserNode works with an unconnected output: never route the mic to speakers.
+      this.source.connect(this.microphoneMeter);
       const node = new AudioWorkletNode(this.context, 'alo-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       this.captureNode = node;
       node.port.onmessage = event => {
@@ -112,6 +124,9 @@ export class BrowserAudio implements ConversationAudio {
     }
     this.source?.disconnect();
     this.source = undefined;
+    this.microphoneMeter?.disconnect();
+    this.microphoneMeter = undefined;
+    this.microphoneSamples.fill(0);
     for (const track of streams.flatMap(stream => stream?.getTracks() ?? [])) {
       track.onended = null;
       track.onmute = null;
@@ -126,9 +141,39 @@ export class BrowserAudio implements ConversationAudio {
 
   setCapture(enabled: boolean) {
     this.capture = enabled && !this.closed;
+    if (!this.capture) this.levels.microphone = 0;
     this.generation++;
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = this.capture;
     this.captureNode?.port.postMessage({ enabled: this.capture, generation: this.generation });
+  }
+
+  /** Current raw RMS (0..1). The result and sample buffers are reused; consume immediately. */
+  readLevels(): Readonly<{ microphone: number; playback: number }> {
+    this.levels.microphone = 0;
+    this.levels.playback = 0;
+    if (this.closed || this.context.state !== 'running') return this.levels;
+    if (this.capture && this.stream && this.microphoneMeter) {
+      this.levels.microphone = this.readRms(this.microphoneMeter, this.microphoneSamples);
+    }
+    if (this.output.gain.value !== 0) {
+      const now = this.context.currentTime;
+      for (const timing of this.nodes.values()) {
+        // A provider packet may be queued before its scheduled start, or its
+        // ended callback may be delayed. Neither is currently audible output.
+        if (now >= timing.start && now < timing.end) {
+          this.levels.playback = this.readRms(this.playbackMeter, this.playbackSamples);
+          break;
+        }
+      }
+    }
+    return this.levels;
+  }
+
+  private readRms(meter: AnalyserNode, samples: Float32Array<ArrayBuffer>) {
+    meter.getFloatTimeDomainData(samples);
+    let squares = 0;
+    for (let index = 0; index < samples.length; index++) squares += samples[index] * samples[index];
+    return Number.isFinite(squares) ? Math.min(1, Math.sqrt(squares / samples.length)) : 0;
   }
 
   flushCapture(): Promise<void> {
@@ -154,7 +199,7 @@ export class BrowserAudio implements ConversationAudio {
     const startAt = Math.max(this.context.currentTime + (first ? 0.18 : 0.015), this.nextPlayTime);
     this.nextPlayTime = startAt + buffer.duration;
     const generation = this.playbackGeneration;
-    this.nodes.add(node);
+    this.nodes.set(node, { start: startAt, end: this.nextPlayTime });
     node.onended = () => {
       node.disconnect();
       this.nodes.delete(node);
@@ -174,16 +219,21 @@ export class BrowserAudio implements ConversationAudio {
     this.playbackGeneration++;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
-    for (const node of this.nodes) {
+    for (const node of this.nodes.keys()) {
       node.onended = null;
       try { node.stop(); } catch { /* Already ended. */ }
       node.disconnect();
     }
     this.nodes.clear();
     this.nextPlayTime = this.context.currentTime;
+    this.playbackSamples.fill(0);
+    this.levels.playback = 0;
   }
 
-  setMuted(muted: boolean) { this.output.gain.value = muted ? 0 : 1; }
+  setMuted(muted: boolean) {
+    this.output.gain.value = muted ? 0 : 1;
+    if (muted) this.levels.playback = 0;
+  }
 
   close() {
     if (this.closed) return;
@@ -196,6 +246,7 @@ export class BrowserAudio implements ConversationAudio {
     this.interruptionHandler = () => {};
     this.context.onstatechange = null;
     this.output.disconnect();
+    this.playbackMeter.disconnect();
     void this.context.close().catch(() => {});
   }
 }

@@ -33,8 +33,8 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm start` | Serve that build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
-| `npm test` | 232 unit/regression tests; external network blocked |
-| `npm run test:e2e` | 40 Chromium tests; run build first and leave port 3000 free |
+| `npm test` | 240 unit/regression tests; external network blocked |
+| `npm run test:e2e` | 48 Chromium tests; run build first and leave port 3000 free; four explicit evidence-refresh cases normally skip |
 | `npm run assets` | Regenerate SVG/icon exports, token-derived theme and offline worker |
 | `npm run live:check -- --fixture` | Credential-free protocol harness; skips environment/key reads and external networking |
 | `npm run live:check` | Authorized Gemini live check; shared 40-session task budget, no automatic retries; may incur charges |
@@ -67,7 +67,9 @@ Pause, errors, backgrounding and interruptions stop provider sessions and gate c
 
 The identity is **Call and answer**: two greeting strokes, a paired path-only Alo / ألو wordmark, ultramarine controls and pale blue/sand conversation halves. The original IBM Plex Latin/Arabic interface fonts remain. Three SVG directions, their weaknesses and the generated reference are retained in `docs/brand`; `DESIGN.md` defines the rules. All shipped artwork is SVG or symbol-only raster exports from the existing asset script, with no text embedded in raster images. Shell screens carry the identity; the conversation has no logo.
 
-Home contains two language pickers, swap, mode and Start. Conversation has rotated facing panels, 72 px talk controls, four 48 px central icon controls, and prominent mic state. Mute affects translated playback, not recording. Captions scroll within their panel when space is tight. Light-only CSS tokens define the palette, five type sizes, spacing, radius and SVG stroke. Arabic/Urdu use 1.7 line height, Latin 1.5; Chinese, Devanagari and Bengali use system fonts. Motion is 160 ms and disabled for reduced motion.
+Home contains two language pickers, swap, mode and Start. Conversation has rotated facing panels, 72 px talk controls, four 48 px central icon controls, and prominent mic state. Mute affects translated playback, not recording. Captions scroll within their panel when space is tight. Light-only CSS tokens define the palette, five type sizes, spacing, radius and SVG stroke. Arabic/Urdu use 1.7 line height, Latin 1.5; Chinese, Devanagari and Bengali use system fonts.
+
+Motion shares 90/220/640 ms tokens and two easing curves. Paired greeting strokes respond on the first press frame, small movements mark state changes, and the launch icon settles once without blocking Start. Text stays fully opaque. Optional native View Transitions capture only noninteractive shell headings so controls remain live; microphone and control actions run before visual updates. Home configuration freezes immediately while a start is opening, preserving the running language pair. One active RAF reads reused analyser buffers for actual microphone/playback levels, driving four bars by transform/opacity. Unknown Auto direction shares the microphone level across both listening indicators. Reduced motion removes transitions and keeps stationary bars with stepped levels. Timing receipts and three reviewed silent screen recordings are in `docs/qa/motion`; refresh them explicitly with `UPDATE_MOTION=1`. These are desktop fixture and sample-clock measurements, not acoustic or phone acceptance.
 
 `/debug` is reachable on the site; its metrics are local to the current browser, not a private administrative endpoint. It shows source-caption arrival, translated-caption arrival, translated-audio arrival and playback onset separately, relative to speech onset, with median/p95 and CSV. Speech-end-to-playback remains separate. Missing observations stay null; legacy caption values are not attributed to the new fields. Only completed records enter summaries; muted rows do not enter audible playback summaries. The timestamps are software observations, not acoustic measurements.
 

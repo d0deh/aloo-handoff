@@ -26,3 +26,7 @@ All images show the updated blue palette. No clipped text, overlapping controls,
 The four Debug images were individually reopened after the final refresh completed at approximately 10:28. The earlier singular-count wording issue is resolved with a label followed by its value (`Turns: 1` / `الأدوار: 1`), without introducing wrapping or clipping. No outstanding visual findings remain in this 16-image review. Displayed timings are fixture measurements and do not establish live-provider performance.
 
 Real iOS Safari/Android Chrome rendering and rotated Arabic remain pending. This review covers the listed document/debug screenshots only.
+
+## M4 rereview — 12 November 2026
+
+Reopened all 16 listed images individually after the final motion `UPDATE_QA=1` refresh. Consent text/actions remain fully legible; privacy/terms retain clean wrapping and joined RTL text; Debug retains clear selected controls, intact metric columns and the corrected count labels. No clipping, overlap or new visual regression found at either viewport. These settled screenshots complement the separate motion recordings; physical-phone verification remains pending.

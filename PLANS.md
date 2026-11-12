@@ -20,8 +20,8 @@ Execute NEXT_PROMPT.md after completed LIVE_FIX commit ce6f8fc. Four milestones,
 - [x] Refreshed and individually inspected all 63 overhaul screenshots and seven extra state captures; fixed count wording. Build/lint/typecheck, 232 unit and 40 E2E pass; milestone commit.
 
 ## 4. Motion
-- [ ] Small token-based system: immediate greeting press feedback, actual microphone/playback levels and purposeful state transitions.
-- [ ] Short nonblocking launch; mirrored/reduced-motion behavior; no idle decorative loops or layout-driven voice animation.
-- [ ] Verify press-to-capture timing, reduced motion and audio-frame performance; record/watch three short captures.
-- [ ] Current README/AGENTS/acceptance; dated run report under 60 lines with milestone commits and numbered owner steps.
-- [ ] All five checks on final commit; no push/deploy.
+- [x] Small token-based system: immediate greeting press feedback, actual microphone/playback levels and purposeful state transitions.
+- [x] Short nonblocking launch; mirrored/reduced-motion behavior; no idle decorative loops or layout-driven voice animation.
+- [x] Verify same-event capture, first-frame native mouse/touch feedback, reduced motion and audio-clock continuity; record/review three short captures.
+- [x] Current README/AGENTS/acceptance; dated run report under 60 lines with milestone commits and numbered owner steps.
+- [x] Build, lint, typecheck, 240 unit tests and 48 E2E pass; all five repeated on final milestone commit. No push/deploy.

@@ -6,7 +6,7 @@ export function AccessForm({ locale, onAccess, onCancel }: { locale: 'ar' | 'en'
   const [passcode, setPasscode] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  return <form className="consent" onSubmit={async event => {
+  return <form className="consent access-form" data-pending={pending} aria-busy={pending} onSubmit={async event => {
     event.preventDefault(); if (pending) return; setPending(true); setError('');
     try {
       const response = await fetch('/api/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passcode }), signal:AbortSignal.timeout(15000) });

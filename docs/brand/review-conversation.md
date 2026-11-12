@@ -35,3 +35,12 @@ Reviewed all 22 PNGs below individually with the image viewer after the M3 refre
 | compact-error-en-844x390.png | Reviewed; captions and controls fit; compact headers omitted |
 
 No application files were edited and no additional tests were run for this review.
+
+## M4 rereview — 12 November 2026
+
+Opened and visually inspected every refreshed PNG in the 22-file checklist above, plus all seven refreshed `docs/qa/brand/` images: `conversation-auto-en-375x812.png`, `conversation-muted-en-375x812.png`, `conversation-paused-en-375x812.png`, `debug-empty-en-375x812.png`, `home-keyboard-focus-en-375x812.png`, `home-pending-en-375x812.png`, and `passcode-error-en-375x812.png`.
+
+- Meter bars and greeting strokes remain separate from labels and captions in both participant halves. Listening, playback, muted and paused states have no visible text overlap; idle captures have no stray meters. The Auto capture shows both listening indicators without implying a detected language.
+- Hold controls retain their visible 72 px height, and the center controls retain space for 48 px targets. Neither compact error layout clips a control. Keyboard focus is clearly visible on Home; pending and passcode-error text fit without displacing their actions.
+- Joined Arabic, RTL control ordering and the upper half's 180-degree rotation remain intact. No conversation logo appears. The previously recorded 320×568 clipped caption viewport remains; scrolling and hit testing cannot be established from these images.
+- No new visual defect found. These static desktop Chromium captures do not establish animation timing, audio continuity, numerical contrast, or real iOS/Android behavior. No source edits or additional tests were made for this rereview.

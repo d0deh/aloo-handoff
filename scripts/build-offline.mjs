@@ -19,6 +19,11 @@ await writeFile(join(root,'public/offline.html'),offlineHtml);
 const css = await readFile(join(root,'src/app/globals.css'),'utf8');
 const tokens = css.match(/:root\s*\{([^}]+)\}/)?.[1];
 if (!tokens) throw new Error('Missing design token block');
+const sharedMotion = ['press','reduced-motion'].map(name=>{
+  const rules=css.match(new RegExp(`/\\* shared-${name}:start \\*/([\\s\\S]*?)/\\* shared-${name}:end \\*/`))?.[1];
+  if(!rules)throw new Error(`Missing shared ${name} rules`);
+  return rules;
+}).join('\n');
 const offlineCss = `/* Generated from globals.css by scripts/build-offline.mjs. */
 @font-face { font-family:OfflineLatin; src:url('/offline-fonts/latin.woff2') format('woff2'); font-weight:400; font-display:swap; }
 @font-face { font-family:OfflineArabic; src:url('/offline-fonts/arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
@@ -34,8 +39,9 @@ button { font:inherit; min-block-size:var(--touch); min-inline-size:var(--touch)
 button:disabled { background:var(--muted); cursor:default; }
 button:focus-visible { outline:2px solid var(--primary); outline-offset:var(--s1); }
 [role=alert] { font-size:var(--text-sm); color:var(--danger); }
+${sharedMotion}
 `;
-await writeFile(join(root,'public/offline.css'),offlineCss);
+await writeFile(join(root,'public/offline.css'),offlineCss.trimEnd()+'\n');
 await mkdir(join(root,'public/offline-fonts'),{recursive:true});
 await copyFile(join(root,'src/app/fonts/IBMPlexSans-Regular.woff2'),join(root,'public/offline-fonts/latin.woff2'));
 await copyFile(join(root,'src/app/fonts/IBMPlexSansArabic-Regular.woff2'),join(root,'public/offline-fonts/arabic.woff2'));

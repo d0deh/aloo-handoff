@@ -1,5 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BrowserAudio } from '../src/browser/audio';
+class Analyser {
+  fftSize=2048;
+  value=0;
+  buffers:Float32Array[]=[];
+  connect=vi.fn();
+  disconnect=vi.fn();
+  getFloatTimeDomainData(buffer:Float32Array){this.buffers.push(buffer);buffer.fill(this.value);}
+}
 class Context {
   currentTime = 0;
   sampleRate = 24000;
@@ -8,10 +16,15 @@ class Context {
   onstatechange: (()=>void)|null = null;
   audioWorklet = { addModule: async()=>{} };
   starts: number[] = [];
-  createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; }
-  createMediaStreamSource() { return { connect(){},disconnect(){} }; }
+  analysers:Analyser[]=[];
+  gain={gain:{value:1},connect:vi.fn(),disconnect:vi.fn()};
+  microphone={connect:vi.fn(),disconnect:vi.fn()};
+  sources:{buffer:null;connect:ReturnType<typeof vi.fn>;disconnect:ReturnType<typeof vi.fn>;stop:ReturnType<typeof vi.fn>;start:(when:number)=>void;onended:(()=>void)|null}[]=[];
+  createGain() { return this.gain; }
+  createAnalyser(){const analyser=new Analyser();this.analysers.push(analyser);return analyser;}
+  createMediaStreamSource() { return this.microphone; }
   createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, copyToChannel() {} }; }
-  createBufferSource() { return { buffer: null, connect() {}, disconnect() {}, stop() {}, start: (when: number) => this.starts.push(when) }; }
+  createBufferSource() { const source={buffer:null,connect:vi.fn(),disconnect:vi.fn(),stop:vi.fn(),start:(when:number)=>this.starts.push(when),onended:null as (()=>void)|null};this.sources.push(source);return source; }
   close() { return Promise.resolve(); }
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -92,4 +105,53 @@ it('stops a later permission grant after worklet loading fails',async()=>{
   (f.audio.context as unknown as Context).audioWorklet.addModule=()=>Promise.reject(new Error('module_failed'));
   await expect(f.audio.initialize()).rejects.toThrow('module_failed');grant(f.stream());await Promise.resolve();
   expect(f.tracks[0].stop).toHaveBeenCalledOnce();expect(f.worklets).toHaveLength(0);f.audio.close();
+});
+
+it('reads real microphone RMS only while capture is live, with an inaudible analyser and reused buffers',async()=>{
+  vi.useFakeTimers();const f=microphoneFixture();await f.audio.initialize();
+  const context=f.audio.context as unknown as Context;
+  const mic=context.analysers[1];
+  expect(mic.fftSize).toBe(256);expect(context.microphone.connect).toHaveBeenCalledWith(mic);expect(mic.connect).not.toHaveBeenCalled();
+  mic.value=.25;expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
+  f.audio.setCapture(true);const levels=f.audio.readLevels();expect(levels).toEqual({microphone:.25,playback:0});
+  mic.value=-.5;expect(f.audio.readLevels().microphone).toBe(.5);
+  expect(mic.buffers[0]).toHaveLength(256);expect(mic.buffers[1]).toBe(mic.buffers[0]);expect(vi.getTimerCount()).toBe(0);
+  f.audio.setCapture(false);expect(f.audio.readLevels()).toBe(levels);expect(levels).toEqual({microphone:0,playback:0});
+  f.audio.releaseMicrophone();expect(mic.disconnect).toHaveBeenCalledOnce();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
+  await f.audio.initialize();f.audio.setCapture(true);
+  context.analysers[2].value=.125;expect(f.audio.readLevels().microphone).toBe(.125);expect(mic.buffers).toHaveLength(2);
+  f.audio.close();expect(context.analysers[2].disconnect).toHaveBeenCalledOnce();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
+});
+
+it('meters post-mute playback at its scheduled audio clock rather than provider arrival, including replay',()=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context,meter=context.analysers[0];
+  expect(context.gain.connect).toHaveBeenCalledWith(meter);expect(meter.connect).toHaveBeenCalledWith(context.destination);expect(meter.fftSize).toBe(256);
+  meter.value=.375;const frame={samples:new Float32Array(2400).fill(.9),sampleRate:24000};
+  audio.play(frame);expect(context.starts).toEqual([.18]);expect(audio.readLevels().playback).toBe(0);
+  context.currentTime=.179;expect(audio.readLevels().playback).toBe(0);context.currentTime=.18;
+  expect(audio.readLevels().playback).toBe(.375);expect(meter.buffers[0]).toHaveLength(256);
+  // The meter already sees gain-adjusted audio; do not multiply that reading again.
+  context.gain.gain.value=.5;expect(audio.readLevels().playback).toBe(.375);expect(meter.buffers[1]).toBe(meter.buffers[0]);
+  audio.setMuted(true);expect(audio.readLevels().playback).toBe(0);audio.setMuted(false);expect(audio.readLevels().playback).toBe(.375);
+  context.currentTime=.28;expect(audio.readLevels().playback).toBe(0); // Drain callbacks may arrive after the buffer ends.
+  context.currentTime=.4;audio.play(frame);expect(context.starts[1]).toBeCloseTo(.415,8);expect(audio.readLevels().playback).toBe(0);
+  context.currentTime=.42;expect(audio.readLevels().playback).toBe(.375);
+  audio.stopPlayback();expect(audio.readLevels().playback).toBe(0);audio.play(frame);
+  expect(context.starts[2]).toBeCloseTo(.6,8);context.currentTime=.6;expect(audio.readLevels().playback).toBe(.375);
+  expect(vi.getTimerCount()).toBe(0);audio.close();expect(meter.disconnect).toHaveBeenCalledOnce();expect(audio.readLevels()).toEqual({microphone:0,playback:0});
+});
+
+it('bounds invalid analyser output and resets levels for suspension, drain and close',async()=>{
+  const f=microphoneFixture();await f.audio.initialize();const context=f.audio.context as unknown as Context;
+  f.audio.setCapture(true);context.analysers[1].value=2;expect(f.audio.readLevels().microphone).toBe(1);
+  context.analysers[1].value=Number.NaN;expect(f.audio.readLevels().microphone).toBe(0);
+  context.analysers[1].value=.25;expect(f.audio.readLevels().microphone).toBe(.25);
+  vi.spyOn(context.analysers[1],'getFloatTimeDomainData').mockImplementationOnce(buffer=>{buffer.fill(0);buffer[0]=1;});
+  expect(f.audio.readLevels().microphone).toBe(1/16); // sqrt(1/256), not average amplitude.
+  context.state='suspended';expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});context.state='running';
+  f.audio.play({samples:new Float32Array(2400),sampleRate:24000});context.currentTime=.2;context.analysers[0].value=.125;
+  expect(f.audio.readLevels()).toEqual({microphone:0,playback:.125});context.state='suspended';expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
+  context.state='running';context.sources[0].onended!();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
+  f.audio.close();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
 });

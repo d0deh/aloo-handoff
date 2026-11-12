@@ -28,7 +28,15 @@ Conversation has no logo; captions, speaker state and controls have priority.
 ## Layout and motion
 Home has one purpose: pick two languages and begin. No tagline or secondary pitch.
 Preserve joined RTL text, rotated-panel safe areas, focus visibility and native task labels.
-Motion details are completed in the motion milestone; user input and audio always take priority.
+Motion tokens are 90ms press, 220ms state and 640ms launch, with greeting and settling curves.
+Two small greeting strokes approach on press; Hold keeps the richest version while capturing.
+Four bars reflect actual microphone or translated playback samples on the corresponding half.
+Before Auto knows the speaker, both listening indicators share the single microphone level.
+Animate only transform/opacity; keep text fully opaque, controls immediate and idle screens still.
+Native view transitions move only noninteractive shell headings; controls and conversation stay live.
+Unsupported browsers use ordinary state changes and the same small CSS movements.
+Launch runs once without delaying Start. Mirror directional movement with each panel's text direction.
+Reduced motion removes transitions; stationary bars show three stepped levels without spatial movement.
 
 ## Never
 No gradients, glow, glass, emoji icons, default ripples, ornamental religious motifs or decorative idle loops.

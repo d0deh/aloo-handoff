@@ -1,145 +1,10 @@
-import { expect, test, type Locator, type Page, type WebSocketRoute } from './browser-fixtures';
+import { expect, test, type Page } from './browser-fixtures';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';
 import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/settings';
 
-// Browser integration fixtures only. These tests do not measure model quality,
-// provider latency, acoustic echo, Safari hardware, or a real provider connection.
-type FixtureAudio = {
-  microphoneContexts: AudioContext[];
-  microphones: MediaStream[];
-  microphoneGains: GainNode[];
-  gains: GainNode[];
-  voice: (enabled: boolean) => void;
-};
-declare global { interface Window { __aloFixtureAudio: FixtureAudio } }
-
-function tone(seconds = 1.2): string {
-  const samples = Math.round(24_000 * seconds);
-  const bytes = Buffer.alloc(samples * 2);
-  for (let i = 0; i < samples; i++) bytes.writeInt16LE(Math.round(Math.sin(i * Math.PI * 2 * 440 / 24_000) * 5000), i * 2);
-  return bytes.toString('base64');
-}
-
-async function installFixture(page: Page, options: { denied?: boolean } = {}) {
-  await page.route('**/api/access', route => route.fulfill({ json: { access: true } }));
-  const sessions: { socket: WebSocketRoute; target: string; audioFrames: number; nonzeroFrames: number; setup?: Record<string, unknown> }[] = [];
-  const credentials = new Map<string, string>();
-  let requests = 0;
-  await page.addInitScript(({ denied }) => {
-    const fixture: FixtureAudio = {
-      microphoneContexts: [], microphones: [], microphoneGains: [], gains: [],
-      voice(enabled) { for (const gain of this.microphoneGains) gain.gain.value = enabled ? 0.2 : 0; },
-    };
-    window.__aloFixtureAudio = fixture;
-    const originalGain = AudioContext.prototype.createGain;
-    AudioContext.prototype.createGain = function () {
-      const gain = originalGain.call(this);
-      fixture.gains.push(gain);
-      return gain;
-    };
-    navigator.mediaDevices.getUserMedia = async () => {
-      if (denied) throw new DOMException('Fixture permission denied', 'NotAllowedError');
-      // A controlled, non-acoustic microphone runs through the real app capture
-      // worklet. It is intentionally distinct from real-device acceptance.
-      const context = new AudioContext();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      const destination = context.createMediaStreamDestination();
-      oscillator.frequency.value = 310;
-      gain.gain.value = 0;
-      oscillator.connect(gain).connect(destination);
-      oscillator.start();
-      await context.resume();
-      fixture.microphoneContexts.push(context);
-      fixture.microphoneGains.push(gain);
-      fixture.microphones.push(destination.stream);
-      return destination.stream;
-    };
-  }, { denied: options.denied ?? false });
-  await page.route('**/api/session', async route => {
-    const settings = route.request().postDataJSON() as { a: string; b: string; provider: string };
-    requests++;
-    const clientNow=await page.evaluate(()=>Date.now());
-    const credential = (target: string) => {
-      const token = `auth_tokens/fixture-${requests}-${target}`;
-      credentials.set(token, target);
-      return { token, target, expiresAt: clientNow + 60_000 };
-    };
-    await route.fulfill({ json: { toA: credential(settings.a), toB: credential(settings.b) } });
-  });
-  await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//, socket => {
-    const token = new URL(socket.url()).searchParams.get('access_token') ?? '';
-    const session = { socket, target: credentials.get(token) ?? 'unknown', audioFrames: 0, nonzeroFrames: 0, setup: undefined as Record<string, unknown> | undefined };
-    sessions.push(session);
-    socket.onMessage(message => {
-      const data = JSON.parse(typeof message === 'string' ? message : message.toString());
-      if (data.setup) { session.setup = data.setup; socket.send(JSON.stringify({ setupComplete: {} })); }
-      if (data.realtimeInput?.audio) {
-        session.audioFrames++;
-        if (Buffer.from(data.realtimeInput.audio.data, 'base64').some(byte => byte !== 0)) session.nonzeroFrames++;
-      }
-    });
-  });
-  const latest = (target: string) => {
-    const session = [...sessions].reverse().find(value => value.target === target);
-    if (!session) throw new Error(`No fixture session for ${target}`);
-    return session;
-  };
-  return {
-    sessions,
-    get requests() { return requests; },
-    count: () => sessions.reduce((total, session) => total + session.audioFrames, 0),
-    nonzeroCount: () => sessions.reduce((total, session) => total + session.nonzeroFrames, 0),
-    countTarget: (target: string) => latest(target).audioFrames,
-    voice: (enabled: boolean) => page.evaluate(value => window.__aloFixtureAudio.voice(value), enabled),
-    source: (target: string, text: string, languageCode: string) => latest(target).socket.send(JSON.stringify({ serverContent: { inputTranscription: { text, languageCode } } })),
-    translate: (target: string, source: string, translation: string, languageCode: string, seconds = 1.2) => {
-      latest(target).socket.send(JSON.stringify({ serverContent: {
-        inputTranscription: { text: source, languageCode },
-        outputTranscription: { text: translation, languageCode: target },
-        modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: tone(seconds) } }] },
-        turnComplete: true,
-      } }));
-    },
-    disconnect: (target: string) => latest(target).socket.close({ code: 1011, reason: 'Fixture connection failure' }),
-  };
-}
-
-async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
-  await page.goto('/debug');
-  await page.getByRole('button', { name: 'Gemini', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  if(await page.getByRole('button', { name: 'English', exact: true }).isVisible())await page.getByRole('button', { name: 'English', exact: true }).click();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Person A’s language' }).selectOption(pair.a);
-  await page.getByRole('combobox', { name: 'Person B’s language' }).selectOption(pair.b);
-  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
-}
-
-async function startEnglish(page: Page, auto = false) {
-  await configureGemini(page);
-  if (auto) await page.getByRole('button', { name: 'Auto', exact: true }).click();
-  await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
-  await expect(page.locator('.conversation')).toBeVisible();
-  await expect(page.locator('.speaker-status').first()).toHaveText(auto?'Listening':'Ready');
-}
-
-async function hold(page: Page, button: Locator) {
-  await page.evaluate(()=>window.__aloFixtureAudio.voice(true));
-  await expect(button).toBeEnabled();
-  await button.focus();
-  await page.keyboard.down('Space');
-  await expect(page.locator('.mic-state')).toHaveText(/^(Microphone live|الميكروفون يعمل)$/);
-}
-
-async function ready(page: Page) {
-  await expect(page.getByTestId('speaker-a').getByRole('button')).toBeEnabled();
-  await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
-}
+import { configureGemini, installFixture, startEnglish, hold, ready } from './conversation-fixture';
 
 test('Home defaults to OpenAI with supported languages and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
@@ -379,11 +244,12 @@ async function assertLayout(page:Page, conversation=false){
       const box=await buttons.nth(index).boundingBox();expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(-1);expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+1);
       expect(box!.y).toBeGreaterThanOrEqual(-1);expect(box!.y+box!.height).toBeLessThanOrEqual(viewport.height+1);
-      expect(box!.height).toBeGreaterThanOrEqual(48);
+      // Composited translate/rotation can round a 48px/72px box by a few millionths.
+      expect(box!.height+0.01).toBeGreaterThanOrEqual(48);
     }
     for(const side of ['a','b']){
       const button=page.getByTestId(`speaker-${side}`).locator('.hold-button');
-      const box=await button.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(72);
+      const box=await button.boundingBox();expect(box!.height+0.01).toBeGreaterThanOrEqual(72);
     }
   }
 }
