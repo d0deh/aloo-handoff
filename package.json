@@ -7,13 +7,17 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p cloudflare/tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "assets": "node scripts/build-icons.mjs && node scripts/build-offline.mjs",
     "prebuild": "npm run assets",
     "predev": "npm run assets",
-    "live:check": "node scripts/live-check.mjs"
+    "live:check": "node scripts/live-check.mjs",
+    "live:browser": "node scripts/live-browser.mjs",
+    "build:cloudflare": "npm run assets && node scripts/cloudflare-build.mjs build",
+    "preview:cloudflare": "node scripts/cloudflare-build.mjs preview",
+    "deploy:cloudflare": "npm run build:cloudflare && node scripts/cloudflare-build.mjs deploy"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -21,15 +25,19 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261110.1",
+    "@opennextjs/cloudflare": "1.20.17",
     "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "4.3.5",
-    "tailwindcss": "4.3.5",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "typescript": "^5.9",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "vitest": "5.1.0"
+    "miniflare": "5.20261110.2-beta",
+    "tailwindcss": "4.3.5",
+    "typescript": "^5.9",
+    "vitest": "5.1.0",
+    "wrangler": "4.161.0"
   }
 }

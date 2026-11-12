@@ -2,6 +2,7 @@ import {readFile, writeFile, mkdir, copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
+import {staticAssetHeaders} from '../config/security-headers.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const settings = await readFile(join(root,'src/core/settings.ts'),'utf8');
 const appName = language => {
@@ -50,3 +51,4 @@ const hash=createHash('sha256');
 for (const file of files) hash.update(await readFile(join(root,'public',file)));
 const template=await readFile(join(root,'scripts/service-worker.template.js'),'utf8');
 await writeFile(join(root,'public/sw.js'),template.replace('__OFFLINE_VERSION__',hash.digest('hex').slice(0,16)));
+await writeFile(join(root,'public/_headers'),staticAssetHeaders());

@@ -9,11 +9,11 @@ Execute DEPLOY_PROMPT.md unattended. Free Cloudflare only; preserve the existing
 - [x] Five checks and milestone commit.
 
 ## 2. Cloudflare runtime
-- [ ] Current official Cloudflare/OpenNext/local Next documentation; compatible adapter, Vercel remains buildable.
-- [ ] Atomic shared Durable Object RateLimitStore, fail closed, trusted Cloudflare IP, interface tests.
-- [ ] Verify crypto/timers, static assets/fonts, security headers/CSP, manifest/service worker and platform settings.
-- [ ] Encrypted Gemini/passcode secrets via stdin, daily budget 100, deploy command and short README instructions.
-- [ ] Five checks and milestone commit.
+- [x] Current official Cloudflare/OpenNext/local Next documentation; compatible adapter, Vercel remains buildable.
+- [x] Atomic shared Durable Object RateLimitStore, fail closed, trusted Cloudflare IP, interface tests.
+- [x] Verify crypto/timers, static assets/fonts, security headers/CSP, manifest/service worker and platform settings.
+- [x] Encrypted Gemini/passcode secrets via stdin, daily budget 100, deploy command and short README instructions.
+- [x] Five checks and milestone commit.
 
 ## 3. Deploy and prove
 - [ ] Free workers.dev HTTPS deployment; headers/CSP, access, 401/429, manifest and shared-limit receipts.

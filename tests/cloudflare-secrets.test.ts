@@ -1,0 +1,46 @@
+import { expect, it, vi } from 'vitest';
+import { uploadSecrets } from '../scripts/cloudflare-secrets.mjs';
+const targetConfig=JSON.stringify({name:'alo-test',account_id:'65f183921d3ce9f940a1db870743a927'});
+
+it('is inert without explicit upload and refuses CI before reads or subprocesses',()=>{
+  const read=vi.fn(),run=vi.fn();
+  expect(uploadSecrets([],{env:{NODE_ENV:'test'},read,run})).toBe('Upload requires --upload outside CI.');
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test',CI:'1'},read,run})).toBe('Upload requires --upload outside CI.');
+  expect(read).not.toHaveBeenCalled();expect(run).not.toHaveBeenCalled();
+});
+it('requires the exact configured existing target before reading local secrets',()=>{
+  const read=vi.fn().mockReturnValue('{"name":"other-project"}'),run=vi.fn();
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test'},read,run})).toContain('authorized target');
+  expect(run).not.toHaveBeenCalled();
+  read.mockReturnValue('{"name":"alo-test","account_id":"other-account"}');
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test'},read,run})).toContain('authorized target');
+  expect(run).not.toHaveBeenCalled();
+  read.mockReturnValue(targetConfig);run.mockReturnValue({status:0,stdout:'[]'});
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test'},read,run})).toContain('before uploading');
+  expect(read.mock.calls.every(([path])=>!String(path).endsWith('.env.local'))).toBe(true);
+});
+it('sends exactly two secrets through stdin, never argv or child environment',()=>{
+  const read=vi.fn().mockReturnValueOnce(targetConfig).mockReturnValueOnce('GEMINI_API_KEY=fixture-key\nTESTER_PASSCODE="fixture four word pass"\nUNRELATED_SECRET=do-not-upload');
+  const run=vi.fn().mockReturnValueOnce({status:0,stdout:'[{"id":"fixture-deployment"}]'}).mockReturnValueOnce({status:0,stdout:'must not be returned',stderr:'must not be returned'});
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test',GEMINI_API_KEY:'fixture-parent-key',TESTER_PASSCODE:'fixture-parent-pass'},read,run})).toBeNull();
+  const [,args,options]=run.mock.calls[1];
+  expect(args.slice(1)).toEqual(['secret','bulk','--name','alo-test']);
+  expect(JSON.parse(options.input)).toEqual({GEMINI_API_KEY:'fixture-key',TESTER_PASSCODE:'fixture four word pass'});
+  expect(JSON.stringify(args)).not.toMatch(/fixture-key|fixture four/);
+  expect(options.env.GEMINI_API_KEY).toBe('');expect(options.env.TESTER_PASSCODE).toBe('');
+  expect(options.env.WRANGLER_LOG_SANITIZE).toBe('true');expect(options.env.WRANGLER_SEND_METRICS).toBe('false');
+  expect(options.env.WRANGLER_WRITE_LOGS).toBe('false');
+  expect(options.env.NODE_OPTIONS).toContain('cloudflare-env-guard.cjs');
+});
+it('withholds subprocess failure output and never retries an upload',()=>{
+  const read=vi.fn().mockReturnValueOnce(targetConfig).mockReturnValueOnce('GEMINI_API_KEY=fixture-key\nTESTER_PASSCODE=fixture-pass');
+  const run=vi.fn().mockReturnValueOnce({status:0,stdout:'[{}]'}).mockReturnValueOnce({status:1,stdout:'fixture-key',stderr:'fixture-pass'});
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test'},read,run})).toBe('Secret upload failed; child output was withheld.');
+  expect(run).toHaveBeenCalledTimes(2);
+});
+it('stops when either secret is absent without calling secret bulk',()=>{
+  const read=vi.fn().mockReturnValueOnce(targetConfig).mockReturnValueOnce('GEMINI_API_KEY=fixture-key');
+  const run=vi.fn().mockReturnValue({status:0,stdout:'[{}]'});
+  expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test'},read,run})).toContain('Required local secrets');
+  expect(run).toHaveBeenCalledTimes(1);
+});

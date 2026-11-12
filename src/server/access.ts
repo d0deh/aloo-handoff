@@ -1,7 +1,9 @@
 import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { NextRequest } from 'next/server';
 import { SessionError } from './session';
+import { cloudflareLimits, CloudflareRateLimitStore } from './cloudflare';
 
 export const ACCESS_COOKIE = '__Host-alo-access';
 export const ACCESS_SECONDS = 8 * 60 * 60;
@@ -28,6 +30,10 @@ export function requireAccess(request: NextRequest) {
 }
 /** Only trust the IP header overwritten by our known deployment proxy. */
 export function clientKey(request: NextRequest) {
+  if (cloudflareLimits()) {
+    const ip = request.headers.get('cf-connecting-ip')?.trim();
+    return digest(ip && isIP(ip) ? ip : 'local-or-untrusted-proxy').toString('hex');
+  }
   const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for') : null;
   return digest(ip?.split(',')[0].trim() || 'local-or-untrusted-proxy').toString('hex');
 }
@@ -66,6 +72,8 @@ export class RedisRateLimitStore implements RateLimitStore {
 }
 const memory = new MemoryRateLimitStore();
 export function rateStore(): RateLimitStore {
+  const namespace = cloudflareLimits();
+  if (namespace) return new CloudflareRateLimitStore(namespace);
   const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } = process.env;
   return url && token ? new RedisRateLimitStore(url, token) : memory;
 }

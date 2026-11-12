@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+import { buildEnvironment } from './cloudflare-build.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const target = 'alo-test';
+const account = '65f183921d3ce9f940a1db870743a927';
+
+export function uploadSecrets(args, { env = process.env, read = readFileSync, run = spawnSync } = {}) {
+  if (args.length !== 1 || args[0] !== '--upload' || env.CI) return 'Upload requires --upload outside CI.';
+  try {
+    const config = JSON.parse(read(join(root,'wrangler.jsonc'),'utf8'));
+    if (config.name !== target || config.account_id !== account) return 'Configured Worker does not match the authorized target.';
+    const require = createRequire(import.meta.url);
+    const cli = join(dirname(require.resolve('wrangler/package.json')),'bin/wrangler.js');
+    const options = { cwd: root, env: { ...buildEnvironment(env), WRANGLER_LOG: 'error', WRANGLER_LOG_SANITIZE: 'true' }, encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 };
+    // Check existence before reading any local key; never create a draft Worker.
+    const existing = run(process.execPath,[cli,'deployments','list','--name',target,'--json'],options);
+    if (existing.status !== 0) return 'Existing Worker could not be verified; nothing uploaded.';
+    const deployments = JSON.parse(existing.stdout);
+    if (!Array.isArray(deployments) || deployments.length === 0) return 'Deploy the authorized Worker before uploading secrets.';
+    const local = parseEnv(read(join(root,'.env.local'),'utf8'));
+    const key = local.GEMINI_API_KEY?.trim(), passcode = local.TESTER_PASSCODE?.trim();
+    if (!key || !passcode) return 'Required local secrets are missing; nothing uploaded.';
+    const result = run(process.execPath,[cli,'secret','bulk','--name',target],{
+      ...options, input: JSON.stringify({ GEMINI_API_KEY: key, TESTER_PASSCODE: passcode }),
+    });
+    // Never echo child output, error objects or server bodies.
+    return result.status === 0 ? null : 'Secret upload failed; child output was withheld.';
+  } catch { return 'Secret upload stopped; private details were withheld.'; }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const error = uploadSecrets(process.argv.slice(2));
+  console.log(error ?? 'Required secrets uploaded to the configured Worker.');
+  process.exitCode = error ? 1 : 0;
+}

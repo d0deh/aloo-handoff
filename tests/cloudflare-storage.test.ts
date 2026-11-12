@@ -1,0 +1,76 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve, sep } from 'node:path';
+import { transpileModule, ModuleKind, ScriptTarget } from 'typescript';
+import { CloudflareRateLimitStore } from '../src/server/cloudflare';
+
+// Actual production SQL/class runs in workerd. The test-only fetch entry has no
+// external route, credentials or provider calls; Miniflare receives no env file.
+const source = transpileModule(readFileSync('cloudflare/rate-limit.ts', 'utf8'), { compilerOptions: { module: ModuleKind.ESNext, target: ScriptTarget.ES2022 } }).outputText;
+const script = `${source}
+import {createHash, createHmac, timingSafeEqual, randomUUID} from 'node:crypto';
+import {isIP} from 'node:net';
+export default { async fetch(request, env) {
+  if (new URL(request.url).pathname === '/runtime') {
+    const a=createHash('sha256').update('fixture').digest();
+    const signal=AbortSignal.timeout(1000);
+    return Response.json({hash:a.length,hmac:createHmac('sha256','fixture').update('fixture').digest('hex').length,equal:timingSafeEqual(a,a),uuid:randomUUID().length,ip:isIP('192.0.2.1'),aborted:signal.aborted});
+  }
+  const [name,...args]=await request.json();
+  return Response.json(await env.ALO_LIMITS.getByName(name).take(...args));
+}};`;
+let runtime: Miniflare;
+let storage: string;
+const start = () => new Miniflare({ ...convertV4MiniflareOptions({
+  name: 'alo-limits-fixture', modules: true, script,
+  compatibilityDate: '2026-11-12', compatibilityFlags: ['nodejs_compat'],
+  durableObjects: { ALO_LIMITS: { className: 'AloRateLimiter', useSQLite: true } },
+  resourcePersistencePath: storage,
+  outboundService: () => new Response('External network disabled', { status: 503 }),
+}), cf: false, telemetry: { enabled: false }, enableDevRegistry: false });
+const store = () => new CloudflareRateLimitStore({ getByName: name => ({ take: async (key, limit, seconds, amount) => {
+  const response=await runtime.dispatchFetch('http://localhost/take', { method: 'POST', body: JSON.stringify([name,key,limit,seconds,amount]) });
+  if (!response.ok) throw new Error('fixture runtime failure');
+  return response.json() as Promise<boolean>;
+} }) });
+
+beforeAll(async () => { storage=await mkdtemp(join(tmpdir(),'alo-do-fixture-')); runtime=start(); await runtime.ready; });
+afterAll(async () => {
+  await runtime?.dispose();
+  if (storage && resolve(storage).startsWith(resolve(tmpdir())+sep) && storage.includes('alo-do-fixture-')) await rm(storage,{recursive:true,force:true});
+});
+
+describe('SQLite Durable Object through RateLimitStore', () => {
+  it('serializes concurrent clients at exactly sixty global attempts and six per-IP units', async () => {
+    const a=store(), b=store();
+    const attempts=await Promise.all(Array.from({length:100},(_,i)=>(i%2?a:b).take('access:global',60,3600)));
+    expect(attempts.filter(Boolean)).toHaveLength(60);
+    const mints=await Promise.all(Array.from({length:10},(_,i)=>(i%2?a:b).take('mint:hash',6,600,2)));
+    expect(mints.filter(Boolean)).toHaveLength(3);
+  });
+  it('retains counters after a fresh workerd process and enforces the daily two-unit budget', async () => {
+    const a=store();
+    expect(await a.take('daily:fixture',100,86400,98)).toBe(true);
+    await runtime.dispose(); runtime=start(); await runtime.ready;
+    expect(await store().take('access:global',60,3600)).toBe(false);
+    expect(await store().take('daily:fixture',100,86400,2)).toBe(true);
+    expect(await store().take('daily:fixture',100,86400,2)).toBe(false);
+  });
+  it('resets expired windows without extending them on an accepted later increment', async () => {
+    const a=store();
+    expect(await a.take('expiry',2,1)).toBe(true);
+    await new Promise(resolve=>setTimeout(resolve,600));
+    expect(await a.take('expiry',2,60)).toBe(true);
+    expect(await a.take('expiry',2,60)).toBe(false);
+    await new Promise(resolve=>setTimeout(resolve,600));
+    expect(await a.take('expiry',2,1,2)).toBe(true);
+    expect(await a.take('zero-budget',0,1)).toBe(false);
+  });
+  it('supports the app crypto, IP-validation and request timeout APIs in workerd', async () => {
+    const response=await runtime.dispatchFetch('http://localhost/runtime');
+    expect(await response.json()).toEqual({hash:32,hmac:64,equal:true,uuid:36,ip:4,aborted:false});
+  });
+});

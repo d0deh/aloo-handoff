@@ -2,6 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import config from '../next.config';
+import { staticAssetHeaders } from '../config/security-headers.mjs';
 afterEach(()=>vi.unstubAllEnvs());
 async function headers(){
   const rules=await config.headers!();
@@ -40,4 +41,13 @@ it('confines eval and local HMR connection exceptions to development',async()=>{
   expect(csp).toContain("'unsafe-eval'");
   expect(csp).toContain('ws://localhost:3000');
   expect(csp).not.toContain('*');
+});
+it('keeps Cloudflare static headers identical to Next and prevents service-worker caching',async()=>{
+  vi.stubEnv('NODE_ENV','production');
+  const output=readFileSync('public/_headers','utf8');
+  expect(output).toBe(staticAssetHeaders());
+  for(const [name,value] of Object.entries(await headers()))expect(output).toContain(`  ${name}: ${value}\n`);
+  expect(output).toContain('/sw.js\n  Cache-Control: no-cache, no-store, must-revalidate');
+  expect(output).toContain('/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable');
+  expect(output).not.toMatch(/unsafe-eval|localhost|127\.0\.0\.1/);
 });

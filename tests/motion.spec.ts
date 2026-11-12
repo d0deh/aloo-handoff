@@ -235,7 +235,9 @@ test('real sample levels drive the correct panel and clear after mute or pause',
   await expect.poll(() => level(page, 'a')).toBe(0);
   await hold(page, page.getByTestId('speaker-a').getByRole('button'));
   await page.evaluate(() => { window.__aloFixtureAudio.microphoneGains.at(-1)!.gain.value = 0.01; });
-  await expect.poll(() => level(page, 'a')).toBeGreaterThan(0.1);
+  // Wait for the analyser/RAF to reflect the quieter source, not the previous
+  // loud frame that can still be painted immediately after changing the gain.
+  await expect.poll(async () => { const value=await level(page,'a');return value>0.1&&value<0.5; }).toBe(true);
   const quiet = await level(page, 'a');
   await page.evaluate(() => { window.__aloFixtureAudio.microphoneGains.at(-1)!.gain.value = 0.2; });
   await expect.poll(() => level(page, 'a')).toBeGreaterThan(quiet + 0.2);
