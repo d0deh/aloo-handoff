@@ -25,9 +25,9 @@ Hard limit: 40 Gemini sessions total for this brief, enforced by a persistent le
 - [x] All five checks pass (208 unit, 37 E2E); step 4 commit. Budget 16/40. Windows ledger writes retry local contention only, never provider traffic.
 
 ## 5. Final evidence
-- [ ] Run npm run live:check once against final code within the shared budget.
-- [ ] Update live-check, Gemini research, acceptance and a dated run-report section under 30 lines.
-- [ ] All five checks pass; commit; no push/deploy.
+- [x] Ran npm run live:check once; sessions 17–20 all pass, total 20/40, exit 0.
+- [x] Updated live-check, Gemini research, acceptance/README and a dated run-report section under 30 lines.
+- [x] Final build/lint/typecheck, 208 unit and 37 E2E passed; step 5 commit; no push/deploy.
 
 ## Next brief
 - [ ] Only after LIVE_FIX is finished and committed, read NEXT_PROMPT.md and carry it out without questions.

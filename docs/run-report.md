@@ -98,3 +98,20 @@ Needs the owner:
 - One fallback direction yielded source text/audio at 3007 ms with literal en/en codes, without translated text. This is not Arabic/Mandarin translation-latency acceptance; no Mandarin code observed.
 - Full sanitized request shapes/results saved in docs/live-check.md. Key was never printed, remains ignored/untracked, and was checked absent from the report. No push/deploy.
 - Local verification passed: production build, lint, typecheck, 146 unit tests and 36 Chromium E2E tests. These passing checks do not change the live-check exit 1 result.
+
+## LIVE_FIX — 12 November 2026
+- Cause: short input lacked the post-speech frames needed to flush Gemini's continuous translator, while continuing digital-zero output prevented packet-based completion.
+- Step 1 `8d3a0e1`: three unchanged baselines received setupComplete only; added metadata diagnostics and a persistent 40-session exclusive budget.
+- Step 2 `8db0f9b`: longer speech produced Arabic twice consecutively; measured continuous zero-filled PCM and stopped the prescribed isolation sequence.
+- Step 3 `125e6c4`: generated real Arabic/Mandarin WAV excerpts from translation and verified both back into English; added browser/server/API network isolation.
+- Step 4 `5a6a8da`: two-second paced synthetic input tail after capture gating; bounded interior-silence preservation, terminal-zero suppression and per-turn cleanup in Hold/Auto.
+- Preserved release/flush, mute/replay, quiet word tails, idle/empty-turn guards and user-only resume; metrics include actual padding, including partial cancellation.
+- Regressions cover measured packet sequences, interior pause timing, synchronous transport failures, cleanup and fail-closed budget contention; Windows file-only retries are bounded at 150 ms.
+- Step 5: npm run live:check ran once on final provider/core code, exit 0; four directions passed with source/translated captions and non-silent audio.
+- Final first wire / non-silent audio: en→ar 3411/3539 ms; ar→en 3560/3560; en→zh 3682/3682; zh→en 3506/3506.
+- Literal returned source/output codes: en/ar, ar/en, en/zh-Hans, zh/en. Complete short Arabic/Mandarin fixtures replaced the earlier partial excerpts; provenance is in their manifest.
+- Sessions consumed: **20/40**, failures included, no automatic live retry. Earlier runs/incidents are excluded from this task count. No quota/billing error was returned; usage metadata is preserved without content.
+- Verification: build, lint, typecheck, **208 unit tests (21 files)** and **37 Chromium E2E tests** pass; final repeat precedes the step 5 commit. E2E enables Node's type-stripping flag for its network guard, retaining the documented Node 22.12 API floor (Node 24 executed).
+- Unverified: real iOS/Android and rotated Arabic, acoustic latency/echo, broad speech/dialect/overlap quality, OpenAI live acceptance and account billing controls. Six-second quiet is local completion, not a server completion signal.
+- No dependencies, UI copy or user-facing features removed. Keys were never printed/committed; only explicitly permitted short speech fixtures/captions were saved. No push/deploy or account creation.
+- Full evidence: docs/live-check.md; updated research/acceptance/README. NEXT_PROMPT.md remains unread until this brief's final commit.

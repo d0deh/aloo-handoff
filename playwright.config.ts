@@ -24,7 +24,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm start',
-    env: { TESTER_PASSCODE: 'local-e2e-passcode', OPENAI_API_KEY: '', GEMINI_API_KEY: '', NODE_OPTIONS: '--import=./tests/no-external-network.ts' },
+    env: { TESTER_PASSCODE: 'local-e2e-passcode', OPENAI_API_KEY: '', GEMINI_API_KEY: '', NODE_OPTIONS: '--experimental-strip-types --import=./tests/no-external-network.ts' },
     url: 'http://localhost:3000',
     reuseExistingServer: false,
     timeout: 120_000,
