@@ -11,7 +11,7 @@ for(const locale of ['ar','en'] as const){
     return new Promise(resolve=>Object.assign(window,{finishWorker:()=>resolve({})}));
    }}});
   },locale);
-  await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
+  await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
   await page.goto('/');
   const notice=page.locator('.shell-notice');
   await expect(notice).toContainText(locale==='ar'?'تعذّر إعداد شاشة عدم الاتصال.':'Offline screen setup failed.');
@@ -26,7 +26,7 @@ for(const locale of ['ar','en'] as const){
    localStorage.setItem('alo.locale',locale);
    Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>sessionStorage.getItem('fixture-online')==='yes'});
   },locale);
-  await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
+  await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
   let fail=true;let release!:()=>void;
   const gate=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/manifest.webmanifest',async route=>{

@@ -2,13 +2,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createHmac } from 'node:crypto';
 import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitAccess, limitMint, rateStore, requireAccess, signAccess, validAccess } from '../src/server/access';
-import { POST as access } from '../src/app/api/access/route';
+import { GET as accessStatus, POST as access } from '../src/app/api/access/route';
 import { POST as session } from '../src/app/api/session/route';
 import { checkRequest } from '../src/server/http';
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const request = (path: string, body: unknown, cookie?: string) => new NextRequest(`https://test.example/api/${path}`, { method: 'POST', headers: { origin: 'https://test.example', 'content-type': 'application/json', ...(cookie ? { cookie: `${ACCESS_COOKIE}=${cookie}` } : {}) }, body: JSON.stringify(body) });
 const pair = { provider: 'gemini', a: 'ar', b: 'en' };
 describe('tester gate', () => {
+  it.each([false,true])('reports only provider availability booleans before Start with access=%s',async signedIn=>{
+    vi.stubEnv('TESTER_PASSCODE','fixture-pass');
+    vi.stubEnv('OPENAI_API_KEY','');vi.stubEnv('GEMINI_API_KEY','fixture-secret-not-for-client');
+    const req=new NextRequest('https://test.example/api/access',{headers:signedIn?{cookie:`${ACCESS_COOKIE}=${signAccess('fixture-pass')}`}:{}});
+    const response=await accessStatus(req);
+    expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({access:signedIn,providers:{openai:false,gemini:true}});
+    vi.stubEnv('OPENAI_API_KEY','fixture-openai-secret');vi.stubEnv('GEMINI_API_KEY',' \t ');
+    expect(await (await accessStatus(req)).json()).toEqual({access:signedIn,providers:{openai:true,gemini:false}});
+  });
   it('accepts the browser-facing Host when Next exposes the bind address', () => {
     const req = new NextRequest('http://0.0.0.0:3000/api/access', { headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' } });
     expect(() => checkRequest(req)).not.toThrow();

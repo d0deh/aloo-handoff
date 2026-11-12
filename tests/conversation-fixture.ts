@@ -19,7 +19,7 @@ export function tone(seconds = 1.2): string {
 }
 
 export async function installFixture(page: Page, options: { denied?: boolean } = {}) {
-  await page.route('**/api/access', route => route.fulfill({ json: { access: true } }));
+  await page.route('**/api/access', route => route.fulfill({ json: { access: true, providers: {openai:true,gemini:true} } }));
   const sessions: { socket: WebSocketRoute; target: string; audioFrames: number; nonzeroFrames: number; setup?: Record<string, unknown> }[] = [];
   const credentials = new Map<string, string>();
   let requests = 0;

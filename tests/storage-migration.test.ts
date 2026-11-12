@@ -17,12 +17,12 @@ describe('one-time local storage rename',()=>{
   expect(readStoredValue(current,storage)).toBe(raw);
   expect(storage.getItem.mock.calls.filter(([key])=>key===previous)).toHaveLength(1);
  });
- it('preserves an explicit Gemini selection and the separate settings-v1 fallback semantics',()=>{
+ it('preserves saved Gemini selections in both settings versions',()=>{
   const selected={provider:'gemini',a:'ar',b:'en',mode:'auto'};
   const storage=fixture({'tarjimak.settings.v2':JSON.stringify(selected),'tarjimak.settings':JSON.stringify({provider:'gemini',a:'en',b:'zh',mode:'auto'})});
   expect(readSettings(readStoredValue('alo.settings.v2',storage),readStoredValue('alo.settings',storage))).toEqual(selected);
   const old=fixture({'tarjimak.settings':JSON.stringify({provider:'gemini',a:'en',b:'zh',mode:'auto'})});
-  expect(readSettings(readStoredValue('alo.settings.v2',old),readStoredValue('alo.settings',old))).toEqual({provider:'openai',a:'en',b:'zh',mode:'auto'});
+  expect(readSettings(readStoredValue('alo.settings.v2',old),readStoredValue('alo.settings',old))).toEqual({provider:'gemini',a:'en',b:'zh',mode:'auto'});
  });
  it('keeps an existing new value and leaves unrelated keys unchanged',()=>{
   const storage=fixture({'alo.locale':'en','tarjimak.locale':'ar','other.locale':'fr'});

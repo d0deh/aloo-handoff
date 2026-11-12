@@ -147,3 +147,16 @@ Needs the owner:
 2. Verify physical iOS Safari/Android Chrome: microphone release/resume, echo/loudness/interruptions, installed/offline behavior and joined rotated Arabic. This remains explicitly pending.
 3. Assess wider dialect/long-turn/overlap translation quality and acoustic latency; OpenAI live acceptance still needs separate authorized evidence.
 4. Authorize a separate push/deployment when ready to expose this local revision to testers. Folder, branch, remote and hosting names intentionally remain unchanged.
+
+## Cloudflare tester release — 12 November 2026
+- Authorization: free Cloudflare Worker/storage, existing remote push, project-local Impeccable and 30 additional Gemini credential units. No unrelated account/project/DNS/billing changes.
+- Persistent ledger explicitly extended from 40 to 50; all 20 historical entries preserved. Browser connections atomically reserve two units before requesting credentials; failures remain charged, no automatic live retries.
+- M1 complete in this section's first commit: Gemini Arabic/English Hold default for new users, saved provider choices retained; Home checks availability booleans and explains missing configuration before Start.
+- Local production Chromium real UI → short-lived token → browser socket → capture worklet → gated playback passed: en→ar Hold, ar→en Hold, en→ar Auto. Both source and translated captions appeared on their intended panels, with non-silent post-gain playback.
+- Timings from observed input onset, source / translated caption / playback: en→ar Hold 2340 / 2674 / 2090 ms; ar→en Hold 1310 / 1661 / 2309 ms; en→ar Auto 2744 / 2927 / 3160 ms. Software observations, not acoustic timing or translation-quality judgments.
+- Live units after M1: 26/50 (six new, three connections). The first harness launch failed at module loading before mint/reservation; the default ledger now resolves from the required repo-root cwd and fails closed elsewhere.
+- Separate live tests require --live, reject CI, never enter ordinary suites, and suppress raw errors/snapshots/traces/video. Fixture tests cover these boundaries, atomic two-unit reservations, saved defaults and configuration gating.
+- M1 checks: production build, lint, typecheck, 274 unit tests and 53 Chromium E2E pass (four explicit evidence refresh cases skipped). Fixed the English provider-change link's wrapped hit target; its real click now passes in both locales.
+- M2/M3/M4 remain in progress; public URL, resource removal instructions, final checks/commits and deployed evidence will be recorded here as completed.
+- Physical iOS Safari/Android Chrome, rotated Arabic on real screens, acoustic echo/latency, broad dialect quality and OpenAI live acceptance remain unverified.
+- Needs the owner: physical-phone verification and broader translation-quality assessment after the public link is delivered.

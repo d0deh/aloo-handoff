@@ -1,27 +1,30 @@
-# Alo identity — 12 November 2026
+# Alo public tester release — 12 November 2026
 
-Execute NEXT_PROMPT.md after completed LIVE_FIX commit ce6f8fc. Four milestones, in order; build, lint, typecheck, unit tests and production Chromium E2E before each commit. No push, deploy, accounts, paid services or provider calls. Preserve untracked owner briefs and ignored secrets.
+Execute DEPLOY_PROMPT.md unattended. Free Cloudflare only; preserve the existing ledger and extend the explicit cap from 40 to 50 (20 already used, 30 additional authorized). Never expose credentials. One commit per milestone after build, lint, typecheck, unit and production browser checks. Push the existing remote after completion.
 
-## 1. Skills
-- [x] Inspect current official Impeccable and Superpowers sources and README Codex installation steps.
-- [x] Both packs skipped: explicit data-sending/global-setting instructions violate the owner's pre-install rules; pinned evidence in docs/skill-review.md.
-- [x] Record source/commit/location/removal and precedence in AGENTS; build/lint/typecheck, 208 unit and 37 E2E pass; milestone commit.
+## 1. Real browser conversation locally
+- [x] Explicit opt-in, non-CI Playwright live harness, native Chromium fixture microphone, real UI and provider transport.
+- [x] Source caption, translation and non-silent gated playback in both directions in Hold and once in Auto; record timings and fix with regressions.
+- [x] Gemini default for new users, preserve saved provider, show missing provider configuration before Start.
+- [x] Five checks and milestone commit.
 
-## 2. Rename
-- [x] Single Arabic/English product-name constants: ألو / Alo; current UI, metadata, assets, internals and docs updated.
-- [x] Migrate all six local keys once, preserving failures/new values; retain folder, branch, remote, hosting and historical QA evidence.
-- [x] Zero old-name matches in src/public/production server+static output. Required absolute folder paths in two generated manifests and blocked stale-dev-cache cleanup are explicit exceptions in docs/rename-notes.md.
-- [x] Regression tests, build/lint/typecheck, 227 unit and 39 E2E pass; milestone commit.
+## 2. Cloudflare runtime
+- [ ] Current official Cloudflare/OpenNext/local Next documentation; compatible adapter, Vercel remains buildable.
+- [ ] Atomic shared Durable Object RateLimitStore, fail closed, trusted Cloudflare IP, interface tests.
+- [ ] Verify crypto/timers, static assets/fonts, security headers/CSP, manifest/service worker and platform settings.
+- [ ] Encrypted Gemini/passcode secrets via stdin, daily budget 100, deploy command and short README instructions.
+- [ ] Five checks and milestone commit.
 
-## 3. Identity
-- [x] Generated reference, then three paired path-only wordmark/icon SVG directions with palettes and honest weaknesses; inspected comparison and Chromium screenshot before integration.
-- [x] Selected Call and answer; shared geometry, text-free icon/raster exports, token palette, original IBM Plex fonts and AA contrast.
-- [x] Branded all shell surfaces, no conversation logo; DESIGN.md under 80 lines.
-- [x] Refreshed and individually inspected all 63 overhaul screenshots and seven extra state captures; fixed count wording. Build/lint/typecheck, 232 unit and 40 E2E pass; milestone commit.
+## 3. Deploy and prove
+- [ ] Free workers.dev HTTPS deployment; headers/CSP, access, 401/429, manifest and shared-limit receipts.
+- [ ] Live caption and audio in both directions through public URL.
+- [ ] Emulated iPhone and Android first-time path, screenshots, pause/resume/end.
+- [ ] Arabic-first tester guide under 25 lines; five checks and milestone commit.
 
-## 4. Motion
-- [x] Small token-based system: immediate greeting press feedback, actual microphone/playback levels and purposeful state transitions.
-- [x] Short nonblocking launch; mirrored/reduced-motion behavior; no idle decorative loops or layout-driven voice animation.
-- [x] Verify same-event capture, first-frame native mouse/touch feedback, reduced motion and audio-clock continuity; record/review three short captures.
-- [x] Current README/AGENTS/acceptance; dated run report under 60 lines with milestone commits and numbered owner steps.
-- [x] Build, lint, typecheck, 240 unit tests and 48 E2E pass; all five repeated on final milestone commit. No push/deploy.
+## 4. Design and final proof
+- [ ] Project-local official Impeccable with telemetry off, no Live mode; written critique under 40 lines before fixes.
+- [ ] Fix ten documented issues: custom paired lettering, two-voice mark, participant-colored Home, arm's-length conversation and every secondary state.
+- [ ] Before/after evidence, tokens/AA/motion retained, reference concept before major implementation.
+- [ ] Redeploy and repeat deployed checks, including real translation and playback.
+- [ ] README/AGENTS/acceptance current; dated run report under 50 lines with resources/removal, timings, session use, commits and physical-phone limitations.
+- [ ] Five checks, final milestone commit, push, public link and three tester steps.

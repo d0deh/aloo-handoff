@@ -274,7 +274,7 @@ describe('credential-free live harness', () => {
     await expect(runLiveCheck(options({ fixture: false }))).rejects.toThrow('task_budget_required');
     const order: string[] = []; let used = 0;
     const taskLease: TaskLease = { reserve: () => { order.push('reserve'); return ++used; }, finish: () => { order.push('finish'); },
-      status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: 40, remaining: 40-used }), release: () => {} };
+      status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: 50, remaining: 50-used }), release: () => {} };
     await expect(runLiveCheck(options({ fixture: false, taskLease, directions: [{ provider: 'openai', source: 'en', target: 'zh' }] }))).rejects.toThrow('task_provider_not_authorized');
     expect(used).toBe(0);
     const standard = fixtureDependencies();
@@ -294,7 +294,7 @@ describe('credential-free live harness', () => {
     const defaults = await settle(runLiveCheck(options({ fixture: false, taskLease, fetcher: defaultFetch })));
     expect(defaults.attempts.every(attempt => attempt.provider === 'gemini')).toBe(true);
     expect(defaultFetch.mock.calls.every(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toBe(true);
-    used = 40;
+    used = 50;
     const blockedFetch = vi.fn(standard.fetcher);
     const capped = await runLiveCheck(options({ fixture: false, taskLease, fetcher: blockedFetch }));
     expect(capped.budgetReached).toBe(true); expect(capped.sessions).toBe(0); expect(blockedFetch).not.toHaveBeenCalled();

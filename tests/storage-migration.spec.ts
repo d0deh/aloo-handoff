@@ -14,7 +14,7 @@ test('preserves previous settings, locale, consent, install dismissal and measur
   }
   Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});
  },{selection,metric});
- await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
+ await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
  await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'fixture_stop'}}));
  await page.goto('/');
  await expect(page.getByRole('heading',{name:'Alo',exact:true})).toBeVisible();

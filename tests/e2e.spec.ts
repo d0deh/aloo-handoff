@@ -6,12 +6,12 @@ import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/s
 
 import { configureGemini, installFixture, startEnglish, hold, ready } from './conversation-fixture';
 
-test('Home defaults to OpenAI with supported languages and provider choice lives in debug', async ({ page }) => {
+test('Home defaults to Gemini with Arabic and English and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'ألو', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('ar');
+  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('en');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await mkdir('test-results/legacy-qa', { recursive: true });
@@ -22,30 +22,31 @@ test('Home defaults to OpenAI with supported languages and provider choice lives
   await expect(page).toHaveTitle('Voice conversation · Alo');
   const a = page.getByRole('combobox', { name: 'Person A’s language' });
   const b = page.getByRole('combobox', { name: 'Person B’s language' });
-  await expect(a.locator('option')).toHaveCount(6);
-  await expect(a.locator('option[value="ar"]')).toHaveCount(0);
+  await expect(a.locator('option')).toHaveCount(10);
+  await expect(a.locator('option[value="ar"]')).toHaveCount(1);
   await a.selectOption('fr');
   await b.selectOption('es');
   await page.reload();
   await expect(a).toHaveValue('fr');
   await expect(b).toHaveValue('es');
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
   await page.goto('/debug');
-  await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Gemini', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(a.locator('option')).toHaveCount(10);
+  await expect(a.locator('option')).toHaveCount(6);
+  await expect(a.locator('option[value="ar"]')).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(a.locator('option')).toHaveCount(10);
-  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
+  await expect(a.locator('option')).toHaveCount(6);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
 });
 
-test('legacy Gemini default migrates to OpenAI until an explicit debug choice', async ({ page }) => {
+test('legacy saved OpenAI choice survives the Gemini default until changed in debug', async ({ page }) => {
   await page.addInitScript(key => {
-    localStorage.setItem(key, JSON.stringify({ provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' }));
+    localStorage.setItem(key, JSON.stringify({ provider: 'openai', a: 'en', b: 'zh', mode: 'hold' }));
   }, LEGACY_SETTINGS_STORAGE_KEY);
   await page.goto('/');
   await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
@@ -269,7 +270,7 @@ for(const locale of ['ar','en'] as const){
       let locked=true;
       await page.route('**/api/access',route=>{
         if(route.request().method()==='POST')locked=false;
-        return route.fulfill({json:{access:!locked}});
+        return route.fulfill({json:{access:!locked,providers:{openai:true,gemini:true}}});
       });
       const directory='docs/qa/overhaul';await mkdir(directory,{recursive:true});
       const shot=async(name:string,conversation=false)=>{
@@ -344,7 +345,7 @@ test('idle pause shows each participant a native notice and resumes only on dema
 });
 
 test('tester gate distinguishes hourly global exhaustion from the per-IP wait',async({page})=>{
-  await page.route('**/api/access',route=>route.request().method()==='GET'?route.fulfill({json:{access:false}}):route.fulfill({status:429,headers:{'Retry-After':'3600'},json:{error:'global_access_rate_limited'}}));
+  await page.route('**/api/access',route=>route.request().method()==='GET'?route.fulfill({json:{access:false,providers:{openai:true,gemini:true}}}):route.fulfill({status:429,headers:{'Retry-After':'3600'},json:{error:'global_access_rate_limited'}}));
   await page.goto('/');await page.getByRole('button',{name:'English',exact:true}).click();
   await page.getByRole('button',{name:'Start conversation',exact:true}).click();
   await page.getByLabel('Passcode',{exact:true}).fill('fixture-only');
@@ -363,7 +364,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
  test(`installed shell screens ${locale} ${viewport.width}`,async({page,context})=>{
   await page.setViewportSize(viewport);
   await page.addInitScript(locale=>{localStorage.setItem('alo.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
-  await page.route('**/api/access',route=>route.fulfill({json:{access:true}}));
+  await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
   await page.goto('/');
   const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});};
   await expect(page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true})).toBeVisible();await shot('install-home');
@@ -433,7 +434,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
 test('public crawler files exclude debug/API and passcode is noindex',async({page})=>{
  const sitemap=await(await page.request.get('/sitemap.xml')).text();expect(sitemap.match(/<loc>/g)).toHaveLength(3);expect(sitemap).toContain('/privacy</loc>');expect(sitemap).toContain('/terms</loc>');expect(sitemap).not.toMatch(/debug|api|offline/);
  const robots=await(await page.request.get('/robots.txt')).text();expect(robots).toContain('Disallow: /api/');expect(robots).toContain('Disallow: /debug');expect(robots).toContain('Sitemap: http://localhost:3000/sitemap.xml');
- await page.route('**/api/access',route=>route.fulfill({json:{access:false}}));await page.goto('/');
+ await page.route('**/api/access',route=>route.fulfill({json:{access:false,providers:{openai:true,gemini:true}}}));await page.goto('/');
  await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ألو');
  await page.getByRole('button',{name:'رجوع',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
  await page.getByRole('link',{name:'الشروط',exact:true}).click();await expect(page).toHaveURL(/\/terms$/);
@@ -454,7 +455,7 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
       return;
     }
     if (pendingAccess) await accessGate;
-    await route.fulfill({ json: { access: allowed } });
+    await route.fulfill({ json: { access: allowed, providers: {openai:true,gemini:true} } });
   });
   const directory = 'docs/qa/brand';
   await mkdir(directory, { recursive: true });

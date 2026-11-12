@@ -1,11 +1,13 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {fileURLToPath} from 'node:url';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-export const LIVE_TASK_LIMIT=40 as const;
-const DEFAULT_LEDGER=fileURLToPath(new URL('../docs/live-fix-budget.json',import.meta.url));
+// DEPLOY_PROMPT explicitly adds thirty attempts to the twenty already consumed.
+export const LIVE_TASK_LIMIT=50 as const;
+// CLI commands run from the repository root. A wrong cwd fails closed with
+// budget_missing; no command initializes or substitutes another ledger.
+const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');
 const MAX_LEDGER_BYTES=32768;
 type Outcome='finished'|'failed'|'abandoned';
 type Entry={id:number;labelHash:string;reservedAt:string;outcome:'reserved'|Outcome;finishedAt?:string};
@@ -13,12 +15,12 @@ type Ledger={version:1;scope:typeof LIVE_TASK_SCOPE;limit:typeof LIVE_TASK_LIMIT
 type Lock={scope:typeof LIVE_TASK_SCOPE;owner:string;pid:number};
 export type BudgetStatus={scope:typeof LIVE_TASK_SCOPE;used:number;limit:typeof LIVE_TASK_LIMIT;remaining:number};
 export interface TaskLease {
- /** Persist a consumed slot before any credential request or session attempt. */
- reserve(label:string):number;
- /** Call only after all transport/session resources for this attempt are closed. */
+ /** Atomically consume slots before any request; browser conversations need two. Returns the first ID. */
+ reserve(label:string,amount?:number):number;
+ /** Finish the entire batch by its first ID, after all transport/session resources are closed. */
  finish(id:number,outcome?:Outcome):void;
  status():BudgetStatus;
- /** Abandons an unfinished reservation without refund; never closes network resources. */
+ /** Abandons every unfinished batch slot without refund; never closes network resources. */
  release():void;
 }
 const fail=(code:string):never=>{throw new Error(code);};
@@ -98,31 +100,34 @@ export function acquireTaskLease(path=DEFAULT_LEDGER):TaskLease {
  let ledger:Ledger;
  try{ledger=readLedger(ledgerPath);if(ledger.entries.some(entry=>entry.outcome==='reserved'))fail('budget_incomplete');}
  catch(error){removeLock(lockPath,lock);throw error;}
- let released=false,pending:number|undefined;
+ let released=false,pending:{first:number;last:number}|undefined;
  const check=()=>{
   if(released)fail('budget_lease_closed');assertOwner(lockPath,lock);
   const disk=readLedger(ledgerPath);if(fingerprint(disk)!==fingerprint(ledger))fail('budget_changed');
  };
  const persist=(next:Ledger)=>{writeAtomic(ledgerPath,next,check);ledger=next;};
  const finish=(id:number,outcome:Outcome='finished')=>{
-  check();if(pending!==id||!['finished','failed','abandoned'].includes(outcome))fail('budget_invalid_finish');
-  const entries=ledger.entries.map(entry=>entry.id===id?{...entry,outcome,finishedAt:new Date(Math.max(Date.now(),Date.parse(entry.reservedAt))).toISOString()}:entry);
+  check();const batch=pending;if(!batch||batch.first!==id||!['finished','failed','abandoned'].includes(outcome))fail('budget_invalid_finish');
+  const entries=ledger.entries.map(entry=>entry.id>=batch!.first&&entry.id<=batch!.last?{...entry,outcome,finishedAt:new Date(Math.max(Date.now(),Date.parse(entry.reservedAt))).toISOString()}:entry);
   persist({...ledger,entries});pending=undefined;
  };
  return {
-  reserve(label){
-   check();if(pending!==undefined)fail('budget_session_active');if(ledger.used>=LIVE_TASK_LIMIT)fail('budget_exhausted');
+  reserve(label,amount=1){
+   check();if(pending!==undefined)fail('budget_session_active');
+   if(!Number.isSafeInteger(amount)||amount<1)fail('budget_invalid_amount');
+   if(amount>LIVE_TASK_LIMIT-ledger.used)fail('budget_exhausted');
    if(typeof label!=='string'||!label.trim()||label.length>200)fail('budget_invalid_label');
-   const id=ledger.used+1;
+   const first=ledger.used+1,last=ledger.used+amount;
    // Never persist free text: labels may accidentally contain keys or transcripts.
-   const entry:Entry={id,labelHash:createHash('sha256').update(label).digest('hex'),reservedAt:new Date().toISOString(),outcome:'reserved'};
-   persist({...ledger,used:id,entries:[...ledger.entries,entry]});pending=id;return id;
+   const labelHash=createHash('sha256').update(label).digest('hex'),reservedAt=new Date().toISOString();
+   const entries:Entry[]=Array.from({length:amount},(_,index)=>({id:first+index,labelHash,reservedAt,outcome:'reserved'}));
+   persist({...ledger,used:last,entries:[...ledger.entries,...entries]});pending={first,last};return first;
   },
   finish,
   status(){check();return summary(ledger);},
   release(){
    if(released)return;
-   check();if(pending!==undefined)finish(pending,'abandoned');
+   check();if(pending!==undefined)finish(pending.first,'abandoned');
    removeLock(lockPath,lock);released=true;
   },
  };

@@ -1,0 +1,44 @@
+import {test,expect} from './browser-fixtures';
+
+for(const locale of ['ar','en'] as const)for(const provider of ['gemini','openai'] as const){
+ test(`Home explains unavailable ${provider} before Start (${locale}) and keeps the saved choice`,async({page,blockedNetwork})=>{
+  await page.addInitScript(({locale,provider})=>{
+   localStorage.setItem('alo.locale',locale);
+   if(provider==='openai')localStorage.setItem('alo.settings.v2',JSON.stringify({provider,a:'en',b:'zh',mode:'hold'}));
+   navigator.mediaDevices.getUserMedia=async()=>{sessionStorage.setItem('unexpected-microphone','yes');throw new Error('Unavailable provider must not request microphone');};
+  },{locale,provider});
+  const providers={openai:provider!=='openai',gemini:provider!=='gemini'};
+  await page.route('**/api/access',route=>route.fulfill({json:{access:false,providers}}));
+  let mints=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/api/session')mints++;});
+  await page.goto('/');
+  const name=provider==='gemini'?'Gemini':'OpenAI';
+  const notice=page.locator('#provider-unavailable');
+  await expect(notice).toContainText(locale==='ar'?`خدمة ${name} غير مهيأة لهذا التطبيق.`:`${name} is not configured for this app.`);
+  const start=page.getByRole('button',{name:locale==='ar'?'ابدأ المحادثة':'Start conversation',exact:true});
+  await expect(start).toBeDisabled();await expect(start).toHaveAttribute('aria-describedby','provider-unavailable');
+  await expect(page.getByRole('combobox').first()).toHaveValue(provider==='gemini'?'ar':'en');
+  await page.reload();await expect(notice).toBeVisible();await expect(start).toBeDisabled();
+  const recovery=notice.getByRole('link');
+  expect((await recovery.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await recovery.click();
+  await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:provider==='gemini'?'OpenAI':'Gemini',exact:true}).click();
+  await page.getByRole('link',{name:locale==='ar'?'الرئيسية':'Home',exact:true}).click();
+  await expect(notice).toHaveCount(0);await expect(start).toBeEnabled();
+  await start.click();await expect(page.getByRole('heading',{name:locale==='ar'?'دخول المختبرين':'Tester access',exact:true})).toBeVisible();
+  expect(mints).toBe(0);expect(await page.evaluate(()=>sessionStorage.getItem('unexpected-microphone'))).toBeNull();expect(blockedNetwork).toEqual([]);
+ });
+}
+
+test('Home blocks Start if provider availability is missing or malformed',async({page,blockedNetwork})=>{
+ await page.addInitScript(()=>localStorage.setItem('alo.locale','en'));
+ let providers:unknown=undefined;
+ await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers}}));
+ for(const value of [undefined,{openai:true,gemini:'yes'}]){
+  providers=value;await page.goto('/');
+  await expect(page.locator('.home-error')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Start conversation',exact:true})).toBeDisabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+ }
+ expect(blockedNetwork).toEqual([]);
+});

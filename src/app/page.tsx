@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { languages, outputLanguages } from '@/providers/languages';
-import type { Language, Mode, Side } from '@/providers/types';
+import type { Language, Mode, ProviderId, Side } from '@/providers/types';
 import { GeminiProvider } from '@/providers/gemini';
 import { OpenAIProvider } from '@/providers/openai';
 import { createBrowserSocketTransport } from '@/browser/socket-transport';
@@ -27,8 +27,8 @@ import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGAC
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
 const copy={
-  ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:'تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية. لا نخزن الصوت أو النصوص على خادمنا. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع'},
-  en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:'OpenAI or Google processes your audio outside Saudi Arabia. We do not store audio or transcripts on our server. Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.',agree:'Agree and start',cancel:'Go back'},
+  ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:'تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية. لا نخزن الصوت أو النصوص على خادمنا. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.',agree:'أوافق وأبدأ',cancel:'رجوع',unavailable:(provider:string)=>`خدمة ${provider} غير مهيأة لهذا التطبيق.`,changeProvider:'تغيير الخدمة'},
+  en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:'OpenAI or Google processes your audio outside Saudi Arabia. We do not store audio or transcripts on our server. Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.',agree:'Agree and start',cancel:'Go back',unavailable:(provider:string)=>`${provider} is not configured for this app.`,changeProvider:'Change provider'},
 };
 function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* Private browsing/storage full: the session still works. */}}
 function errorText(code:string|null|undefined,t:typeof copy.en){return messageFor(code,t===copy.ar?'ar':'en');}
@@ -43,6 +43,7 @@ export default function Home(){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [homeError,setHomeError]=useState<string>();
   const [access,setAccess]=useState<'loading'|'allowed'|'required'>('loading');
+  const [providers,setProviders]=useState<Record<ProviderId,boolean>|null>(null);
   const [accessForm,setAccessForm]=useState(false);
   const controller=useRef<ConversationController|null>(null);
   const audioRef=useRef<BrowserAudio|null>(null);
@@ -51,12 +52,20 @@ export default function Home(){
   const sessionId=useRef(0);
   const wake=useRef<WakeLockSentinel|null>(null);
   const t=copy[locale];
+  const providerAvailable=providers?.[settings.provider]===true;
+  const providerUnavailable=providers!==null&&!providers[settings.provider];
   usePageMetadata(snapshot&&snapshot.phase!=='ended'?'conversation':accessForm?'access':'home',locale);
   useEffect(()=>{
     const abort=new AbortController();
     let mounted=true;
     const timeout=setTimeout(()=>abort.abort(),15000);
-    fetch('/api/access',{signal:abort.signal}).then(async response=>{const data=await response.json();if(mounted){setAccess(response.ok&&data.access?'allowed':'required');if(!response.ok)setHomeError(data.error??'connection_failed');}}).catch(()=>{if(mounted){setAccess('required');setHomeError('connection_failed');}}).finally(()=>clearTimeout(timeout));
+    fetch('/api/access',{signal:abort.signal}).then(async response=>{
+      const data=await response.json();
+      if(!mounted)return;
+      setAccess(response.ok&&data.access?'allowed':'required');
+      if(response.ok&&typeof data.providers?.openai==='boolean'&&typeof data.providers?.gemini==='boolean')setProviders({openai:data.providers.openai,gemini:data.providers.gemini});
+      else setHomeError(data.error??'connection_failed');
+    }).catch(()=>{if(mounted){setAccess('required');setHomeError('connection_failed');}}).finally(()=>clearTimeout(timeout));
     return()=>{mounted=false;clearTimeout(timeout);abort.abort();};
   },[]);
   useEffect(()=>{if(snapshot?.phase==='paused'||snapshot?.phase==='error'){void wake.current?.release();wake.current=null;}},[snapshot?.phase]);
@@ -77,7 +86,7 @@ export default function Home(){
   useEffect(()=>{if(settingsLoaded)safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings,settingsLoaded]);
   async function lockScreen(){try{if('wakeLock'in navigator)wake.current=await navigator.wakeLock.request('screen');}catch{/* Optional API: denied/unsupported is not a session failure. */}}
   async function begin(){
-    if(starting.current)return;
+    if(starting.current||!providerAvailable)return;
     starting.current=true;
     setOpeningScreen(true);
     const id=++sessionId.current;
@@ -109,7 +118,7 @@ export default function Home(){
       if(sessionId.current===id){controller.current?.end();controller.current=null;audioRef.current=null;finishViewTransition();setConsent(false);setOpeningScreen(false);setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{if(sessionId.current===id)starting.current=false;}
   }
-  function start(){if(access!=='allowed'){transitionView(()=>setAccessForm(true),'forward');return;}try{if(readStoredValue(CONSENT_STORAGE_KEY)==='yes'){void begin();return;}}catch{}transitionView(()=>setConsent(true),'forward');}
+  function start(){if(!providerAvailable)return;if(access!=='allowed'){transitionView(()=>setAccessForm(true),'forward');return;}try{if(readStoredValue(CONSENT_STORAGE_KEY)==='yes'){void begin();return;}}catch{}transitionView(()=>setConsent(true),'forward');}
   function end(){++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
   function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
   const active=snapshot&&snapshot.phase!=='ended';
@@ -128,7 +137,8 @@ export default function Home(){
       </div>
       <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(mode=><button key={mode} type="button" aria-pressed={settings.mode===mode} onClick={()=>setSettings({...settings,mode})}>{mode==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
-      <button className="start-button" disabled={access==='loading'||openingScreen} onClick={start}>{access==='loading'||openingScreen?t.connecting:t.start}<Icon name="play"/></button>
+      {providerUnavailable&&<p id="provider-unavailable" className="home-error" role="alert">{t.unavailable(settings.provider==='openai'?'OpenAI':'Gemini')} <Link href="/debug">{t.changeProvider}</Link></p>}
+      <button className="start-button" disabled={access==='loading'||openingScreen||!providerAvailable} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={start}>{access==='loading'||openingScreen?t.connecting:t.start}<Icon name="play"/></button>
     </div>
     {!consent&&<InstallControl locale={locale}/>}
     <footer inert={consent}><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>

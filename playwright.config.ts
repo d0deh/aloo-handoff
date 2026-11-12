@@ -3,7 +3,7 @@ import './tests/no-external-network';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/motion*.spec.ts'],
+  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/provider-availability.spec.ts', '**/motion*.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 40_000,
@@ -24,7 +24,8 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm start',
-    env: { TESTER_PASSCODE: 'local-e2e-passcode', OPENAI_API_KEY: '', GEMINI_API_KEY: '', NODE_OPTIONS: '--experimental-strip-types --import=./tests/no-external-network.ts' },
+    // Nonsecret placeholders expose configured availability; external traffic is still blocked.
+    env: { TESTER_PASSCODE: 'local-e2e-passcode', OPENAI_API_KEY: 'fixture-openai-key', GEMINI_API_KEY: 'fixture-gemini-key', NODE_OPTIONS: '--experimental-strip-types --import=./tests/no-external-network.ts' },
     url: 'http://localhost:3000',
     reuseExistingServer: false,
     timeout: 120_000,

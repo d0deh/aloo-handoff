@@ -5,7 +5,7 @@ export const APP_NAME_AR = 'ألو';
 export const APP_NAME_EN = 'Alo';
 export const APP_TITLE = `${APP_NAME_AR} · ${APP_NAME_EN}`;
 export type Settings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
-export const DEFAULT_SETTINGS: Settings = { provider: 'openai', a: 'en', b: 'zh', mode: 'hold' };
+export const DEFAULT_SETTINGS: Settings = { provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' };
 export const SETTINGS_STORAGE_KEY = 'alo.settings.v2';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'alo.settings';
 
@@ -27,14 +27,15 @@ export function readSettings(raw: string | null, legacyRaw: string | null = null
       current.a && current.b && supportsPair(current.provider, current.a, current.b) &&
       (current.mode === 'hold' || current.mode === 'auto')) return current as Settings;
 
-  // The previous Gemini default wasn't an explicit choice on the new debug screen.
-  // Preserve compatible language/mode preferences while adopting the new default.
-  const legacy = decode(legacyRaw);
+  // A changed fresh-user default must not replace a saved provider choice,
+  // including preferences migrated from the previous settings version.
+  const saved = current.provider === 'openai' || current.provider === 'gemini' ? current : decode(legacyRaw);
+  const provider = saved.provider === 'openai' || saved.provider === 'gemini' ? saved.provider : DEFAULT_SETTINGS.provider;
   const known = (value: unknown): value is Language => languages.some(language => language.code === value);
   return changeProvider({
     ...DEFAULT_SETTINGS,
-    a: known(legacy.a) ? legacy.a : DEFAULT_SETTINGS.a,
-    b: known(legacy.b) ? legacy.b : DEFAULT_SETTINGS.b,
-    mode: legacy.mode === 'auto' ? 'auto' : 'hold',
-  }, 'openai');
+    a: known(saved.a) ? saved.a : DEFAULT_SETTINGS.a,
+    b: known(saved.b) ? saved.b : DEFAULT_SETTINGS.b,
+    mode: saved.mode === 'auto' ? 'auto' : 'hold',
+  }, provider);
 }
