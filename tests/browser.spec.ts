@@ -1,6 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './browser-fixtures';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+
+test('browser fixtures block unmocked external HTTP and WebSocket connections', async ({ page, request, blockedNetwork }) => {
+  await expect(request.get('https://example.invalid/test-network-block')).rejects.toThrow('External network is disabled');
+  await page.goto('about:blank');
+  await page.evaluate(async () => {
+    await fetch('https://generativelanguage.googleapis.com/test-network-block').catch(() => {});
+    await new Promise<void>(resolve => {
+      const socket = new WebSocket('wss://generativelanguage.googleapis.com/test-network-block');
+      socket.onclose = () => resolve();
+      socket.onerror = () => resolve();
+    });
+  });
+  expect(blockedNetwork).toEqual(['http', 'websocket']);
+});
 
 test('tester passcode UI obtains a secure cookie before sessions can be minted', async ({ page, context }) => {
   await page.goto('/');

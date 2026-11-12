@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './browser-fixtures';
 
 for(const locale of ['ar','en'] as const){
  test(`offline setup retry shows pending and recovers (${locale})`,async({page})=>{

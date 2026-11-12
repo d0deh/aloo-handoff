@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Locator, type Page, type WebSocketRoute } from './browser-fixtures';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';

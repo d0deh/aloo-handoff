@@ -8,6 +8,7 @@ export function parseArguments(args) {
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
     if (flag === '--fixture' && !options.fixture) { options.fixture = true; continue; }
+    if (flag === '--save-speech' && !options.saveSpeech) { options.saveSpeech = true; continue; }
     const name = values.get(flag);
     if (!name || name in options || !args[index+1] || args[index+1].startsWith('--')) throw new Error('invalid_arguments');
     options[name] = args[++index];
@@ -19,8 +20,9 @@ export function parseArguments(args) {
   if (options.experiment) {
     const experiments = new Set(['long-speech','trailing-silence','continuous-silence','wait-30','target-control','echo','no-resumption','guide-transcripts','guide-rest','unlocked-token']);
     if (!options.diagnostic || !experiments.has(options.experiment) || options.source !== 'en' ||
-      (options.experiment === 'target-control' ? !['es','fr'].includes(options.target) : options.target !== 'ar')) throw new Error('invalid_arguments');
+      (options.experiment === 'target-control' ? !['es','fr'].includes(options.target) : options.experiment === 'long-speech' ? !['ar','zh'].includes(options.target) : options.target !== 'ar')) throw new Error('invalid_arguments');
   }
+  if (options.saveSpeech && (options.fixture || !options.diagnostic || options.experiment !== 'long-speech' || options.source !== 'en' || !['ar','zh'].includes(options.target))) throw new Error('invalid_arguments');
   return options;
 }
 
@@ -29,7 +31,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   let options;
   try { options = parseArguments(process.argv.slice(2)); }
   catch {
-    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar] [--experiment name]');
+    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar] [--experiment name] [--save-speech]');
     process.exitCode = 1;
   }
   if (options) {

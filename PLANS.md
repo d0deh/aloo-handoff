@@ -15,9 +15,9 @@ Hard limit: 40 Gemini sessions total for this brief, enforced by a persistent le
 - [x] All five checks pass (163 unit, 36 E2E); step 2 commit.
 
 ## 3. Real speech fixtures
-- [ ] Save successful Arabic and Mandarin translated audio as short PCM WAVs with provenance.
-- [ ] Test real Arabic-to-English and Mandarin-to-English; record returned language codes.
-- [ ] All five checks pass; commit.
+- [x] Saved Arabic/Mandarin PCM WAV excerpts with provenance in sessions 7–8; no TTS fallback needed.
+- [x] Real reverse directions passed in sessions 9–10: ar→en and zh→en literal wire codes, first non-silent audio 3289 ms each.
+- [x] All five checks pass (173 unit, 37 E2E), including explicit browser/API/server external network blocking; step 3 commit.
 
 ## 4. App behavior
 - [ ] Match the measured successful pattern in Hold and Auto; regression fixtures reproduce the original failure.

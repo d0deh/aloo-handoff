@@ -444,4 +444,56 @@ describe('credential-free live harness', () => {
     expect(text).not.toContain('PRIVATE_SOURCE'); expect(text).not.toContain('PRIVATE_TRANSLATION');
     expect(text).not.toContain('AAAAAAAAAAAA');
   });
+
+  it('saves a verified translated sample only through an explicit injected opt-in sink', async () => {
+    vi.useFakeTimers();
+    let savedFrameCount = 0;
+    const save = vi.fn<NonNullable<CheckOptions['saveTranslatedSpeech']>>((language, frames, caption, provenance) => { savedFrameCount = frames.length; return {
+      sample: { requestedLanguage: language, spokenLanguage: language, fallback: false, voice: 'fixture', sentence: caption, file: `${language}-live.wav`, provenance },
+      durationSeconds: 0.1, file: `${language}-live.wav`,
+    }; });
+    const base: Partial<CheckOptions> = { diagnostic: 'capture-fixture', experiment: 'long-speech', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
+      longSpeech: () => ({ ...speech('en'), sample: { ...speech('en').sample, file: 'en-long.wav' } }), saveTranslatedSpeech: save };
+    await settle(runLiveCheck(options(base)));
+    expect(save).not.toHaveBeenCalled();
+    const report = await settle(runLiveCheck(options({ ...base, saveSpeech: true })));
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0]).toBe('ar');
+    expect(savedFrameCount).toBeGreaterThan(0);
+    expect(save.mock.calls[0][2]).toBe('Fixture translation');
+    expect(save.mock.calls[0][3]).toMatchObject({ engine: 'Gemini Live translation', model: 'gemini-3.5-live-translate-preview', sourceFixture: 'en-long.wav', returnedSourceCodes: ['en'], returnedTranslatedCodes: ['ar'] });
+    expect(report.attempts[0].capture).toEqual({ status: 'saved', file: 'ar-live.wav', durationSeconds: 0.1, manifest: 'tests/fixtures/speech/manifest.json' });
+    expect(checkFailed(report)).toBe(false);
+    expect(renderReport(report)).not.toContain('Fixture translation');
+    expect(renderReport(report)).toContain('Explicit sample saving was requested');
+    await expect(runLiveCheck(options({ ...base, saveSpeech: true, saveTranslatedSpeech: undefined }))).rejects.toThrow('invalid_capture');
+    await expect(runLiveCheck(options({ ...base, saveSpeech: true, directions: [{ provider: 'gemini', source: 'ar', target: 'en' }] }))).rejects.toThrow();
+    expect(parseArguments(['--diagnostic','capture-zh','--source','en','--target','zh','--experiment','long-speech','--save-speech'])).toMatchObject({ target: 'zh', saveSpeech: true });
+    expect(() => parseArguments(['--fixture','--diagnostic','capture','--source','en','--target','ar','--experiment','long-speech','--save-speech'])).toThrow('invalid_arguments');
+    expect(() => parseArguments(['--diagnostic','capture','--source','en','--target','ar','--save-speech'])).toThrow('invalid_arguments');
+  });
+
+  it.each(['long-caption','secret-caption','wrong-language','audio-limit','zero-only'] as const)('does not persist rejected capture: %s', async scenario => {
+    vi.useFakeTimers();
+    const save = vi.fn<NonNullable<CheckOptions['saveTranslatedSpeech']>>();
+    const socketFactory: CheckOptions['socketFactory'] = () => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      let emitted = false;
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) { handlers?.message({ setupComplete: {} }); return; }
+        if (emitted) return; emitted = true;
+        const caption = scenario === 'long-caption' ? 'x'.repeat(401) : scenario === 'secret-caption' ? 'SECRET_GEMINI' : 'PRIVATE_SHORT_CAPTION';
+        handlers?.message({ serverContent: { inputTranscription: { text: 'PRIVATE_SOURCE', languageCode: 'en' }, outputTranscription: { text: caption, languageCode: scenario === 'wrong-language' ? 'fr' : 'ar' } } });
+        const pcm = encodePcm16(new Float32Array(scenario === 'audio-limit' ? 24000 : 240).fill(scenario === 'zero-only' ? 0 : 0.1));
+        for (let count=0;count<(scenario === 'audio-limit' ? 31 : 1);count++) handlers?.message({ serverContent: { modelTurn: { parts: [{ inlineData: { data: pcm, mimeType: 'audio/pcm;rate=24000' } }] }, turnComplete: true } });
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ diagnostic: 'capture-rejected', experiment: 'long-speech', saveSpeech: true, saveTranslatedSpeech: save,
+      directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], longSpeech: () => ({ ...speech('en'), sample: { ...speech('en').sample, file: 'en-long.wav' } }), socketFactory })));
+    expect(save).not.toHaveBeenCalled(); expect(checkFailed(report)).toBe(true);
+    const reasons = { 'long-caption': 'caption_limit', 'secret-caption': 'caption_rejected', 'wrong-language': 'returned_target_mismatch', 'audio-limit': 'audio_duration_limit', 'zero-only': 'translation_not_verified' };
+    expect(report.attempts[0].capture).toEqual({ status: 'not_saved', reason: reasons[scenario] });
+    const text = renderReport(report);
+    for (const value of ['PRIVATE_SHORT_CAPTION','PRIVATE_SOURCE','SECRET_GEMINI','x'.repeat(401)]) expect(text).not.toContain(value);
+  });
 });

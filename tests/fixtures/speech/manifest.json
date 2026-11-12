@@ -1,5 +1,5 @@
 {
-  "engine": "Windows System.Speech",
+  "engine": "Windows System.Speech and Gemini Live translation",
   "sampleRate": 24000,
   "channels": 1,
   "bitsPerSample": 16,
@@ -14,19 +14,45 @@
     },
     {
       "requestedLanguage": "ar",
-      "spokenLanguage": "en",
-      "fallback": true,
-      "voice": "Microsoft David Desktop",
-      "sentence": "The entrance is over there.",
-      "file": "ar.wav"
+      "spokenLanguage": "ar",
+      "fallback": false,
+      "voice": "Unspecified Gemini Live voice",
+      "sentence": "من فضلك قولي فين أقرب مدخل. أنا مستني هنا مع عائلتي ومحتاجين",
+      "file": "ar-live.wav",
+      "provenance": {
+        "engine": "Gemini Live translation",
+        "model": "gemini-3.5-live-translate-preview",
+        "date": "2026-11-12T06:20:35.558Z",
+        "taskSession": 7,
+        "sourceFixture": "en-long.wav",
+        "returnedSourceCodes": [
+          "en"
+        ],
+        "returnedTranslatedCodes": [
+          "ar"
+        ]
+      }
     },
     {
       "requestedLanguage": "zh",
-      "spokenLanguage": "en",
-      "fallback": true,
-      "voice": "Microsoft David Desktop",
-      "sentence": "Please show me the way.",
-      "file": "zh.wav"
+      "spokenLanguage": "zh",
+      "fallback": false,
+      "voice": "Unspecified Gemini Live voice",
+      "sentence": "请告诉我最近的入口在哪里。我在这里和家人一起等，我们需要",
+      "file": "zh-live.wav",
+      "provenance": {
+        "engine": "Gemini Live translation",
+        "model": "gemini-3.5-live-translate-preview",
+        "date": "2026-11-12T06:21:19.143Z",
+        "taskSession": 8,
+        "sourceFixture": "en-long.wav",
+        "returnedSourceCodes": [
+          "en"
+        ],
+        "returnedTranslatedCodes": [
+          "zh-Hans"
+        ]
+      }
     }
   ]
 }
