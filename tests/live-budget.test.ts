@@ -1,0 +1,75 @@
+import {afterEach,expect,it} from 'vitest';
+import {mkdtempSync,readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve,sep} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {acquireTaskLease,initializeTaskBudget,readTaskBudget,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
+const directories:string[]=[];
+function ledger(){const directory=mkdtempSync(join(tmpdir(),'tarjimak-budget-test-'));directories.push(directory);return join(directory,'ledger.json');}
+afterEach(()=>{
+ const temporary=resolve(tmpdir())+sep;
+ for(const directory of directories){if(!resolve(directory).startsWith(temporary))throw new Error('test cleanup outside temporary directory');rmSync(directory,{recursive:true,force:true});}
+ directories.length=0;
+});
+it('requires explicit initialization and cannot reset an existing ledger',()=>{
+ const path=ledger();expect(()=>acquireTaskLease(path)).toThrow('budget_missing');expect(existsSync(path+'.lock')).toBe(false);
+ expect(initializeTaskBudget(path)).toEqual({scope:LIVE_TASK_SCOPE,used:0,limit:40,remaining:40});
+ const lease=acquireTaskLease(path);const id=lease.reserve('baseline-1');lease.finish(id,'failed');lease.release();
+ expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');expect(readTaskBudget(path).used).toBe(1);
+});
+it('persists reservations before calls, counts failures and abandons without refunds across commands',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
+ const id=lease.reserve('fixture-secret arbitrary transcript');
+ expect(readTaskBudget(path).used).toBe(1);
+ expect(readFileSync(path,'utf8')).not.toMatch(/fixture-secret|transcript/);
+ expect(()=>lease.reserve('parallel')).toThrow('budget_session_active');
+ lease.finish(id,'failed');const second=lease.reserve('another');expect(second).toBe(2);lease.release();lease.release();
+ expect(()=>lease.reserve('closed')).toThrow('budget_lease_closed');
+ const next=acquireTaskLease(path);expect(next.status().used).toBe(2);next.release();
+ const entries=JSON.parse(readFileSync(path,'utf8')).entries;
+ expect(entries.map((entry:{outcome:string})=>entry.outcome)).toEqual(['failed','abandoned']);
+});
+it('enforces the total forty-attempt task limit across repeated command leases',()=>{
+ const path=ledger();initializeTaskBudget(path);
+ for(let command=0;command<4;command++){
+  const lease=acquireTaskLease(path);
+  for(let index=0;index<10;index++){const id=lease.reserve('unit-fixture-only');lease.finish(id,index%2?'failed':'finished');}
+  expect(lease.status().used).toBe((command+1)*10);lease.release();
+ }
+ const lease=acquireTaskLease(path);
+ expect(lease.status()).toEqual({scope:LIVE_TASK_SCOPE,used:LIVE_TASK_LIMIT,limit:40,remaining:0});
+ expect(()=>lease.reserve('forty-first')).toThrow('budget_exhausted');lease.release();
+ expect(readTaskBudget(path).used).toBe(40);
+});
+it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
+ expect(()=>acquireTaskLease(path)).toThrow('budget_lease_busy');
+ const loader=pathToFileURL(resolve('scripts/live-check-loader.mjs')).href;
+ const budgetModule=pathToFileURL(resolve('scripts/live-budget.ts')).href;
+ const register=`data:text/javascript,${encodeURIComponent(`import {register,syncBuiltinESMExports} from 'node:module';import {Socket} from 'node:net';import process from 'node:process';process.loadEnvFile=()=>{throw new Error('env file forbidden')};syncBuiltinESMExports();globalThis.fetch=()=>{throw new Error('network forbidden')};Socket.prototype.connect=function(){throw new Error('network forbidden')};register(${JSON.stringify(loader)});`)}`;
+ const code=`const {acquireTaskLease}=await import(${JSON.stringify(budgetModule)});try{acquireTaskLease(${JSON.stringify(path)});process.exitCode=2;}catch(error){if(error.message!=='budget_lease_busy')process.exitCode=3;}`;
+ const child=spawnSync(process.execPath,['--import',register,'--input-type=module','-e',code],{encoding:'utf8',timeout:10000});
+ expect(child.status,child.stderr).toBe(0);expect(child.stdout).toBe('');lease.release();
+ writeFileSync(path+'.lock',JSON.stringify({scope:LIVE_TASK_SCOPE,owner:'crashed',pid:999999999}));
+ expect(()=>acquireTaskLease(path)).toThrow('budget_lease_busy');expect(existsSync(path+'.lock')).toBe(true);
+});
+it('fails closed for corrupt, enlarged, different-scope or inconsistent ledgers',()=>{
+ const path=ledger();initializeTaskBudget(path);const clean=JSON.parse(readFileSync(path,'utf8'));
+ for(const value of ['{invalid',' '.repeat(32769),JSON.stringify({...clean,scope:'another-task'}),JSON.stringify({...clean,limit:41}),JSON.stringify({...clean,used:1}),JSON.stringify({...clean,unexpected:'raw-secret'})]){
+  writeFileSync(path,value);expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');expect(existsSync(path+'.lock')).toBe(false);
+ }
+});
+it('rejects changed ledger/ownership and refuses to erase another process lock',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const id=lease.reserve('first');
+ const original=readFileSync(path,'utf8');const value=JSON.parse(original);value.entries[0].labelHash='0'.repeat(64);writeFileSync(path,JSON.stringify(value));
+ expect(()=>lease.finish(id)).toThrow('budget_changed');writeFileSync(path,original);
+ const lock=JSON.parse(readFileSync(path+'.lock','utf8'));writeFileSync(path+'.lock',JSON.stringify({...lock,owner:'different'}));
+ expect(()=>lease.release()).toThrow('budget_lease_lost');expect(existsSync(path+'.lock')).toBe(true);
+});
+it('refuses unfinished crash entries and invalid finishes without refunding a reservation',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const id=lease.reserve('started');
+ expect(()=>lease.finish(id+1)).toThrow('budget_invalid_finish');expect(readTaskBudget(path).used).toBe(1);
+ lease.finish(id);lease.release();const data=JSON.parse(readFileSync(path,'utf8'));data.entries[0].outcome='reserved';delete data.entries[0].finishedAt;writeFileSync(path,JSON.stringify(data));
+ expect(()=>acquireTaskLease(path)).toThrow('budget_incomplete');expect(readTaskBudget(path).used).toBe(1);
+});

@@ -2,19 +2,34 @@ import { register } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export function parseArguments(args) {
+  const options = { fixture: false };
+  const values = new Map([['--report','reportPath'],['--diagnostic','diagnostic'],['--source','source'],['--target','target']]);
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index];
+    if (flag === '--fixture' && !options.fixture) { options.fixture = true; continue; }
+    const name = values.get(flag);
+    if (!name || name in options || !args[index+1] || args[index+1].startsWith('--')) throw new Error('invalid_arguments');
+    options[name] = args[++index];
+  }
+  if (options.diagnostic) {
+    const languages = new Set(['ar','en','zh','ur','hi','id','tr','fr','es','bn']);
+    if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(options.diagnostic) || !languages.has(options.source) || !languages.has(options.target) || options.source === options.target) throw new Error('invalid_arguments');
+  } else if (options.source || options.target) throw new Error('invalid_arguments');
+  return options;
+}
+
 // Select fixture mode before loading any environment file or provider credentials.
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const fixture = process.argv.includes('--fixture');
-  const args = process.argv.slice(2);
-  const reportIndex = args.indexOf('--report');
-  const reportPath = reportIndex >= 0 ? args[reportIndex + 1] : undefined;
-  const unknown = args.filter((value, index) => value !== '--fixture' && !(reportIndex >= 0 && (index === reportIndex || index === reportIndex + 1)));
-  if (unknown.length || (reportIndex >= 0 && (!reportPath || reportPath.startsWith('--')))) {
-    console.error('Usage: npm run live:check -- [--fixture] [--report path]');
+  let options;
+  try { options = parseArguments(process.argv.slice(2)); }
+  catch {
+    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar]');
     process.exitCode = 1;
-  } else {
+  }
+  if (options) {
     register('./live-check-loader.mjs', import.meta.url);
     const { main } = await import('./live-check-runner.ts');
-    await main({ fixture, reportPath });
+    await main(options);
   }
 }

@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { appendFile, stat } from 'node:fs/promises';
 import { loadEnvFile } from 'node:process';
 import { mintCredentials } from '../src/server/session';
 import { OpenAIProvider, OpenAIPcmTransport } from '../src/providers/openai';
@@ -7,6 +7,7 @@ import { encodePcm16 } from '../src/providers/pcm';
 import type { AudioFrame, Language, ProviderId, SocketTransport, TranslationProvider } from '../src/providers/types';
 import { NodeSocketTransport } from './node-socket';
 import { readSpeechSample } from './speech';
+import { acquireTaskLease, type TaskLease, type BudgetStatus } from './live-budget';
 
 type ObjectValue = Record<string, unknown>;
 export type Direction = { provider: ProviderId; source: Language; target: Language; probe?: boolean };
@@ -14,16 +15,21 @@ export type SetupVariant = { token: 'production' | 'guide-rest'; socket: 'produc
 export type AttemptContext = Direction & { attempt: number; variant: SetupVariant };
 export type Speech = { frame: AudioFrame; sample: { requestedLanguage: string; spokenLanguage: string; fallback: boolean; file: string } };
 export type SafeError = { stage: string; code?: string | number; status?: string; fields: string[]; schemaRejection: boolean; message?: string };
+export type MessageDiagnostic = { sequence: number; atMs: number; topLevelKeys: string[]; serverContentKeys: string[]; usageNumbers: Record<string, number> };
+export type CloseDiagnostic = { sequence: number; atMs: number; code: number; reason: { categories: string[]; phrases: string[]; fields: string[]; freeText: '[omitted]' } };
 export type AttemptResult = AttemptContext & {
   setupAccepted: boolean; credentialRequest?: unknown; setupMessage?: unknown;
   sourceTranscript: boolean; translatedTranscript: boolean; translatedAudio: boolean;
   sourceCodes: string[]; translatedCodes: string[]; configuredTarget: string;
   firstAudioMs: number | null; completion: string; errors: SafeError[];
   sample: Omit<Speech['sample'], 'file'> & { file: string };
+  taskSession?: number;
+  diagnostics?: { messages: MessageDiagnostic[]; closes: CloseDiagnostic[]; clientClosedAtMs?: number };
 };
 export type CheckReport = {
   mode: 'fixture' | 'live'; attempts: AttemptResult[]; skipped: ProviderId[];
   sessions: number; limit: number; budgetReached: boolean;
+  startedAt: string; diagnostic?: string; taskBudget?: BudgetStatus;
 };
 export type CheckOptions = {
   keys: Partial<Record<ProviderId, string>>;
@@ -33,6 +39,8 @@ export type CheckOptions = {
   fixture?: boolean;
   directions?: Direction[];
   sessionLimit?: number;
+  diagnostic?: string;
+  taskLease?: TaskLease;
   timings?: Partial<{ setup: number; drain: number; quiet: number; pace: number; sampleLimit: number }>;
 };
 
@@ -52,6 +60,38 @@ function object(value: unknown): ObjectValue | undefined {
 function parse(value: unknown): ObjectValue | undefined {
   if (typeof value === 'string') { try { return object(JSON.parse(value)); } catch { return undefined; } }
   return object(value);
+}
+
+function structuralKey(key: string, secrets: string[]): string {
+  return /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) && !secrets.some(secret => secret && key.includes(secret)) ? key : '[omitted-key]';
+}
+/** Field names and numeric usage only: never descend into transcript/audio content. */
+export function messageDiagnostic(event: ObjectValue, sequence: number, atMs: number, secrets: string[] = []): MessageDiagnostic {
+  const usageNumbers: Record<string, number> = {};
+  const usage = object(event.usageMetadata) ?? {};
+  const keepNumber = (path: string, value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) usageNumbers[path] = value;
+  };
+  for (const key of ['promptTokenCount','cachedContentTokenCount','responseTokenCount','toolUsePromptTokenCount','thoughtsTokenCount','totalTokenCount']) keepNumber(key, usage[key]);
+  for (const key of ['promptTokensDetails','cacheTokensDetails','responseTokensDetails','toolUsePromptTokensDetails']) {
+    if (Array.isArray(usage[key])) usage[key].slice(0,32).forEach((item, index) => keepNumber(`${key}[${index}].tokenCount`, object(item)?.tokenCount));
+  }
+  return { sequence, atMs, topLevelKeys: Object.keys(event).map(key => structuralKey(key, secrets)),
+    serverContentKeys: Object.keys(object(event.serverContent) ?? {}).map(key => structuralKey(key, secrets)), usageNumbers };
+}
+export function closeDiagnostic(code: number, reason: string, sequence: number, atMs: number, secrets: string[] = []): CloseDiagnostic {
+  const categories: string[] = [];
+  if (/quota|resource.exhausted|rate.limit|too.many.requests/i.test(reason)) categories.push('quota_or_rate_limit');
+  if (/billing|payment|credit|balance/i.test(reason)) categories.push('billing');
+  if (/permission|unauthenticated|unauthorized|forbidden|api.key/i.test(reason)) categories.push('authentication_or_permission');
+  if (/internal|unavailable|overload/i.test(reason)) categories.push('service_error');
+  const sanitized = sanitizeError({ error: { code, message: reason } }, 'close', secrets);
+  if (sanitized.schemaRejection) categories.push('schema_rejection');
+  if (!categories.length) categories.push(reason ? 'other_provider_reason' : 'empty_reason');
+  const phrases = ['resource exhausted','quota exceeded','rate limit','billing','permission denied','invalid argument','internal error','service unavailable','normal closure','unknown field']
+    .filter(phrase => reason.toLowerCase().includes(phrase) && !secrets.some(secret => secret && phrase.includes(secret.toLowerCase())));
+  return { sequence, atMs, code: Number.isInteger(code) && code >= 1000 && code <= 4999 ? code : 1006,
+    reason: { categories, phrases, fields: sanitized.fields, freeText: '[omitted]' } };
 }
 
 const schemaFields = ['generationConfig', 'inputAudioTranscription', 'outputAudioTranscription', 'translationConfig', 'bidiGenerateContentSetup', 'liveConnectConstraints', 'targetLanguageCode', 'sessionResumption'];
@@ -100,7 +140,10 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
   const timing = { setup: 15_000, drain: 12_000, quiet: 1_000, pace: 100, sampleLimit: 20_000, ...options.timings };
   const result: AttemptResult = { ...context, setupAccepted: false, sourceTranscript: false, translatedTranscript: false, translatedAudio: false,
     sourceCodes: [], translatedCodes: [], configuredTarget: context.provider === 'gemini' && context.target === 'zh' ? 'zh-Hans' : context.target,
-    firstAudioMs: null, completion: 'not_started', errors: [], sample: { requestedLanguage: context.source, spokenLanguage: 'unknown', fallback: true, file: '' } };
+    firstAudioMs: null, completion: 'not_started', errors: [], sample: { requestedLanguage: context.source, spokenLanguage: 'unknown', fallback: true, file: '' },
+    ...(options.diagnostic ? { diagnostics: { messages: [], closes: [] } } : {}) };
+  const startedAt = Date.now();
+  let sequence = 0;
   const secrets = [key];
   let provider: TranslationProvider | undefined;
   let socket: SocketTransport | undefined;
@@ -130,9 +173,11 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
       }
       return response;
     };
+    if (!options.fixture) result.taskSession = options.taskLease!.reserve(`${options.diagnostic ?? 'final-check'}/${context.provider}/${context.source}/${context.target}`);
     const [credential] = await mintCredentials(context.provider, [context.target], key, observingFetch);
     secrets.push(credential.token);
     socket = options.socketFactory(context, { onClose: event => {
+      result.diagnostics?.closes.push(closeDiagnostic(event.code, event.reason, ++sequence, Date.now()-startedAt, secrets));
       const error = sanitizeError({ error: { code: event.code, message: event.reason } }, result.setupAccepted ? 'stream' : 'setup', secrets);
       if (result.setupAccepted || (event.code !== 1007 && event.code !== 1008)) error.schemaRejection = false;
       result.errors.push(error); failed = true;
@@ -143,6 +188,7 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
         message: value => {
           const event = parse(value);
           if (!event) { addError(new Error('invalid_message'), 'socket'); return; }
+          result.diagnostics?.messages.push(messageDiagnostic(event, ++sequence, Date.now()-startedAt, secrets));
           if (event.error) addError(event, result.setupAccepted ? 'stream' : 'setup');
           if (event.type === 'session.created' || 'setupComplete' in event) result.setupAccepted = true;
           if (inputStarted !== undefined && context.provider === 'gemini') {
@@ -210,22 +256,31 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     // discards later output; the final close does not establish sample completion.
     provider?.stop();
     socket?.close();
+    if (result.diagnostics) result.diagnostics.clientClosedAtMs = Date.now()-startedAt;
+    if (result.taskSession !== undefined) options.taskLease!.finish(result.taskSession, result.errors.length ? 'failed' : 'finished');
   }
   return result;
 }
 
 export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> {
-  const limit = options.sessionLimit ?? 12;
+  if (!options.fixture && !options.taskLease) throw new Error('task_budget_required');
+  if (!options.fixture && options.directions?.some(direction => direction.provider !== 'gemini')) throw new Error('task_provider_not_authorized');
+  if (options.diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(options.diagnostic) || options.directions?.length !== 1 || options.directions[0].provider !== 'gemini')) throw new Error('invalid_diagnostic');
+  const limit = options.diagnostic ? 1 : options.sessionLimit ?? 12;
   if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new Error('session_limit');
-  const report: CheckReport = { mode: options.fixture ? 'fixture' : 'live', attempts: [], skipped: [], sessions: 0, limit, budgetReached: false };
-  for (const direction of options.directions ?? directions) {
+  const report: CheckReport = { mode: options.fixture ? 'fixture' : 'live', attempts: [], skipped: [], sessions: 0, limit, budgetReached: false,
+    startedAt: new Date().toISOString(), ...(options.diagnostic ? { diagnostic: options.diagnostic } : {}) };
+  for (const direction of options.directions ?? (options.fixture ? directions : directions.filter(direction => direction.provider === 'gemini'))) {
     const key = options.keys[direction.provider];
     if (!key) { if (!report.skipped.includes(direction.provider)) report.skipped.push(direction.provider); continue; }
     let variant: SetupVariant = { token: 'production', socket: 'production' };
     while (true) {
+      if (!options.fixture && options.taskLease!.status().remaining === 0) { report.budgetReached = true; break; }
       if (report.sessions >= limit) { report.budgetReached = true; break; }
       const result = await runAttempt({ ...direction, variant: { ...variant }, attempt: ++report.sessions }, key, options);
       report.attempts.push(result);
+      // The authorized task is one-at-a-time observation. Live calls never auto-retry.
+      if (!options.fixture || options.diagnostic) break;
       const rejected = result.errors.find(error => error.schemaRejection);
       if (direction.provider !== 'gemini' || !rejected || result.setupAccepted) break;
       if (rejected.stage === 'credential' && variant.socket === 'production' && rejected.fields.some(field => field === 'inputAudioTranscription' || field === 'outputAudioTranscription')) variant = { ...variant, socket: 'guide-transcripts' };
@@ -234,6 +289,7 @@ export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> 
       else break;
     }
   }
+  if (!options.fixture) report.taskBudget = options.taskLease!.status();
   return report;
 }
 
@@ -274,10 +330,11 @@ export function fixtureDependencies() {
 }
 
 export function renderReport(report: CheckReport): string {
-  const lines = ['# Live check', '', `Mode: **${report.mode}**. Sessions attempted: ${report.sessions}/${report.limit}.`, '',
+  const lines = [`# Live check — ${report.diagnostic ?? 'standard'} — ${report.startedAt}`, '', `Mode: **${report.mode}**. Sessions attempted: ${report.sessions}/${report.limit}.`, '',
     report.mode === 'fixture' ? 'No live provider call was made by this fixture invocation. These are protocol fixture results, not model quality, latency, setup acceptance, or Mandarin detection evidence. The earlier unintended test invocation is documented separately in [the incident record](live-check-incident.md).' : 'Only observations from this invocation are listed. Successful setup is not a translation-quality assessment.', '',
     report.mode === 'fixture' ? 'Both live providers were skipped. Fixture credentials are synthetic; no environment file or real key was used by the explicit --fixture command.' : `Skipped for missing key: ${report.skipped.join(', ') || 'none'}.`,
     `Budget reached: ${report.budgetReached ? 'yes' : 'no'}.`, '',
+    ...(report.taskBudget ? [`Task budget: ${report.taskBudget.used}/${report.taskBudget.limit} consumed; ${report.taskBudget.remaining} remain. No automatic live retry.`, ''] : []),
     'The exact outbound configuration is recorded below. OpenAI config is carried in the credential request; there is no separate socket setup packet. Returned language codes are read only from wire fields, never inferred from the configured target.', '',
     'Input is paced in 100 ms speech chunks (accelerated in fixtures). Results include a bounded drain after input; the application Stop path discards any later output. Output quiet is an observation, not an OpenAI utterance-complete event.', '',
     'Arabic/Mandarin samples made with a fallback English voice do not establish Arabic/Mandarin input recognition. When the actual fallback speech is English and the target is English, no output may be intentional (same-as-target suppression); that direction is inconclusive. An English→Mandarin probe may establish an observed output code only. Empty returned-code arrays mean the provider did not supply a code.', '',
@@ -286,13 +343,21 @@ export function renderReport(report: CheckReport): string {
   lines.push('', '## Configuration and sanitized errors', '', 'Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained. No audio or transcripts are saved.', '');
   for (const attempt of report.attempts) {
     lines.push(`### Attempt ${attempt.attempt}`, '', '```json', JSON.stringify({ sample: attempt.sample, configuredTarget: attempt.configuredTarget,
-      credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors }, null, 2), '```', '');
+      taskSession: attempt.taskSession, credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors,
+      ...(attempt.diagnostics ? { diagnostics: attempt.diagnostics } : {}) }, null, 2), '```', '');
   }
   lines.push('## Still needs live evidence', '', report.mode === 'fixture'
     ? '- Gemini production setup versus the guide alternatives remains unverified. No production protocol was changed on fixture evidence.\n- Actual returned Mandarin codes, native Arabic/Mandarin source recognition, model access, and real translation latency remain pending.'
     : '- Inspect the observations above; any failed, skipped or fallback-language direction remains unverified. Only change the production setup after a reproducible live schema rejection and a passing provider regression test.', '',
     'The diagnostic alternatives follow the [Google translation guide](https://aistudio.google.com/docs/live-api/live-translate); the production shape follows the [Live schema](https://aistudio.google.com/api-reference/live). The runner uses the [OpenAI translation protocol](https://developers.openai.com/api/docs/guides/realtime-translation).', '');
   return lines.join('\n');
+}
+
+export async function appendCheckReport(report: CheckReport, destination: string | URL): Promise<void> {
+  let exists = false;
+  try { exists = (await stat(destination)).size > 0; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  await appendFile(destination, `${exists ? '\n\n---\n\n' : ''}${renderReport(report)}`);
 }
 
 export function checkFailed(report: CheckReport): boolean {
@@ -302,26 +367,34 @@ export function checkFailed(report: CheckReport): boolean {
     (attempt.completion !== 'inconclusive_same_language_fallback' && (!attempt.sourceTranscript || !attempt.translatedTranscript || !attempt.translatedAudio)));
 }
 
-export async function main({ fixture, reportPath }: { fixture: boolean; reportPath?: string }): Promise<void> {
+export async function main({ fixture, reportPath, diagnostic, source, target }: { fixture: boolean; reportPath?: string; diagnostic?: string; source?: string; target?: string }): Promise<void> {
+  let lease: TaskLease | undefined;
   try {
+    const languages = new Set(['ar','en','zh','ur','hi','id','tr','fr','es','bn']);
+    if (diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(diagnostic) || !source || !target || !languages.has(source) || !languages.has(target) || source === target)) throw new Error('invalid_diagnostic');
     let keys: Partial<Record<ProviderId, string>> = {};
     if (!fixture) {
+      lease = acquireTaskLease();
       try { loadEnvFile(new URL('../.env.local', import.meta.url)); }
       catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('env_file_unreadable'); }
-      keys = { openai: process.env.OPENAI_API_KEY, gemini: process.env.GEMINI_API_KEY };
+      // This task authorizes Gemini only; do not inspect an unrelated provider key.
+      keys = { gemini: process.env.GEMINI_API_KEY };
     }
     const useFixtures = fixture || (!keys.openai && !keys.gemini);
-    if (!keys.openai) console.log('OpenAI: skipped live check (no key supplied to this run).');
+    console.log('OpenAI: skipped live check (this task authorizes Gemini only).');
     if (!keys.gemini) console.log('Gemini: skipped live check (no key supplied to this run).');
     const dependencies = useFixtures ? fixtureDependencies() : { fetcher: fetch, socketFactory: (_context: AttemptContext, diagnostics: { onClose: (event: { code: number; reason: string }) => void }) => new NodeSocketTransport({ onClose: diagnostics.onClose }) };
     const report = await runLiveCheck({ ...dependencies, keys: useFixtures ? { openai: 'fixture-key', gemini: 'fixture-key' } : keys,
-      speech: readSpeechSample, fixture: useFixtures,
+      speech: readSpeechSample, fixture: useFixtures, taskLease: useFixtures ? undefined : lease,
+      ...(diagnostic ? { diagnostic, directions: [{ provider: 'gemini' as const, source: source as Language, target: target as Language }] } : {}),
       ...(useFixtures ? { timings: { pace: 20, quiet: 20, drain: 1000, sampleLimit: 400 } } : {}) });
-    await writeFile(reportPath ?? new URL('../docs/live-check.md', import.meta.url), renderReport(report));
+    await appendCheckReport(report, reportPath ?? new URL('../docs/live-check.md', import.meta.url));
     console.log(`${useFixtures ? 'Fixture' : 'Live'} check: ${report.sessions}/${report.limit} sessions; sanitized report written.`);
     if (checkFailed(report)) process.exitCode = 1;
   } catch {
     console.error('Live-check failed before a safe report could be completed. Check speech fixtures and local configuration. No provider error text was printed.');
     process.exitCode = 1;
+  } finally {
+    lease?.release();
   }
 }

@@ -11,6 +11,7 @@ Next.js App Router and TypeScript. Home/conversation, `/debug` measurements/prov
 - `npm run assets` regenerates token-derived icons/theme/offline assets; prebuild/predev run it automatically.
 - `npm run live:check -- --fixture` is the safe harness command. It bypasses environment/key reads and network; optional `--report path` supports isolated test artifacts.
 - The unflagged `npm run live:check` reads `.env.local` and may incur provider charges. Run it only with explicit authorization for live traffic. Never infer authorization from a key's presence. A prior import collision caused unintended calls; see docs/live-check-incident.md.
+- The LIVE_FIX task has an explicitly authorized, persistent 40-session Gemini budget in `docs/live-fix-budget.json`. Never reset/delete it to gain calls. Its exclusive lease prevents overlapping commands; failed credential attempts consume budget. Use `npm run live:check -- --diagnostic baseline-1 --source en --target ar` for exactly one diagnostic attempt. Do not automatically retry live failures.
 - `powershell -File scripts/generate-speech.ps1` regenerates speech/manifest. Check actual spokenLanguage/fallback before claiming Arabic/Mandarin input evidence.
 - Unit tests block external fetch/socket connections; Node transport fixtures use loopback. CLI subprocess tests also block env/key reads and all networking. Keep the launcher import inert and implementation filenames unambiguous.
 - Run all five checks before finishing changes. Commit after each requested milestone.

@@ -1,39 +1,33 @@
-# ASTRA run — installed web app and first live-test readiness
+# Gemini live diagnosis — 12 November 2026
 
-Constraints: local branch only; do not push, deploy, change Vercel, add paid services/accounts or make live provider calls. Preserve untracked ASTRA_PROMPT.md and REVIEW.md. Milestone 4 must fixture-test only and not use local provider keys. An unintended test-import live invocation is documented in docs/live-check-incident.md; corrected tests block external networking and explicit fixture mode blocks key/environment access.
+Execute LIVE_FIX_PROMPT.md, commit each step after all five checks, then read and execute NEXT_PROMPT.md. No push or deployment. Preserve the owner's untracked prompt files. Root alone runs live calls; keys stay in ignored .env.local. Current official provider documentation and both research files were read before changes.
 
-After EACH milestone: build, lint, typecheck, unit, E2E; fix failures and commit. New screens: Arabic/English 375x812 and 1280x800 screenshots, individually inspected. Final commit repeats all five checks.
+Hard limit: 40 Gemini sessions total for this brief, enforced by a persistent ledger and an exclusive lease before credential minting. One session at a time, manually selected experiments, no retry loop. Unit/E2E fixtures cannot access the external network. Diagnostic records contain message key names, timestamps, numeric usage, sanitized outcomes and close reasons only. Step 3 explicitly permits short translated speech WAV fixtures and sample sentences.
 
-## 1. Access limit order
-- [x] Per-IP before global; regression 60 attempts from one IP leaves another able to attempt.
-- [x] All five checks pass (92 unit, 19 E2E); local milestone commit.
+## 1. Diagnostic baseline
+- [x] Persistent budget, safe diagnostic mode and fixture tests.
+- [x] Three unchanged English-to-Arabic attempts: setup acknowledgement only in each, no ignored content, usage or provider close.
+- [x] Build, lint, typecheck, 157 unit and 36 E2E pass; step 1 commit.
 
-## 2. Installed-app shell
-- [x] Official platform docs; concept then SVG mark/export script/icons; manifest/meta/theme.
-- [x] Safe areas incl rotated panel, native interaction/viewport behavior and Android haptics.
-- [x] Localized install/in-app-browser/offline/loading screens; standalone and dismiss behavior.
-- [x] Offline navigation fallback and deferred service-worker updates without private caching.
-- [x] Installability/manifest check, behavior tests and reviewed screenshot matrix; all five checks and commit.
+## 2. Isolate the input pattern
+- [ ] One-variable experiments in the brief's order, compared with baseline.
+- [ ] Stop after one variant succeeds twice consecutively; record every attempt.
+- [ ] All five checks pass; commit.
 
-## 3. Launch checklist
-- [x] Bilingual per-page SEO/OG, noindex states, robots/sitemap and linked terms/privacy.
-- [x] CSP/security headers with fixture conversation/console proof.
-- [x] server-only guards, anonymous hashed OpenAI safety identifier, Pause releases mic and Resume reacquires; assess already-fixed scheduling.
-- [x] Async loading/error audit, tests/screenshots; all five checks and commit.
+## 3. Real speech fixtures
+- [ ] Save successful Arabic and Mandarin translated audio as short PCM WAVs with provenance.
+- [ ] Test real Arabic-to-English and Mandarin-to-English; record returned language codes.
+- [ ] All five checks pass; commit.
 
-## 4. Live-check harness
-- [x] Single live:check command, same minting code, portable Node transports, <=12 sessions, keys optional per provider.
-- [x] OS-generated speech WAVs/script, safe report/setup/language/timing diagnostics and alternative Gemini shape path if needed.
-- [x] Fixture tests including missing keys/budgets/redaction; docs/live-check.md explicitly not live.
-- [x] All five checks and commit.
+## 4. App behavior
+- [ ] Match the measured successful pattern in Hold and Auto; regression fixtures reproduce the original failure.
+- [ ] Preserve capture gating, pause/resume, release tail and existing guards.
+- [ ] All five checks pass; commit.
 
-## 5. Native path on paper
-- [x] Current official docs; native-plan under60 lines with TWA/wrapper/RN requirements and recommendation.
-- [x] README/AGENTS/acceptance current; dated report section under60 lines with milestone item status/commits and ordered owner steps ending phone install.
-- [x] Milestone five checks passed (146 unit/36 E2E); final delivery repeats all five after the commit-hash report update. Incident disclosed; no authorized live/phone acceptance claimed.
+## 5. Final evidence
+- [ ] Run npm run live:check once against final code within the shared budget.
+- [ ] Update live-check, Gemini research, acceptance and a dated run-report section under 30 lines.
+- [ ] All five checks pass; commit; no push/deploy.
 
-## Authorized Gemini live follow-up — 12 November 2026
-The owner's latest instruction explicitly authorizes a real Gemini live-check invocation, overriding the earlier fixture-only constraint for this follow-up. OpenAI was deliberately disabled.
-- [x] npm run live:check completed with four Gemini attempts, all setup accepted, exit 1; no schema rejection or alternate shape.
-- [x] docs/live-check.md records two English-to-target no-output timeouts and two English-fallback reverse directions; only en codes observed. Translation/native-input acceptance remains pending.
-- [x] Key remains ignored/untracked and absent from the sanitized report; no provider code, push or deployment change.
+## Next brief
+- [ ] Only after LIVE_FIX is finished and committed, read NEXT_PROMPT.md and carry it out without questions.

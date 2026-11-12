@@ -4,13 +4,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { alternativeToken, checkFailed, fixtureDependencies, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Speech } from '../scripts/live-check-runner';
+import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Speech } from '../scripts/live-check-runner';
+import { parseArguments } from '../scripts/live-check.mjs';
+import type { TaskLease } from '../scripts/live-budget';
 import type { Language, SocketTransport } from '../src/providers/types';
 
 const speech = (language: Language): Speech => ({ frame: { samples: new Float32Array(4800).fill(0.2), sampleRate: 24000 },
   sample: { requestedLanguage: language, spokenLanguage: language, fallback: false, file: `${language}.wav` } });
-const guardSource = `import process from 'node:process'; import {syncBuiltinESMExports} from 'node:module'; import {Socket} from 'node:net';
+const guardSource = `import process from 'node:process'; import {syncBuiltinESMExports} from 'node:module'; import {Socket} from 'node:net'; import fs from 'node:fs';
   process.loadEnvFile=()=>{throw new Error('env file touched')}; syncBuiltinESMExports();
+  for(const name of ['openSync','readFileSync','lstatSync']){const original=fs[name];fs[name]=function(path,...args){if(String(path).includes('live-fix-budget'))throw new Error('live budget touched');return original.call(this,path,...args)}}syncBuiltinESMExports();
   process.env=new Proxy(process.env,{get(target,key){if(key==='OPENAI_API_KEY'||key==='GEMINI_API_KEY')throw new Error('key read');return Reflect.get(target,key)}});
   globalThis.fetch=()=>{throw new Error('external fetch')}; Socket.prototype.connect=function(){throw new Error('external socket')};`;
 function options(extra: Partial<CheckOptions> = {}): CheckOptions {
@@ -226,5 +229,92 @@ describe('credential-free live harness', () => {
     expect(report.sessions).toBe(2); expect(checkFailed(report)).toBe(false);
     expect(report.attempts[1].variant).toEqual({ token: 'production', socket: 'guide-transcripts' });
     expect(report.attempts[1].credentialRequest).toMatchObject({ bidiGenerateContentSetup: { generationConfig: { inputAudioTranscription: {} } } });
+  });
+
+  it('records ordered server kinds, numeric usage and sanitized closure without any content', async () => {
+    vi.useFakeTimers();
+    const socketFactory: CheckOptions['socketFactory'] = (_context, diagnostic) => {
+      let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
+      let emitted = false;
+      return { connect: async (_url, value) => { handlers = value; }, send: value => {
+        if ((value as { setup?: unknown }).setup) { handlers?.message({ setupComplete: {}, sessionResumptionUpdate: { newHandle: 'PRIVATE_HANDLE' } }); return; }
+        if (!emitted) {
+          emitted = true;
+          handlers?.message({ serverContent: { inputTranscription: { text: 'PRIVATE_TRANSCRIPT', languageCode: 'en' }, unexpectedSignal: 'PRIVATE_CONTENT' },
+            usageMetadata: { promptTokenCount: 8, responseTokenCount: 0, totalTokenCount: 8, promptTokensDetails: [{ modality: 'AUDIO', tokenCount: 8 }], audio: [0.25], privateValue: 123 } });
+          diagnostic.onClose({ code: 1008, reason: 'Resource exhausted: quota billing SECRET_GEMINI PRIVATE_TRANSCRIPT' });
+          handlers?.error('connection_lost');
+        }
+      }, close: () => { handlers = undefined; } };
+    };
+    const report = await settle(runLiveCheck(options({ diagnostic: 'baseline-1', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], socketFactory })));
+    expect(report.sessions).toBe(1); expect(report.limit).toBe(1);
+    const trace = report.attempts[0].diagnostics!;
+    expect(trace.messages.map(message => message.sequence)).toEqual([1,2]);
+    expect(trace.messages[0].topLevelKeys).toEqual(['setupComplete','sessionResumptionUpdate']);
+    expect(trace.messages[1].serverContentKeys).toEqual(['inputTranscription','unexpectedSignal']);
+    expect(trace.messages[1].usageNumbers).toEqual({ promptTokenCount: 8, responseTokenCount: 0, totalTokenCount: 8, 'promptTokensDetails[0].tokenCount': 8 });
+    expect(trace.closes[0]).toMatchObject({ sequence: 3, code: 1008, reason: { categories: ['quota_or_rate_limit','billing'], freeText: '[omitted]' } });
+    expect(trace.messages.every(message => message.atMs >= 0)).toBe(true);
+    expect(trace.clientClosedAtMs).toBeGreaterThanOrEqual(trace.closes[0].atMs);
+    const text = renderReport(report);
+    for (const secret of ['PRIVATE_HANDLE','PRIVATE_TRANSCRIPT','PRIVATE_CONTENT','SECRET_GEMINI','privateValue','0.25']) expect(text).not.toContain(secret);
+  });
+
+  it('rejects unsafe diagnostic names/arguments before the launcher can load environment', () => {
+    expect(parseArguments(['--diagnostic','baseline-1','--source','en','--target','ar'])).toEqual({ fixture: false, diagnostic: 'baseline-1', source: 'en', target: 'ar' });
+    for (const args of [['--diagnostic','baseline'], ['--source','en'], ['--diagnostic','bad value','--source','en','--target','ar'], ['--diagnostic','x','--source','en','--target','en'], ['--fixture','--fixture'], ['--fixtures']]) expect(() => parseArguments(args)).toThrow('invalid_arguments');
+    expect(messageDiagnostic({ 'sk-private': 1, usageMetadata: { totalTokenCount: Number.NaN }, serverContent: { 'private words': 1 } }, 1, 0).topLevelKeys).toEqual(['[omitted-key]','usageMetadata','serverContent']);
+    expect(closeDiagnostic(1007, 'Unknown field inputAudioTranscription SECRET', 1, 0, ['SECRET']).reason).toEqual({ categories: ['schema_rejection'], phrases: ['unknown field'], fields: ['inputAudioTranscription'], freeText: '[omitted]' });
+  });
+
+  it('requires a persistent lease for live mode, consumes before mint and closes before finish without retrying', async () => {
+    vi.useFakeTimers();
+    await expect(runLiveCheck(options({ fixture: false }))).rejects.toThrow('task_budget_required');
+    const order: string[] = []; let used = 0;
+    const taskLease: TaskLease = { reserve: () => { order.push('reserve'); return ++used; }, finish: () => { order.push('finish'); },
+      status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: 40, remaining: 40-used }), release: () => {} };
+    await expect(runLiveCheck(options({ fixture: false, taskLease, directions: [{ provider: 'openai', source: 'en', target: 'zh' }] }))).rejects.toThrow('task_provider_not_authorized');
+    expect(used).toBe(0);
+    const standard = fixtureDependencies();
+    const socketFactory: CheckOptions['socketFactory'] = context => {
+      const socket = standard.socketFactory(context);
+      return { ...socket, close: () => { order.push('close'); socket.close(); } };
+    };
+    const fetcher: typeof fetch = async (url, init) => { order.push('mint'); return standard.fetcher(url, init); };
+    const report = await settle(runLiveCheck(options({ fixture: false, taskLease, fetcher, socketFactory, diagnostic: 'baseline-1', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    expect(order.indexOf('reserve')).toBeLessThan(order.indexOf('mint'));
+    expect(order.lastIndexOf('close')).toBeLessThan(order.indexOf('finish'));
+    expect(report.attempts[0].taskSession).toBe(1); expect(report.taskBudget?.used).toBe(1);
+    const rejected = await settle(runLiveCheck(options({ fixture: false, taskLease, directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
+      fetcher: async () => new Response(JSON.stringify({ error: { code: 400, message: 'Unknown name bidiGenerateContentSetup' } }), { status: 400 }) })));
+    expect(rejected.sessions).toBe(1); expect(used).toBe(2); // No schema/token retry in any live task invocation.
+    const defaultFetch = vi.fn(standard.fetcher);
+    const defaults = await settle(runLiveCheck(options({ fixture: false, taskLease, fetcher: defaultFetch })));
+    expect(defaults.attempts.every(attempt => attempt.provider === 'gemini')).toBe(true);
+    expect(defaultFetch.mock.calls.every(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toBe(true);
+    used = 40;
+    const blockedFetch = vi.fn(standard.fetcher);
+    const capped = await runLiveCheck(options({ fixture: false, taskLease, fetcher: blockedFetch }));
+    expect(capped.budgetReached).toBe(true); expect(capped.sessions).toBe(0); expect(blockedFetch).not.toHaveBeenCalled();
+  });
+
+  it('appends each diagnostic report while preserving all earlier history', async () => {
+    vi.useFakeTimers();
+    const report = await settle(runLiveCheck(options({ diagnostic: 'baseline-1', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }] })));
+    vi.useRealTimers();
+    const folder = mkdtempSync(join(tmpdir(), 'tarjimak-history-test-')); const destination = join(folder, 'report.md');
+    try {
+      writeFileSync(destination, 'Earlier measured evidence\n');
+      await appendCheckReport(report, destination);
+      await appendCheckReport({ ...report, diagnostic: 'baseline-2' }, destination);
+      const text = readFileSync(destination, 'utf8');
+      expect(text.startsWith('Earlier measured evidence\n')).toBe(true);
+      expect(text.indexOf('baseline-1')).toBeLessThan(text.indexOf('baseline-2'));
+    } finally {
+      const target = resolve(folder);
+      if (!target.startsWith(resolve(tmpdir()) + sep) || !target.split(sep).at(-1)?.startsWith('tarjimak-history-test-')) throw new Error('unsafe_temp_cleanup');
+      rmSync(target, { recursive: true, force: true });
+    }
   });
 });
