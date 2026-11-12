@@ -16,10 +16,10 @@ Execute DEPLOY_PROMPT.md unattended. Free Cloudflare only; preserve the existing
 - [x] Five checks and milestone commit.
 
 ## 3. Deploy and prove
-- [ ] Free workers.dev HTTPS deployment; headers/CSP, access, 401/429, manifest and shared-limit receipts.
-- [ ] Live caption and audio in both directions through public URL.
-- [ ] Emulated iPhone and Android first-time path, screenshots, pause/resume/end.
-- [ ] Arabic-first tester guide under 25 lines; five checks and milestone commit.
+- [x] Free workers.dev HTTPS deployment; headers/CSP, access, 401/429, manifest and shared-limit receipts.
+- [x] Live caption and audio in both directions through public URL.
+- [x] Emulated iPhone and Android first-time path, screenshots, pause/resume/end.
+- [x] Arabic-first tester guide under 25 lines; five checks and milestone commit.
 
 ## 4. Design and final proof
 - [ ] Project-local official Impeccable with telemetry off, no Live mode; written critique under 40 lines before fixes.

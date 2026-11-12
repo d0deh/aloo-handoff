@@ -1,92 +1,104 @@
-import {test,expect,chromium,type Page,type Browser,type BrowserContext} from '@playwright/test';
+import {test,expect,chromium,devices,type Page,type Browser,type BrowserContext,type CDPSession} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {acquireTaskLease} from '../../scripts/live-budget';
 import {prepareMicrophone} from '../../scripts/live-browser-input.mjs';
+import {installLiveProbe,nativeCleanupComplete,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
 
-type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number};
-declare global {interface Window {__aloLive:Probe}}
-async function observe(page:Page){
-  await page.addInitScript(()=>{
-    const probe:Probe=window.__aloLive={firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0,micRequests:0};
-    const microphone=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia=constraints=>{probe.micRequests++;return microphone(constraints);};
-    const Native=window.AudioWorkletNode;
-    window.AudioWorkletNode=class extends Native {
-      constructor(context:BaseAudioContext,name:string,options?:AudioWorkletNodeOptions){
-        super(context,name,options);
-        if(name!=='alo-capture')return;
-        this.port.addEventListener('message',event=>{
-          const samples=event.data.samples as Float32Array|undefined;
-          if(!samples)return;
-          let squares=0;for(const sample of samples)squares+=sample*sample;
-          if(Math.sqrt(squares/samples.length)>0.001){const now=performance.now();probe.firstInput ||= now;probe.lastInput=now;probe.inputFrames++;}
-        });
-        this.port.start();
-      }
-    };
-    // The meter reads the real analyser downstream of output gain and only
-    // during scheduled playback. Observe it without touching the media graph.
-    const sample=()=>{
-      const now=performance.now();
-      if(document.querySelector('[data-testid="source-a"]')?.textContent?.trim())probe.sourceAt ||= now;
-      if(document.querySelector('[data-testid="translation-b"]')?.textContent?.trim())probe.translationAt ||= now;
-      for(const meter of document.querySelectorAll<HTMLElement>('.voice-meter[data-side="b"][data-audio-source="playback"]')){
-        const level=Number(meter.style.getPropertyValue('--voice-level'));
-        if(level>0){probe.playbackAt ||= now;probe.playbackPeak=Math.max(probe.playbackPeak,level);}
-      }
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
-}
+const cases=[
+  {name:'en-ar-hold',source:'en',target:'ar',mode:'hold',file:'en.wav',device:null},
+  {name:'ar-en-hold',source:'ar',target:'en',mode:'hold',file:'ar-live.wav',device:null},
+  {name:'en-ar-auto',source:'en',target:'ar',mode:'auto',file:'en.wav',device:null},
+  {name:'en-ar-iphone',source:'en',target:'ar',mode:'hold',file:'en.wav',device:'iphone'},
+  {name:'ar-en-android',source:'ar',target:'en',mode:'hold',file:'ar-live.wav',device:'android'},
+] as const;
 
-for(const item of [
-  {name:'en-ar-hold',source:'en',target:'ar',mode:'hold',file:'en.wav'},
-  {name:'ar-en-hold',source:'ar',target:'en',mode:'hold',file:'ar-live.wav'},
-  {name:'en-ar-auto',source:'en',target:'ar',mode:'auto',file:'en.wav'},
-] as const)test(item.name,async({},info)=>{
-  test.skip(!!process.env.ALO_LIVE_CASE&&process.env.ALO_LIVE_CASE!==item.name,'Explicit case selection');
-  const lease=acquireTaskLease();let reservation:number|undefined;let step='prepare';let outcome:'finished'|'failed'='failed';let probe:Probe|undefined;
-  let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined;
+for(const item of cases)test(item.name,async({},info)=>{
+  const selected=process.env.ALO_LIVE_CASE;
+  // Existing unqualified runs keep their three-case cost; phones require opt-in.
+  test.skip(selected?selected!==item.name:!!item.device,'Explicit case selection');
+  const evidence=process.env.ALO_LIVE_EVIDENCE??'';
+  if(item.device&&!['before-design','after-design'].includes(evidence))throw new Error('live_browser_evidence_required');
+  const lease=acquireTaskLease();
+  let reservation:number|undefined,step='prepare',outcome:'finished'|'failed'='failed',probe:Probe|undefined;
+  let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined,touch:CDPSession|undefined;
+  let permittedMints=1,mints=0,pauseCleanup:NativeCleanup|undefined,endCleanup:NativeCleanup|undefined;
+  const phone=item.device?devices[item.device==='iphone'?'iPhone 13 Mini':'Pixel 7']:undefined;
+  const viewport=item.device==='iphone'?{width:375,height:812}:phone?.viewport;
+  const labels=item.device?{start:'ابدأ المحادثة',passcode:'رمز الدخول',continue:'دخول',agree:'أوافق وأبدأ',a:'لغة الشخص الأول',b:'لغة الشخص الثاني',install:'تثبيت التطبيق',cancel:'ليس الآن',pause:'إيقاف مؤقت',resume:'متابعة',end:'إنهاء'}:
+    {start:'Start conversation',passcode:'Passcode',continue:'Continue',agree:'Agree and start',a:'Person A’s language',b:'Person B’s language',install:'Install app',cancel:'Not now',pause:'Pause',resume:'Resume',end:'End'};
+  const shots:string[]=[];
+  const shot=async(name:string,conversation=false)=>{
+    if(!item.device)return;
+    const directory=resolve('docs/qa/deployed',evidence,item.device);mkdirSync(directory,{recursive:true});
+    await page!.evaluate(async()=>{await document.fonts.ready;});
+    await safeScreenshot(page!,resolve(directory,`${name}.png`),!conversation);shots.push(name);
+  };
+  const closed=async(minimumSockets:number,minimumTracks:number)=>{
+    await expect.poll(async()=>nativeCleanupComplete(await page!.evaluate(()=>window.__aloLiveCleanup()),minimumSockets,minimumTracks),{timeout:10000,intervals:[50]}).toBe(true);
+    return page!.evaluate(()=>window.__aloLiveCleanup());
+  };
   try{
     const directory=resolve('test-results/live-private');mkdirSync(directory,{recursive:true});
     const wav=resolve(directory,`${item.name}.wav`);prepareMicrophone(resolve('tests/fixtures/speech',item.file),wav);
     browser=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${wav}%noloop`,'--autoplay-policy=no-user-gesture-required']});
-    context=await browser.newContext({baseURL:process.env.ALO_LIVE_URL??'http://localhost:3100',permissions:['microphone']});
-    page=await context.newPage();
-    await observe(page);
+    context=await browser.newContext({baseURL:process.env.ALO_LIVE_URL??'http://localhost:3100',permissions:['microphone'],
+      ...(phone?{viewport,userAgent:phone.userAgent,deviceScaleFactor:phone.deviceScaleFactor,isMobile:true,hasTouch:true}:{})});
+    page=await context.newPage();await page.addInitScript(installLiveProbe,{manualInstall:!!item.device});
     await page.route('**/api/session',async route=>{
-      if(reservation!==undefined)throw new Error('live_browser_unexpected_second_mint');
-      reservation=lease.reserve(`browser-${item.name}`,2);
-      await route.continue();
+      if(reservation!==undefined||mints>=permittedMints){await route.abort();throw new Error('live_browser_unexpected_mint');}
+      try{reservation=lease.reserve(`browser-${item.name}-${mints+1}`,2);mints++;await route.continue();}
+      catch{await route.abort().catch(()=>{});throw new Error('live_browser_reservation_failed');}
     });
     step='home';await page.goto('/');
-    await page.getByRole('button',{name:'English',exact:true}).click();
-    await page.getByLabel('Person A’s language').selectOption(item.source);
-    await page.getByLabel('Person B’s language').selectOption(item.target);
+    if(!item.device)await page.getByRole('button',{name:'English',exact:true}).click();
+    await expect(page.getByRole('button',{name:labels.start,exact:true})).toBeEnabled();await shot('01-open');
+    await page.getByLabel(labels.a).selectOption(item.source);await page.getByLabel(labels.b).selectOption(item.target);
+    if(item.device){
+      step='install';await page.getByRole('button',{name:labels.install,exact:true}).click();
+      await expect(page.locator('.install-instructions')).toBeVisible();await shot('02-install-instructions');
+      await page.getByRole('button',{name:labels.cancel,exact:true}).click();await expect(page.locator('.install-instructions')).toHaveCount(0);await shot('03-install-dismissed');
+    }
     if(item.mode==='auto')await page.getByRole('button',{name:'Auto',exact:true}).click();
-    step='access';await page.getByRole('button',{name:'Start conversation',exact:true}).click();
-    await page.getByLabel('Passcode',{exact:true}).fill(process.env.TESTER_PASSCODE!);
-    await page.getByRole('button',{name:'Continue',exact:true}).click();
-    step='consent';await page.getByRole('button',{name:'Agree and start',exact:true}).click();
+    step='access';await page.getByRole('button',{name:labels.start,exact:true}).click();
+    const passcode=page.getByLabel(labels.passcode,{exact:true});await expect(passcode).toHaveValue('');await shot('04-passcode-empty');
+    await passcode.fill(process.env.TESTER_PASSCODE!);await page.getByRole('button',{name:labels.continue,exact:true}).click();
+    step='consent';await expect(page.getByRole('dialog')).toBeVisible();await shot('05-consent');
+    await page.getByRole('button',{name:labels.agree,exact:true}).click();
     step='connect';await expect(page.locator('.conversation')).toHaveAttribute('data-phase',/ready|listening/,{timeout:20000});
+    await expect(page.getByTestId('speaker-a')).toHaveAttribute('lang',item.source);await expect(page.getByTestId('speaker-b')).toHaveAttribute('lang',item.target);
+    await shot('06-microphone-simulated',true);
     if(item.mode==='hold'){
       const button=page.getByTestId('speaker-a').locator('.hold-button');
-      await button.focus();await page.keyboard.down('Space');
+      if(item.device){
+        const box=await button.boundingBox();if(!box)throw new Error('live_browser_missing_hold_control');
+        touch=await context.newCDPSession(page);
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2,id:1}]});
+      }else{await button.focus();await page.keyboard.down('Space');}
     }
     step='microphone';await expect.poll(()=>page!.evaluate(()=>window.__aloLive.inputFrames),{timeout:35000,intervals:[50]}).toBeGreaterThan(5);
+    await shot('07-listening',true);
     if(item.mode==='hold'){
       await expect.poll(()=>page!.evaluate(()=>performance.now()-window.__aloLive.lastInput),{timeout:10000,intervals:[50]}).toBeGreaterThan(500);
-      await page.keyboard.up('Space');
+      if(touch){await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();touch=undefined;}
+      else await page.keyboard.up('Space');
     }
     step='translation';await expect.poll(()=>page!.evaluate(()=>{const p=window.__aloLive;return !!(p.sourceAt&&p.translationAt&&p.playbackAt);}),{timeout:25000,intervals:[50]}).toBe(true);
-    probe=await page.evaluate(()=>window.__aloLive);
-    expect(probe.playbackPeak>0&&probe.micRequests===1).toBe(true);
-    step='end';await page.getByRole('button',{name:'End',exact:true}).click();
-    await expect(page.locator('[data-screen="home"]')).toBeVisible();outcome='finished';step='complete';
+    probe=await page.evaluate(()=>window.__aloLive);expect(probe.playbackPeak>0&&probe.micRequests===1).toBe(true);await shot('08-translation',true);
+    if(item.device){
+      step='pause';await page.getByRole('button',{name:labels.pause,exact:true}).click();await expect(page.locator('.conversation')).toHaveAttribute('data-phase','paused');
+      pauseCleanup=await closed(2,1);await shot('09-paused',true);
+      if(reservation===undefined)throw new Error('live_browser_missing_reservation');
+      lease.finish(reservation,'finished');reservation=undefined;
+      // No second reservation is allowed until native sockets/tracks are closed.
+      permittedMints=2;step='resume';await page.getByRole('button',{name:labels.resume,exact:true}).click();
+      await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready',{timeout:20000});
+      expect(await page.evaluate(()=>window.__aloLive.micRequests)).toBe(2);expect(mints).toBe(2);await shot('10-resumed',true);
+    }
+    step='end';await page.getByRole('button',{name:labels.end,exact:true}).click();await expect(page.locator('[data-screen="home"]')).toBeVisible();
+    endCleanup=await closed(item.device?4:2,item.device?2:1);await shot('11-ended');
+    probe=await page.evaluate(()=>window.__aloLive);outcome='finished';step='complete';
   }catch{
-    // Strip raw Playwright errors before its reporters/artifact machinery see them.
     throw new Error(`live_browser_failed_at_${step}`);
   }finally{
     if(!probe)probe=await page?.evaluate(()=>window.__aloLive).catch(()=>undefined);
@@ -94,15 +106,15 @@ for(const item of [
     let cleanupFailed=false;
     try{await context?.close();}catch{cleanupFailed=true;}
     try{await browser?.close();}catch{cleanupFailed=true;}
-    // Do not free the exclusive budget lease while transport shutdown is uncertain.
     if(browser?.isConnected())throw new Error('live_browser_cleanup_failed');
     if(cleanupFailed){outcome='failed';step='cleanup';}
     if(reservation!==undefined)lease.finish(reservation,outcome);
     const budget=lease.status();lease.release();
-    const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,
+    const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,mints,evidencePhase:evidence||null,
+      ...(item.device?{emulation:{engine:'Chromium',device:item.device,viewport,touch:true,userAgent:phone!.userAgent,physicalPhone:false,microphone:'committed WAV fake device; permission automatically granted',install:'manual app instructions; browser install sheet not exercised'},screenshots:shots,pauseCleanup}:{}),endCleanup,
       evidence:probe?{sourceCaption:!!probe.sourceAt,translatedCaption:!!probe.translationAt,nonSilentGatedPlayback:probe.playbackPeak>0,inputFrames:probe.inputFrames,micRequests:probe.micRequests,
         sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput)}:null};
-    mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
+    mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${evidence?evidence+'-':''}${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
     info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});
     if(cleanupFailed)throw new Error('live_browser_cleanup_failed');
   }

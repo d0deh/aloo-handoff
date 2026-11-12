@@ -5,7 +5,7 @@
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS", "html_handling": "none" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "alo-test" }],
   "durable_objects": {
     "bindings": [{ "name": "ALO_LIMITS", "class_name": "AloRateLimiter" }]
@@ -13,6 +13,6 @@
   "exports": {
     "AloRateLimiter": { "type": "durable-object", "storage": "sqlite" }
   },
-  "vars": { "DEPLOYMENT_PLATFORM": "cloudflare", "DAILY_SESSION_BUDGET": "100" },
+  "vars": { "DEPLOYMENT_PLATFORM": "cloudflare", "DAILY_SESSION_BUDGET": "100", "SITE_URL": "https://alo-test.d0deh7.workers.dev" },
   "observability": { "enabled": false }
 }

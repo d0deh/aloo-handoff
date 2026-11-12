@@ -1,0 +1,66 @@
+{
+  "case": "en-ar-iphone",
+  "at": "2026-11-12T20:45:09.293Z",
+  "origin": "https://alo-test.d0deh7.workers.dev",
+  "outcome": "finished",
+  "step": "complete",
+  "phase": null,
+  "budget": {
+    "scope": "gemini-live-fix-2026-11-12",
+    "used": 30,
+    "limit": 50,
+    "remaining": 20
+  },
+  "mints": 2,
+  "evidencePhase": "before-design",
+  "emulation": {
+    "engine": "Chromium",
+    "device": "iphone",
+    "viewport": {
+      "width": 375,
+      "height": 812
+    },
+    "touch": true,
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+    "physicalPhone": false,
+    "microphone": "committed WAV fake device; permission automatically granted",
+    "install": "manual app instructions; browser install sheet not exercised"
+  },
+  "screenshots": [
+    "01-open",
+    "02-install-instructions",
+    "03-install-dismissed",
+    "04-passcode-empty",
+    "05-consent",
+    "06-microphone-simulated",
+    "07-listening",
+    "08-translation",
+    "09-paused",
+    "10-resumed",
+    "11-ended"
+  ],
+  "pauseCleanup": {
+    "sockets": 2,
+    "closedSockets": 2,
+    "tracks": 1,
+    "endedTracks": 1,
+    "pendingMicrophones": 0
+  },
+  "endCleanup": {
+    "sockets": 4,
+    "closedSockets": 4,
+    "tracks": 2,
+    "endedTracks": 2,
+    "pendingMicrophones": 0
+  },
+  "evidence": {
+    "sourceCaption": true,
+    "translatedCaption": true,
+    "nonSilentGatedPlayback": true,
+    "inputFrames": 12,
+    "micRequests": 2,
+    "sourceCaptionMs": 1889,
+    "translatedCaptionMs": 2173,
+    "playbackMs": 2122
+  }
+}

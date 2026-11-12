@@ -1,14 +1,17 @@
 import { expect, test, type Page } from './browser-fixtures';
 import { installFixture, startEnglish, hold, ready, tone } from './conversation-fixture';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { captureCoverage, instrumentCaptureWorklet, type CaptureBoundary } from './capture-probe';
 
-
+// Chromium worklet loads bypass Playwright routing. Only this measurement spec
+// permits its test-only Blob wrapper; separate CSP suites keep real policy.
+test.use({ bypassCSP: true });
 
 type PressMeasurement = { at: number; trackMs?: number; workletMs?: number; sameEvent?: boolean };
 type MotionProbe = {
   presses: PressMeasurement[];
   packets: { generation: number; samples: number; rate: number; at: number }[];
-  captures: { generation: number; start: number; end?: number }[];
+  captures: { generation: number; start: number; flushRequested?: number; flushReceived?: number; boundary?: CaptureBoundary; deliveredSamples?: number; end?: number }[];
   playback: { when: number; duration: number; now: number; turn: number }[];
   rafCosts: number[];
   rafIntervals: number[];
@@ -20,8 +23,15 @@ type MotionProbe = {
 declare global { interface Window { __aloMotionProbe: MotionProbe } }
 
 async function instrument(page: Page, suppressMeter = false) {
+  const worklet = instrumentCaptureWorklet(await readFile('public/capture-worklet.js', 'utf8'));
   // Observe timing, sample counts and AudioContext clock only; never retain PCM.
-  await page.addInitScript(suppressMeter => {
+  await page.addInitScript(({ suppressMeter, worklet }) => {
+    const addModule = Worklet.prototype.addModule;
+    Worklet.prototype.addModule = function (url, options) {
+      if (new URL(String(url), location.href).pathname !== '/capture-worklet.js') return addModule.call(this, url, options);
+      const blobUrl = URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' }));
+      return addModule.call(this, blobUrl, options).finally(() => URL.revokeObjectURL(blobUrl));
+    };
     const probe: MotionProbe = { presses: [], packets: [], captures: [], playback: [], rafCosts: [], rafIntervals: [], suppressedRaf: 0, transitions: 0, feedback: [], pointerTargets: [] };
     window.__aloMotionProbe = probe;
     let pressEvent: Event | undefined;
@@ -62,10 +72,14 @@ async function instrument(page: Page, suppressMeter = false) {
         super(context, name, options);
         if (name !== 'alo-capture') return;
         const send = this.port.postMessage.bind(this.port);
-        this.port.postMessage = (message: { enabled?: boolean; generation?: number }) => {
+        this.port.postMessage = (message: { enabled?: boolean; generation?: number; flush?: boolean }) => {
           const last = probe.presses.at(-1);
           if (message.enabled && last && last.workletMs === undefined) last.workletMs = performance.now() - last.at;
           if (message.enabled) probe.captures.push({ generation: message.generation!, start: context.currentTime });
+          else if (message.flush) {
+            const capture = probe.captures.find(capture => capture.generation === message.generation);
+            if (capture) capture.flushRequested = context.currentTime;
+          }
           else if (message.enabled === false) {
             const capture = probe.captures.at(-1);
             if (capture && capture.end === undefined) capture.end = context.currentTime;
@@ -74,6 +88,16 @@ async function instrument(page: Page, suppressMeter = false) {
         };
         this.port.addEventListener('message', event => {
           if (event.data.samples) probe.packets.push({ generation: event.data.generation, samples: event.data.samples.length, rate: event.data.sampleRate, at: performance.now() });
+          if (event.data.flushed) {
+            const capture = probe.captures.find(capture => capture.generation === event.data.generation);
+            if (capture) {
+              capture.flushReceived = context.currentTime;
+              capture.boundary = event.data.captureProbe;
+              // Same port ordering guarantees all packets through flush have
+              // arrived. Do not include later, gated/discarded render samples.
+              capture.deliveredSamples = probe.packets.filter(packet => packet.generation === capture.generation).reduce((sum, packet) => sum + packet.samples, 0);
+            }
+          }
         });
         this.port.start();
       }
@@ -111,7 +135,7 @@ async function instrument(page: Page, suppressMeter = false) {
       raf(beat);
     };
     raf(beat);
-  }, suppressMeter);
+  }, { suppressMeter, worklet });
 }
 
 function summarize(probe: MotionProbe) {
@@ -121,8 +145,9 @@ function summarize(probe: MotionProbe) {
     presses: probe.presses,
     packetCount: probe.packets.length,
     captures: probe.captures.filter(capture => capture.end !== undefined).map(capture => {
-      const samplesSeconds = probe.packets.filter(packet => packet.generation === capture.generation).reduce((sum, packet) => sum + packet.samples / packet.rate, 0);
-      return { clockSeconds: capture.end! - capture.start, samplesSeconds, uncoveredClockMs: Math.max(0, capture.end! - capture.start - samplesSeconds) * 1000 };
+      if (!capture.boundary || capture.deliveredSamples === undefined) throw new Error('Capture probe is missing its flushed render boundary');
+      const coverage = captureCoverage(capture.boundary, capture.deliveredSamples);
+      return { ...coverage, mainThreadClockSeconds: capture.end! - capture.start, mainThreadUncoveredMs: Math.max(0, capture.end! - capture.start - coverage.samplesSeconds) * 1000, flushRequestedSeconds: (capture.flushRequested ?? capture.end!) - capture.start, flushAckMs: ((capture.flushReceived ?? capture.end!) - (capture.flushRequested ?? capture.end!)) * 1000, disableAfterAckMs: (capture.end! - (capture.flushReceived ?? capture.end!)) * 1000 };
     }),
     sampleSeconds: probe.packets.reduce((sum, packet) => sum + packet.samples / packet.rate, 0),
     playbackBuffers: probe.playback.length,
@@ -159,9 +184,15 @@ test('motion baseline records native capture and worklet continuity', async ({ p
   const fixture = await installFixture(page);
   await startEnglish(page);
   const result = await measureTurns(page, fixture);
+  await test.info().attach('motion-timing', { body: JSON.stringify(result, null, 2), contentType: 'application/json' });
   expect(result.presses).toHaveLength(5);
   expect(result.presses.every(press => press.sameEvent && press.trackMs! < 16.7 && press.workletMs! < 16.7)).toBe(true);
   expect(result.captures.every(capture => capture.uncoveredClockMs < 10)).toBe(true);
+  for (const capture of result.captures) {
+    expect(capture.capturedSamples).toBeGreaterThan(0);
+    expect(capture.deliveredSamples).toBe(capture.capturedSamples);
+    expect(capture.missingRenderSamples).toBe(0);
+  }
   expect(result.playbackBuffers).toBe(25);
   expect(result.latePlaybackStarts).toBe(0);
   expect(blockedNetwork).toEqual([]);
@@ -175,6 +206,7 @@ for (const enabled of [false, true]) test(`motion capture and audio continuity w
   const fixture = await installFixture(page);
   await startEnglish(page);
   const result = await measureTurns(page, fixture);
+  await test.info().attach('motion-timing', { body: JSON.stringify(result, null, 2), contentType: 'application/json' });
   const baseline = JSON.parse(await readFile('docs/qa/motion/baseline.json', 'utf8')) as { presses: PressMeasurement[] };
   const baselineMax = Math.max(...baseline.presses.map(press => press.workletMs!));
   expect(result.presses).toHaveLength(5);
@@ -187,6 +219,11 @@ for (const enabled of [false, true]) test(`motion capture and audio continuity w
   }
   expect(result.captures).toHaveLength(5);
   expect(result.captures.every(capture => capture.uncoveredClockMs < 10)).toBe(true);
+  for (const capture of result.captures) {
+    expect(capture.capturedSamples).toBeGreaterThan(0);
+    expect(capture.deliveredSamples).toBe(capture.capturedSamples);
+    expect(capture.missingRenderSamples).toBe(0);
+  }
   expect(result.playbackBuffers).toBe(25);
   expect(result.playbackGapMs).toBeLessThan(0.001);
   expect(result.latePlaybackStarts).toBe(0);

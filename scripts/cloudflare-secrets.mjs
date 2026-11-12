@@ -19,9 +19,15 @@ export function uploadSecrets(args, { env = process.env, read = readFileSync, ru
     const cli = join(dirname(require.resolve('wrangler/package.json')),'bin/wrangler.js');
     const options = { cwd: root, env: { ...buildEnvironment(env), WRANGLER_LOG: 'error', WRANGLER_LOG_SANITIZE: 'true' }, encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 };
     // Check existence before reading any local key; never create a draft Worker.
-    const existing = run(process.execPath,[cli,'deployments','list','--name',target,'--json'],options);
+    // Wrangler's error-only level also suppresses --json. Capture this read-only
+    // response at log level; disk logging stays disabled and nothing is echoed.
+    const existing = run(process.execPath,[cli,'deployments','list','--name',target,'--json'],{
+      ...options, env: { ...options.env, WRANGLER_LOG: 'log' },
+    });
     if (existing.status !== 0) return 'Existing Worker could not be verified; nothing uploaded.';
-    const deployments = JSON.parse(existing.stdout);
+    let deployments;
+    try { deployments = JSON.parse(existing.stdout); }
+    catch { return 'Existing Worker response could not be verified; nothing uploaded.'; }
     if (!Array.isArray(deployments) || deployments.length === 0) return 'Deploy the authorized Worker before uploading secrets.';
     const local = parseEnv(read(join(root,'.env.local'),'utf8'));
     const key = local.GEMINI_API_KEY?.trim(), passcode = local.TESTER_PASSCODE?.trim();

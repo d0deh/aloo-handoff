@@ -1,8 +1,9 @@
 import {defineConfig} from '@playwright/test';
 if(process.env.ALO_LIVE_BROWSER!=='1'||process.env.CI)throw new Error('Use the explicit live browser launcher outside CI.');
 const baseURL=process.env.ALO_LIVE_URL??'http://localhost:3100';
+if(process.env.ALO_LIVE_EVIDENCE&&!['before-design','after-design'].includes(process.env.ALO_LIVE_EVIDENCE))throw new Error('live_browser_invalid_evidence');
 export default defineConfig({
-  testDir:'./tests/live',testMatch:'**/*.live.ts',fullyParallel:false,workers:1,retries:0,maxFailures:1,timeout:90000,
+  testDir:'./tests/live',testMatch:'**/*.live.ts',fullyParallel:false,workers:1,retries:0,maxFailures:1,timeout:120000,
   reporter:'./tests/live/safe-reporter.ts',outputDir:'./test-results/live-private',
   use:{baseURL,trace:'off',video:'off',screenshot:'off'},
   webServer:baseURL==='http://localhost:3100'?{

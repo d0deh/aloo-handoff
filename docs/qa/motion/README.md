@@ -22,6 +22,14 @@ Each sample contains five turns, with a real browser AudioWorklet receiving a co
 
 *Floating-point residue below one trillionth of a millisecond is rounded to zero. Packet counts differ because the measured capture intervals differ; the sample duration matches each interval. This demonstrates no observed missing delivered audio in these samples, not a hardware/acoustic guarantee or a claim of constant 60 FPS. The regression threshold is under 10 ms, smaller than a 100 ms worklet packet. Capture must remain in the same event; timing assertions allow 1 ms of measurement noise above the original maximum.
 
+### Flush-boundary correction, 13 November 2026
+
+The archived measurements above remain unchanged. A later deployment-gate run exposed a flaw in the original probe: it ended the AudioContext interval when the main thread sent disable, after the worklet's flush acknowledgement arrived. [The failed timing receipt](flush-probe-before.json) shows an apparent 10.6667 ms loss exactly matching that acknowledgement delay; the returned samples already covered the 1.28-second interval through the flush request.
+
+The corrected test-only probe snapshots `currentFrame` endpoints and processed input counts on the render thread at flush, then compares them with all packets received before that same acknowledgement. It retains the main-thread interval separately as diagnostic data. The under-10-ms threshold is unchanged; exact delivered/captured sample equality and zero missing render samples are additionally required. A regression using the actual production worklet proves that 40 ms acknowledgement delay is excluded while a removed 100 ms packet, skipped render quantum and missing microphone input remain detectable.
+
+Both meter-on/off checks passed after correction: ten turns had zero uncovered render-clock duration and exact sample equality; each case scheduled 25 playback buffers without a gap or late start. One passing off-case still had the old 10.6667 ms main-thread discrepancy, confirming the distinct boundaries. Chromium worklet module requests bypass test routing, so only `motion.spec.ts` permits a test-only Blob wrapper through scoped CSP bypass. Separate security/browser/public-header checks continue to verify the real CSP. No production audio code, provider behavior, historical receipt or threshold changed; the probe retains numeric metadata only.
+
 ## Behavioral checks
 
 - Real microphone amplitude changes drive the speaking panel; translated PCM drives the opposite panel. Silence, mute and pause clear the appropriate level.

@@ -8,23 +8,32 @@ import type {Reporter,TestCase,TestResult} from '@playwright/test/reporter';
 import SafeReporter from './live/safe-reporter';
 import {liveBrowserOptions} from '../scripts/live-browser.mjs';
 import {prepareMicrophone} from '../scripts/live-browser-input.mjs';
+import {installLiveProbe,nativeCleanupComplete,safeScreenshot} from './live/browser-evidence';
 
-afterEach(()=>vi.restoreAllMocks());
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function isolated(args:string[],ci='',envFailure='env_file_forbidden'){
   const preload=`data:text/javascript,${encodeURIComponent(`import process from 'node:process';import {syncBuiltinESMExports} from 'node:module';import {Socket} from 'node:net';process.loadEnvFile=()=>{throw new Error(${JSON.stringify(envFailure)})};syncBuiltinESMExports();globalThis.fetch=()=>{throw new Error('network_forbidden')};Socket.prototype.connect=function(){throw new Error('network_forbidden')};`)}`;
-  return spawnSync(process.execPath,['--import',preload,...args],{encoding:'utf8',timeout:15000,maxBuffer:2_000_000,env:{...process.env,CI:ci,ALO_LIVE_BROWSER:'',ALO_LIVE_URL:'',ALO_LIVE_CASE:''}});
+  return spawnSync(process.execPath,['--import',preload,...args],{encoding:'utf8',timeout:15000,maxBuffer:2_000_000,env:{...process.env,CI:ci,ALO_LIVE_BROWSER:'',ALO_LIVE_URL:'',ALO_LIVE_CASE:'',ALO_LIVE_EVIDENCE:''}});
 }
 
 describe('explicit live browser boundary',()=>{
   it('imports without execution and requires live consent outside CI',()=>{
     expect(()=>liveBrowserOptions([],undefined)).toThrow('requires_explicit');
     expect(()=>liveBrowserOptions(['--live'],'true')).toThrow('forbidden_in_ci');
-    expect(liveBrowserOptions(['--live'],undefined)).toEqual({baseURL:'http://localhost:3100',only:''});
+    expect(liveBrowserOptions(['--live'],undefined)).toEqual({baseURL:'http://localhost:3100',only:'',evidence:''});
   });
   it('rejects credentials and non-origin URLs and unknown cases',()=>{
     for(const url of ['http://example.com','https://user:secret@example.com','https://example.com/path','https://example.com/?key=value'])expect(()=>liveBrowserOptions(['--live','--url',url],undefined)).toThrow();
     expect(()=>liveBrowserOptions(['--live','--case','anything'],undefined)).toThrow('invalid_case');
-    expect(liveBrowserOptions(['--live','--url','https://alo.example.com','--case','ar-en-hold'],undefined)).toEqual({baseURL:'https://alo.example.com',only:'ar-en-hold'});
+    expect(liveBrowserOptions(['--live','--url','https://alo.example.com','--case','ar-en-hold'],undefined)).toEqual({baseURL:'https://alo.example.com',only:'ar-en-hold',evidence:''});
+  });
+  it('requires an explicit evidence phase for phone cases and rejects unsafe evidence names',()=>{
+    for(const name of ['en-ar-iphone','ar-en-android']){
+      expect(()=>liveBrowserOptions(['--live','--case',name],undefined)).toThrow('evidence_required');
+      for(const evidence of ['before-design','after-design'])expect(liveBrowserOptions(['--live','--case',name,'--evidence',evidence],undefined)).toMatchObject({only:name,evidence});
+    }
+    for(const evidence of ['../private','latest','',undefined])expect(()=>liveBrowserOptions(['--live','--evidence',evidence as string],undefined)).toThrow('invalid_evidence');
+    expect(()=>liveBrowserOptions(['--live','--evidence','before-design','--evidence','after-design'],undefined)).toThrow('invalid_argument');
   });
   it('imports inertly in a real process that forbids environment-file reads and networking',()=>{
     const launcher=pathToFileURL(resolve('scripts/live-browser.mjs')).href;
@@ -70,5 +79,50 @@ describe('explicit live browser boundary',()=>{
       expect(wav.subarray(offset+original.length).every(value=>value===0)).toBe(true);
       expect(wav.readUInt32LE(40)).toBe(wav.length-44);
     }finally{rmSync(dir,{recursive:true});}
+  });
+});
+
+describe('native phone cleanup and safe evidence',()=>{
+  it('requires CLOSED native sockets, ended tracks and no pending permission before a second batch',async()=>{
+    class Socket {static CLOSED=3;readyState=1;}
+    class Worklet {port={addEventListener:vi.fn(),start:vi.fn()};}
+    let grant!:(stream:{getAudioTracks:()=>{readyState:string}[]})=>void;
+    const microphone=vi.fn(()=>new Promise<{getAudioTracks:()=>{readyState:string}[]}>(resolve=>{grant=resolve;}));
+    const addEventListener=vi.fn();
+    vi.stubGlobal('window',{WebSocket:Socket,AudioWorkletNode:Worklet,addEventListener});
+    vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:microphone}});
+    vi.stubGlobal('document',{querySelector:()=>null,querySelectorAll:()=>[]});
+    vi.stubGlobal('requestAnimationFrame',vi.fn());
+    installLiveProbe({manualInstall:true});
+    expect(addEventListener).toHaveBeenCalledWith('beforeinstallprompt',expect.any(Function),{capture:true});
+    const permission=navigator.mediaDevices.getUserMedia({audio:true});
+    const first=new window.WebSocket('wss://fixture.invalid') as unknown as Socket;
+    const second=new window.WebSocket('wss://fixture.invalid') as unknown as Socket;
+    expect(window.__aloLiveCleanup()).toEqual({sockets:2,closedSockets:0,tracks:0,endedTracks:0,pendingMicrophones:1});
+    const track={readyState:'live'};grant({getAudioTracks:()=>[track]});await permission;
+    first.readyState=3;second.readyState=2;track.readyState='ended';
+    expect(nativeCleanupComplete(window.__aloLiveCleanup())).toBe(false); // CLOSING is insufficient.
+    second.readyState=3;expect(nativeCleanupComplete(window.__aloLiveCleanup())).toBe(true);
+    const nextPermission=navigator.mediaDevices.getUserMedia({audio:true});
+    expect(nativeCleanupComplete(window.__aloLiveCleanup())).toBe(false);
+    const nextTrack={readyState:'live'};grant({getAudioTracks:()=>[nextTrack]});await nextPermission;
+    expect(nativeCleanupComplete(window.__aloLiveCleanup())).toBe(false);
+    const third=new window.WebSocket('wss://fixture.invalid') as unknown as Socket;
+    const fourth=new window.WebSocket('wss://fixture.invalid') as unknown as Socket;
+    third.readyState=3;fourth.readyState=3;nextTrack.readyState='ended';
+    expect(nativeCleanupComplete(window.__aloLiveCleanup(),4,2)).toBe(true);
+    expect(window.__aloLive.micRequests).toBe(2);
+  });
+  it('does not treat an empty probe as evidence of native shutdown',()=>{
+    expect(nativeCleanupComplete({sockets:0,closedSockets:0,tracks:0,endedTracks:0,pendingMicrophones:0})).toBe(false);
+  });
+  it('refuses screenshots with even a masked passcode value and captures only empty fields',async()=>{
+    let value='fixture-private-passcode';
+    const screenshot=vi.fn(async()=>Buffer.alloc(0));
+    const page={locator:vi.fn(()=>({evaluateAll:async(check:(elements:{value:string}[])=>boolean)=>check([{value}])})),screenshot};
+    await expect(safeScreenshot(page as unknown as Parameters<typeof safeScreenshot>[0],'fixture.png')).rejects.toThrow('filled_passcode_screenshot_forbidden');
+    expect(screenshot).not.toHaveBeenCalled();
+    value='';await safeScreenshot(page as unknown as Parameters<typeof safeScreenshot>[0],'fixture.png',false);
+    expect(screenshot).toHaveBeenCalledWith({path:'fixture.png',fullPage:false,animations:'disabled',caret:'hide'});
   });
 });
