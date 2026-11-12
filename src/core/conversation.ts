@@ -74,6 +74,7 @@ export class ConversationController {
   private frameHistory: AudioFrame[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
   private safetyTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private initialized = false;
   private initialization: Promise<void> | null = null;
   private lastReplay: { frames: AudioFrame[]; side: Side } | null = null;
@@ -89,7 +90,15 @@ export class ConversationController {
   }
   getSnapshot = () => this.state;
   subscribe = (callback: (state: ConversationState) => void) => { this.listeners.add(callback); return () => { this.listeners.delete(callback); }; };
-  private update(patch: Partial<ConversationState>) { this.state = {...this.state, ...patch}; for (const callback of this.listeners) callback(this.state); }
+  private update(patch: Partial<ConversationState>) {
+    const previous = this.state.phase;
+    this.state = {...this.state, ...patch};
+    if (patch.phase && (previous !== patch.phase || !this.idleTimer)) {
+      if (this.idleTimer) clearTimeout(this.idleTimer);
+      this.idleTimer = patch.phase === 'ready' ? setTimeout(() => { if (this.state.phase === 'ready' && !this.turn) this.pause(); }, 180000) : null;
+    }
+    for (const callback of this.listeners) callback(this.state);
+  }
   private capture(enabled: boolean) { this.options.audio.setCapture(enabled); if (this.state.micLive !== enabled) this.update({micLive:enabled}); }
   private clearTimers() { if (this.timer) clearTimeout(this.timer); if (this.safetyTimer) clearTimeout(this.safetyTimer); this.timer = this.safetyTimer = null; }
 

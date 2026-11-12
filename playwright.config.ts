@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: '**/e2e.spec.ts',
+  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 40_000,
@@ -21,9 +21,10 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm run dev',
+    command: 'npm start',
+    env: { TESTER_PASSCODE: 'local-e2e-passcode', OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
     url: 'http://localhost:3000',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

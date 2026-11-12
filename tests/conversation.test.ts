@@ -53,6 +53,19 @@ beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
 
 describe('half-duplex hold conversation',()=>{
+  it('closes idle sessions after three minutes and resumes only on user action',async()=>{
+    const {controller,sessions,getCredentials,audio}=make();await controller.start();
+    await vi.advanceTimersByTimeAsync(179999);expect(controller.getSnapshot().phase).toBe('ready');
+    await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('paused');
+    expect(sessions.a[0].stop).toHaveBeenCalledOnce();expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(audio.capture).toBe(false);
+    await vi.advanceTimersByTimeAsync(180000);expect(getCredentials).toHaveBeenCalledTimes(1);
+    await controller.resume();expect(getCredentials).toHaveBeenCalledTimes(2);controller.end();
+  });
+  it('cancels the idle countdown when a turn begins and clears it on End',async()=>{
+    const {controller}=make();await controller.start();await vi.advanceTimersByTimeAsync(179000);
+    controller.hold('a');await vi.advanceTimersByTimeAsync(1001);expect(controller.getSnapshot().phase).toBe('listening');
+    controller.end();await vi.advanceTimersByTimeAsync(180000);expect(controller.getSnapshot().phase).toBe('ended');
+  });
   it('creates exactly two directions, keeps idle mic off, and routes only the held side',async()=>{
     const {controller,audio,sessions}=make();await controller.start();
     expect(sessions.a).toHaveLength(1);expect(sessions.b).toHaveLength(1);expect(audio.capture).toBe(false);

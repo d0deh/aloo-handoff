@@ -24,6 +24,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
   private destination?: MediaStreamAudioDestinationNode;
   private remoteNodes: AudioNode[] = [];
   private remoteStreams: MediaStream[] = [];
+  private remotePlayers: HTMLAudioElement[] = [];
   private abort?: AbortController;
   private cancelConnect?: () => void;
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -79,6 +80,13 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
         if (!current()) { track.stop(); return; }
         const stream = streams[0] ?? new MediaStream([track]);
         this.remoteStreams.push(stream);
+        // Chromium activates remote WebRTC audio for Web Audio only when a
+        // media element consumes the stream. Never play this element audibly.
+        const player = new Audio();
+        player.muted = true;
+        player.srcObject = stream;
+        this.remotePlayers.push(player);
+        void player.play().catch(() => fail('audio_playback_blocked'));
         const remote = this.context.createMediaStreamSource(stream);
         const capture = new AudioWorkletNode(this.context, 'tarjimak-openai-capture', {
           numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1,
@@ -216,6 +224,11 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
       node.disconnect();
     }
     this.remoteNodes = [];
+    for (const player of this.remotePlayers) {
+      player.pause();
+      player.srcObject = null;
+    }
+    this.remotePlayers = [];
     for (const stream of this.remoteStreams) for (const track of stream.getTracks()) track.stop();
     this.remoteStreams = [];
     if (this.destination) {

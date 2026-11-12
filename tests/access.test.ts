@@ -1,0 +1,86 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitMint, rateStore, signAccess, validAccess } from '../src/server/access';
+import { POST as access } from '../src/app/api/access/route';
+import { POST as session } from '../src/app/api/session/route';
+import { checkRequest } from '../src/server/http';
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+const request = (path: string, body: unknown, cookie?: string) => new NextRequest(`https://test.example/api/${path}`, { method: 'POST', headers: { origin: 'https://test.example', 'content-type': 'application/json', ...(cookie ? { cookie: `${ACCESS_COOKIE}=${cookie}` } : {}) }, body: JSON.stringify(body) });
+const pair = { provider: 'gemini', a: 'ar', b: 'en' };
+describe('tester gate', () => {
+  it('accepts the browser-facing Host when Next exposes the bind address', () => {
+    const req = new NextRequest('http://0.0.0.0:3000/api/access', { headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' } });
+    expect(() => checkRequest(req)).not.toThrow();
+    req.headers.set('origin', 'https://attacker.example'); expect(() => checkRequest(req)).toThrow('invalid_origin');
+  });
+  it('refuses production mints without configuration or a valid signed cookie before any provider call', async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('TESTER_PASSCODE', ''); vi.stubEnv('GEMINI_API_KEY', 'fixture-key');
+    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
+    expect((await session(request('session', pair))).status).toBe(503);
+    vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
+    expect((await session(request('session', pair))).status).toBe(401);
+    expect((await session(request('session', pair, 'forged'))).status).toBe(401);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('rejects changed, expired, future and rotated-passcode cookies', () => {
+    const now = 1000000; const signed = signAccess('pass', now);
+    expect(validAccess(signed, 'pass', now)).toBe(true);
+    expect(validAccess(`${signed}x`, 'pass', now)).toBe(false);
+    expect(validAccess(signed, 'changed', now)).toBe(false);
+    expect(validAccess(signed, 'pass', now + ACCESS_SECONDS * 1000)).toBe(false);
+    expect(validAccess(signAccess('pass', now + 100000), 'pass', now)).toBe(false);
+    expect(equalSecret('short', 'different-length')).toBe(false);
+  });
+  it('exchanges a passcode for an HttpOnly Secure Strict cookie and rate limits guesses', async () => {
+    vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
+    const response = await access(request('access', { passcode: 'fixture-pass' }));
+    expect(response.status).toBe(200);
+    const cookie = response.headers.get('set-cookie')!;
+    expect(cookie).toContain('HttpOnly'); expect(cookie).toContain('Secure'); expect(cookie).toContain('SameSite=strict');
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    for (let i = 0; i < 5; i++) expect((await access(request('access', { passcode: 'wrong' }))).status).toBe(401);
+    const limited = await access(request('access', { passcode: 'fixture-pass' }));
+    expect(limited.status).toBe(429); expect(limited.headers.get('retry-after')).toBe('600');
+  });
+});
+describe('mint limits', () => {
+  it('atomically allows six credential mints per IP and resets after ten minutes', async () => {
+    let now = 0; const store = new MemoryRateLimitStore(() => now);
+    const attempts = await Promise.all(Array.from({ length: 10 }, () => store.take('same-ip', 6, 600, 2)));
+    expect(attempts.filter(Boolean)).toHaveLength(3);
+    now = 600000; expect(await store.take('same-ip', 6, 600, 2)).toBe(true);
+  });
+  it('returns 429 for per-IP and 503 for global daily budget before minting', async () => {
+    const req = request('session', pair); const store = new MemoryRateLimitStore();
+    for (let i = 0; i < 3; i++) await limitMint(req, store);
+    await expect(limitMint(req, store)).rejects.toMatchObject({ status: 429 });
+    vi.stubEnv('DAILY_SESSION_BUDGET', '2');
+    const dailyStore = new MemoryRateLimitStore();
+    await limitMint(req, dailyStore);
+    await expect(limitMint(req, dailyStore)).rejects.toMatchObject({ status: 503, code: 'daily_budget_exhausted' });
+    vi.stubEnv('DAILY_SESSION_BUDGET', 'NaN');
+    await expect(limitMint(req, new MemoryRateLimitStore())).rejects.toMatchObject({ status: 503 });
+  });
+  it('does not trust spoofable forwarding headers outside Vercel', () => {
+    vi.stubEnv('VERCEL', '');
+    const a = request('session', pair); const b = request('session', pair);
+    b.headers.set('x-forwarded-for', '123.4.5.6');
+    expect(clientKey(a)).toBe(clientKey(b));
+  });
+  it('uses an atomic Redis EVAL with expiry and fails closed on a store outage', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: 1 })));
+    const store = new RedisRateLimitStore('https://fixture.upstash.io', 'fixture-token', fetcher);
+    expect(await store.take('mint:hash', 6, 600, 2)).toBe(true);
+    const payload = JSON.parse(fetcher.mock.calls[0][1].body);
+    expect(payload[0]).toBe('EVAL'); expect(payload[1]).toContain('EXPIRE'); expect(payload.slice(2)).toEqual([1, 'tarjimak:mint:hash', 2, 6, 600]);
+    fetcher.mockResolvedValue(new Response(JSON.stringify({ result: 0 })));
+    expect(await store.take('mint:hash', 6, 600, 2)).toBe(false);
+    fetcher.mockRejectedValue(new Error('private upstream details'));
+    await expect(store.take('mint:hash', 6, 600, 2)).rejects.toMatchObject({ code: 'rate_store_unavailable', status: 503 });
+  });
+  it('selects Redis only with both configured values', () => {
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fixture.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+    expect(rateStore()).toBeInstanceOf(MemoryRateLimitStore);
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'fixture-token'); expect(rateStore()).toBeInstanceOf(RedisRateLimitStore);
+  });
+});

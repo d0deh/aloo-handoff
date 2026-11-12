@@ -1,0 +1,82 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import type { NextRequest } from 'next/server';
+import { SessionError } from './session';
+
+export const ACCESS_COOKIE = '__Host-tarjimak-access';
+export const ACCESS_SECONDS = 8 * 60 * 60;
+const digest = (value: string) => createHash('sha256').update(value).digest();
+export function equalSecret(a: string, b: string) { return timingSafeEqual(digest(a), digest(b)); }
+const signature = (payload: string, passcode: string) => createHmac('sha256', passcode).update(`tarjimak-access:${payload}`).digest('base64url');
+export function signAccess(passcode: string, now = Date.now()) {
+  const payload = String(Math.floor(now / 1000) + ACCESS_SECONDS);
+  return `${payload}.${signature(payload, passcode)}`;
+}
+export function validAccess(value: string | undefined, passcode: string, now = Date.now()) {
+  if (!value || value.length > 100) return false;
+  const [expires, mac, extra] = value.split('.');
+  const time = Number(expires);
+  return !extra && !!mac && /^\d+$/.test(expires) && time > now / 1000 && time <= now / 1000 + ACCESS_SECONDS && equalSecret(mac, signature(expires, passcode));
+}
+export function requireAccess(request: NextRequest) {
+  const passcode = process.env.TESTER_PASSCODE;
+  if (!passcode) {
+    if (process.env.NODE_ENV === 'production') throw new SessionError('tester_not_configured', 503);
+    return;
+  }
+  if (!validAccess(request.cookies.get(ACCESS_COOKIE)?.value, passcode)) throw new SessionError('tester_access_required', 401);
+}
+/** Only trust the IP header overwritten by our known deployment proxy. */
+export function clientKey(request: NextRequest) {
+  const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for') : null;
+  return digest(ip?.split(',')[0].trim() || 'local-or-untrusted-proxy').toString('hex');
+}
+export interface RateLimitStore { take(key: string, limit: number, seconds: number, amount?: number): Promise<boolean> }
+export class MemoryRateLimitStore implements RateLimitStore {
+  private buckets = new Map<string, { count: number; expires: number }>();
+  constructor(private readonly now = Date.now) {}
+  async take(key: string, limit: number, seconds: number, amount = 1) {
+    const now = this.now();
+    for (const [key, bucket] of this.buckets) if (bucket.expires <= now) this.buckets.delete(key);
+    let bucket = this.buckets.get(key);
+    if (!bucket) {
+      if (this.buckets.size >= 10000) throw new SessionError('rate_store_unavailable', 503);
+      bucket = { count: 0, expires: now + seconds * 1000 }; this.buckets.set(key, bucket);
+    }
+    if (bucket.count + amount > limit) return false;
+    bucket.count += amount; return true;
+  }
+}
+const takeScript = `local n=tonumber(redis.call('GET',KEYS[1]) or '0')
+if n+tonumber(ARGV[1])>tonumber(ARGV[2]) then return 0 end
+local v=redis.call('INCRBY',KEYS[1],ARGV[1])
+if v==tonumber(ARGV[1]) then redis.call('EXPIRE',KEYS[1],ARGV[3]) end
+return 1`;
+export class RedisRateLimitStore implements RateLimitStore {
+  constructor(private readonly url: string, private readonly token: string, private readonly fetcher = fetch) {}
+  async take(key: string, limit: number, seconds: number, amount = 1) {
+    try {
+      const response = await this.fetcher(this.url, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['EVAL', takeScript, 1, `tarjimak:${key}`, amount, limit, seconds]), cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw new Error();
+      const body = await response.json();
+      if (body.error || (body.result !== 0 && body.result !== 1)) throw new Error();
+      return body.result === 1;
+    } catch { throw new SessionError('rate_store_unavailable', 503); }
+  }
+}
+const memory = new MemoryRateLimitStore();
+export function rateStore(): RateLimitStore {
+  const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } = process.env;
+  return url && token ? new RedisRateLimitStore(url, token) : memory;
+}
+export async function limitAccess(request: NextRequest, store = rateStore()) {
+  if (!await store.take(`access:${clientKey(request)}`, 6, 600)) throw new SessionError('rate_limited', 429);
+}
+export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now()) {
+  // Each conversation mints two provider credentials, so count two units.
+  if (!await store.take(`mint:${clientKey(request)}`, 6, 600, 2)) throw new SessionError('rate_limited', 429);
+  const budget = Number(process.env.DAILY_SESSION_BUDGET ?? '300');
+  if (!Number.isSafeInteger(budget) || budget < 0) throw new SessionError('budget_not_configured', 503);
+  const day = new Date(now).toISOString().slice(0, 10);
+  const seconds = Math.ceil((Date.parse(`${day}T00:00:00Z`) + 86400000 - now) / 1000);
+  if (!await store.take(`daily:${day}`, budget, seconds, 2)) throw new SessionError('daily_budget_exhausted', 503);
+}

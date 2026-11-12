@@ -12,6 +12,7 @@ import { BrowserAudio } from '@/browser/audio';
 import { ConversationController } from '@/core/conversation';
 import { MAX_METRICS, METRICS_STORAGE_KEY, parseMetrics } from '@/core/metrics';
 import { Icon } from './ui';
+import { AccessForm } from './access-form';
 import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
 
 type Locale = 'ar'|'en';
@@ -36,11 +37,18 @@ export default function Home(){
   const [consent,setConsent]=useState(false);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [homeError,setHomeError]=useState<string>();
+  const [access,setAccess]=useState<'loading'|'allowed'|'required'>('loading');
+  const [accessForm,setAccessForm]=useState(false);
   const controller=useRef<ConversationController|null>(null);
   const starting=useRef(false);
   const sessionId=useRef(0);
   const wake=useRef<WakeLockSentinel|null>(null);
   const t=copy[locale];
+  useEffect(()=>{
+    const abort=new AbortController();
+    fetch('/api/access',{signal:abort.signal}).then(async response=>{const data=await response.json();setAccess(response.ok&&data.access?'allowed':'required');}).catch(()=>{if(!abort.signal.aborted)setAccess('required');});
+    return()=>abort.abort();
+  },[]);
   useEffect(()=>{
     try{
       // Browser-only preferences are hydrated after the server-rendered defaults.
@@ -88,7 +96,7 @@ export default function Home(){
       if(sessionId.current===id){controller.current?.end();controller.current=null;setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{starting.current=false;}
   }
-  function start(){try{if(localStorage.getItem('tarjimak.consent.v1')==='yes'){void begin();return;}}catch{}setConsent(true);}
+  function start(){if(access!=='allowed'){setAccessForm(true);return;}try{if(localStorage.getItem('tarjimak.consent.v1')==='yes'){void begin();return;}}catch{}setConsent(true);}
   function end(){++sessionId.current;controller.current?.end();controller.current=null;setSnapshot(null);void wake.current?.release();wake.current=null;starting.current=false;}
   function resume(){void controller.current?.resume();void lockScreen();}
   const active=snapshot&&snapshot.phase!=='ended';
@@ -134,6 +142,7 @@ export default function Home(){
       {panel('a')}
     </main>;
   }
+  if(accessForm)return <main className="home"><AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={()=>setAccessForm(false)}/></main>;
   return <main className="home">
     <header className="home-header" inert={consent}><Link href="/" className="brand" aria-label={APP_NAME_EN}><Icon name="mark"/><span>{t.name}</span></Link><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
     <div className="home-content" inert={consent}>
@@ -146,7 +155,7 @@ export default function Home(){
       </div>
       <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(m=><button key={m} type="button" aria-pressed={settings.mode===m} onClick={()=>setSettings({...settings,mode:m})}><Icon name={m==='hold'?'mic':'wave'}/>{m==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
-      <button className="start-button" onClick={start}><Icon name="mic"/>{t.start}</button>
+      <button className="start-button" disabled={access==='loading'} onClick={start}><Icon name="mic"/>{access==='loading'?t.connecting:t.start}</button>
     </div>
     {consent&&<div className="consent-backdrop"><section className="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title" onKeyDown={e=>{if(e.key==='Escape')setConsent(false);if(e.key==='Tab'){const buttons=e.currentTarget.querySelectorAll('button');const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}}><h2 id="consent-title">{t.consentTitle}</h2><p>{t.consent}</p><button className="start-button" autoFocus onClick={()=>{safeWrite('tarjimak.consent.v1','yes');void begin();}}>{t.agree}</button><button className="consent-cancel" onClick={()=>setConsent(false)}>{t.cancel}</button></section></div>}
   </main>;
