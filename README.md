@@ -47,7 +47,7 @@ The offline worker caches only six explicit shell/font/icon assets; it never cac
 
 ## Cloudflare
 
-The redesign uses an isolated preview deployment. See the [preview runbook](docs/redesign-preview.md) for guarded target selection and removal. The existing tester link continues to serve the polish release.
+The redesign is available at [alo-next.d0deh7.workers.dev](https://alo-next.d0deh7.workers.dev). See the [preview runbook](docs/redesign-preview.md) for guarded target selection and removal. The existing tester link continues to serve the polish release.
 
 Use the existing Free account and the pinned OpenNext adapter; ordinary `npm run build` remains the Node/Vercel build. `npm run build:cloudflare` builds without reading local dotenv files, and `npm run preview:cloudflare` verifies the Worker locally. Do not use the raw adapter CLI: it bundles dotenv values.
 
@@ -91,7 +91,7 @@ All server modules use Next's server-only guard. OpenAI minting uses an anonymou
 
 ## Provider check harness
 
-For the separate real-browser check, run `node scripts/live-browser.mjs --live` from the repository root after building. CI and unflagged invocation are rejected; normal suites exclude it. Each connection consumes two persistent budget units. Use `--case en-ar-hold`, `--case ar-en-hold` or `--case en-ar-auto` to select one attempt. The native Chromium fake microphone uses committed speech fixtures; UI captions and post-gain playback are observed without saving their content. No automatic retry.
+For an authorized real-browser check, use `node scripts/live-browser.mjs --live --case en-ar-hold` from the repository root after building. Select `ar-en-hold` or `en-ar-auto` for the other local cases. CI and unflagged invocation are rejected. Each connection consumes two persistent budget units. Chromium uses committed speech fixtures as microphone input and records only timing, caption presence, playback and cleanup. See the [preview runbook](docs/redesign-preview.md) for the separate deployed targets. No automatic retry.
 
 Run `npm run live:check -- --fixture` for safe local validation. It reuses actual credential-minting and portable provider code, appends to `docs/live-check.md`, and never reads `.env.local` or real provider keys in explicit fixture mode. The TypeScript loader's server-only stub is limited to that Node process; the application guard remains intact. Node 24 was executed; Node 22.12 APIs were checked in official documentation. E2E explicitly enables type stripping for its network guard. Existing Next-provided `ws` and `sharp` are reused, with no added dependencies.
 

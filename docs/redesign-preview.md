@@ -1,6 +1,6 @@
 # Isolated redesign preview
 
-Prepared on 2026-11-13; this document does not establish a deployment or live result. The existing site remains `https://alo-test.d0deh7.workers.dev`. The authorized comparison target is `https://alo-next.d0deh7.workers.dev`, a second Free Worker with its own SQLite `AloRateLimiter` namespace, same two runtime secrets, and no R2/KV or other resources.
+The [redesign preview](https://alo-next.d0deh7.workers.dev) was deployed on 2026-11-13 on a separate Worker with its own SQLite `AloRateLimiter` namespace, the same two runtime secrets, and no R2/KV or other provisioned services. The [original tester build](https://alo-test.d0deh7.workers.dev) remains on its own Worker. [Deployment receipts](qa/deployed/redesign)
 
 ## Why a separate Worker
 
@@ -16,9 +16,9 @@ Cloudflare [Version URLs](https://developers.cloudflare.com/workers/versions-and
 4. Run separate `scripts/deployed-check.mjs --url https://alo-next.d0deh7.workers.dev --phase redesign --check headers` and `--check unauthenticated` through Node. Headers include social image, robots and sitemap origin checks. Run `node scripts/deployed-browser-check.mjs --url https://alo-next.d0deh7.workers.dev --phase redesign`; its fresh context only permits this origin's public assets and blocks API/provider traffic. Inspect the receipts and screenshots. Run `--check limits` and its separate `--follow-up` only after live sign-ins or after the access window; never reset counters.
 5. Only when explicitly released for live execution, run one command at a time: `node scripts/live-browser.mjs --live --case en-ar-hold --url https://alo-next.d0deh7.workers.dev --evidence redesign`, then the same with `--case ar-en-hold`. No automatic retries. Each consumes two ledger units; this phase rejects Auto, phone and Resume cases. Language sheets use the existing participant accessible names and fixed option IDs. Desktop receipts contain only numeric/boolean evidence, never captions, audio, passcodes, screenshots or traces.
 
-DESIGN explicitly extended `docs/live-fix-budget.json` from 90 to 100 with all 86 entries unchanged. At preparation there are 14 aggregate units left; the redesign authorization adds at most 10, and the planned two conversations cost four. The exclusive lease and reservation-before-mint behavior remain unchanged. All 86 historical entries remain evidence of prior work, not redesign acceptance.
+DESIGN extended `docs/live-fix-budget.json` from 90 to 100 with all 86 entries unchanged. The redesign authorization covers at most 10 additional units. Each conversation consumes two. Check the current ledger and the [browser receipts](live-browser) before authorizing more work. Playwright uses `.live-results/` for ignored live-run artifacts, separate from the ordinary suite's results directory.
 
-Before publication record the exact revision, deployed version and actual namespace identifier using credential-free metadata only. Recheck the original URL separately to establish it is unchanged. Passing emulated Chromium or fixed synthetic input does not prove real-phone acoustics or native dialect quality.
+The deployed preview version is `ccb90f8c-ecea-407b-8b0a-ad9d64010b9c` with namespace `ef86e248c226438ca437f2ce75c24393`. The original still serves version `eeb039d7-6fe9-4f0f-89da-fbb970c2f828` at 100%, with its own namespace. The bundle receipt records SHA-256 hashes for the reviewed application source manifest, Worker bundle and deployment config. The live harness and verification reports were finished after that application bundle was published. [Bundle receipt](qa/deployed/redesign/bundle-safety.json) · [Worker deployment verification](qa/deployed/redesign/worker-deployments.json)
 
 ## Promotion and removal
 

@@ -1,4 +1,4 @@
-# Three reference observations
+# Design reference observations
 
 Reviewed official public pages on 2026-11-13. These are bounded website/product-image observations, not hands-on reviews of their native apps. Scratch captures are under `C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/redesign/`.
 

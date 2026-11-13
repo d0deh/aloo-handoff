@@ -5,18 +5,35 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import type {Reporter,TestCase,TestResult} from '@playwright/test/reporter';
-import SafeReporter from './live/safe-reporter';
+import SafeReporter,{safeFailureCode} from './live/safe-reporter';
 import {liveBrowserOptions,liveSessionRequestAllowed,liveAppRequest} from '../scripts/live-browser.mjs';
 import {prepareMicrophone} from '../scripts/live-browser-input.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot} from './live/browser-evidence';
+import {requestCredentials} from '../src/browser/session';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
-function isolated(args:string[],ci='',envFailure='env_file_forbidden'){
-  const preload=`data:text/javascript,${encodeURIComponent(`import process from 'node:process';import {syncBuiltinESMExports} from 'node:module';import {Socket} from 'node:net';process.loadEnvFile=()=>{throw new Error(${JSON.stringify(envFailure)})};syncBuiltinESMExports();globalThis.fetch=()=>{throw new Error('network_forbidden')};Socket.prototype.connect=function(){throw new Error('network_forbidden')};`)}`;
-  return spawnSync(process.execPath,['--import',preload,...args],{encoding:'utf8',timeout:15000,maxBuffer:2_000_000,env:{...process.env,CI:ci,ALO_LIVE_BROWSER:'',ALO_LIVE_URL:'',ALO_LIVE_CASE:'',ALO_LIVE_EVIDENCE:''}});
+function isolated(args:string[],ci='',envFailure='env_file_forbidden',liveEnv:Record<string,string>={}){
+  const preload=`data:text/javascript,${encodeURIComponent(`import process from 'node:process';import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';import {Socket} from 'node:net';process.loadEnvFile=()=>{throw new Error(${JSON.stringify(envFailure)})};for(const method of ['readFileSync','openSync','lstatSync']){const original=fs[method];fs[method]=function(path,...args){if(String(path).includes('live-fix-budget.json'))throw new Error('budget_forbidden');return original(path,...args);};}syncBuiltinESMExports();globalThis.fetch=()=>{throw new Error('network_forbidden')};Socket.prototype.connect=function(){throw new Error('network_forbidden')};`)}`;
+  return spawnSync(process.execPath,['--import',preload,...args],{encoding:'utf8',timeout:15000,maxBuffer:2_000_000,env:{...process.env,CI:ci,ALO_LIVE_BROWSER:'',ALO_LIVE_URL:'',ALO_LIVE_CASE:'',ALO_LIVE_EVIDENCE:'',...liveEnv}});
 }
 
 describe('explicit live browser boundary',()=>{
+  it('keeps live artifacts outside normal Playwright cleanup and emits only fixed failure classifications',()=>{
+    expect(readFileSync('playwright.live.config.ts','utf8')).toContain("outputDir:'./.live-results/playwright'");
+    expect(readFileSync('playwright.live.config.ts','utf8')).toContain("preserveOutput:'never'");
+    expect(readFileSync('tests/live/conversation.live.ts','utf8')).toContain("resolve('.live-results/input')");
+    expect(readFileSync('.gitignore','utf8')).toContain('.live-results/');
+    expect(safeFailureCode('ENOENT fixture-private-key')).toBe('artifact_missing');
+    expect(safeFailureCode('worker process exited unexpectedly fixture-secret')).toBe('worker_exited');
+    expect(safeFailureCode('live_browser_unexpected_session')).toBe('session_guard');
+    expect(safeFailureCode('fixture-private-key private transcript')).toBe('unclassified');
+    expect(safeFailureCode('live_browser_failed_at_translation')).toBe('step_translation');
+    expect(safeFailureCode('live_browser_failed_at_secret')).toBe('unclassified');
+  });
+  it('discovers actual live config through Playwright without loading the launcher or touching credentials/network/budget',()=>{
+    const child=isolated(['node_modules/@playwright/test/cli.js','test','--list','--reporter=list','--config','playwright.live.config.ts'],'','env_file_forbidden',{ALO_LIVE_BROWSER:'1',ALO_LIVE_URL:'https://alo-next.d0deh7.workers.dev',ALO_LIVE_CASE:'en-ar-hold',ALO_LIVE_EVIDENCE:'redesign'});
+    expect(child.status,child.stderr).toBe(0);expect(child.stdout).toContain('en-ar-hold');expect(child.stdout).toContain('ar-en-hold');
+  },20000);
   it('never follows a same-origin passcode POST redirect into another target',async()=>{
     const origin='https://alo-next.d0deh7.workers.dev';
     const response={status:()=>307};
@@ -35,9 +52,19 @@ describe('explicit live browser boundary',()=>{
     expect(()=>liveBrowserOptions(['--live','--url','https://alo-test.d0deh7.workers.dev','--case','en-ar-hold','--evidence','redesign'],undefined)).toThrow('redesign_scope');
   });
   it('reserves only an exact same-origin Gemini session for the selected fixture pair',()=>{
-    const origin='https://alo-next.d0deh7.workers.dev',body=JSON.stringify({provider:'gemini',a:'en',b:'ar'});
-    expect(liveSessionRequestAllowed(origin+'/api/session','POST',body,origin,'en','ar')).toBe(true);
-    for(const [url,method,payload] of [[origin+'/api/session?retry=1','POST',body],['https://alo-test.d0deh7.workers.dev/api/session','POST',body],[origin+'/api/session','GET',body],[origin+'/api/session','POST',body.replace('gemini','openai')],[origin+'/api/session','POST','bad'],[origin+'/api/session','POST',JSON.stringify({provider:'gemini',a:'ar',b:'en'})]])expect(liveSessionRequestAllowed(url,method,payload,origin,'en','ar')).toBe(false);
+    const origin='https://alo-next.d0deh7.workers.dev',body=JSON.stringify({provider:'gemini',a:'en',b:'ar',mode:'hold'});
+    expect(liveSessionRequestAllowed(origin+'/api/session','POST',body,origin,'en','ar','hold')).toBe(true);
+    for(const [url,method,payload] of [[origin+'/api/session?retry=1','POST',body],['https://alo-test.d0deh7.workers.dev/api/session','POST',body],[origin+'/api/session','GET',body],[origin+'/api/session','POST',body.replace('gemini','openai')],[origin+'/api/session','POST',body.replace('hold','auto')],[origin+'/api/session','POST','bad'],[origin+'/api/session','POST',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'})],[origin+'/api/session','POST',JSON.stringify({provider:'gemini',a:'en',b:'ar'})],[origin+'/api/session','POST',JSON.stringify({provider:'gemini',a:'en',b:'ar',mode:'hold',extra:true})]])expect(liveSessionRequestAllowed(url,method,payload,origin,'en','ar','hold')).toBe(false);
+  });
+  it('accepts the actual browser credential serializer for the selected pair and mode without network',async()=>{
+    const origin='https://alo-next.d0deh7.workers.dev';
+    for(const [a,b] of [['en','ar'],['ar','en']] as const)for(const mode of ['hold','auto'] as const){
+      const fetcher=vi.fn(async(url:RequestInfo|URL,init?:RequestInit)=>{
+        expect(liveSessionRequestAllowed(new URL(String(url),origin).href,init?.method,init?.body,origin,a,b,mode)).toBe(true);
+        return new Response(JSON.stringify({toA:{},toB:{}}),{status:200});
+      });
+      await requestCredentials({provider:'gemini',a,b,mode},fetcher);expect(fetcher).toHaveBeenCalledOnce();
+    }
   });
   it('imports without execution and requires live consent outside CI',()=>{
     expect(()=>liveBrowserOptions([],undefined)).toThrow('requires_explicit');

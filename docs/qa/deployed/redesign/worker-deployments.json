@@ -1,0 +1,84 @@
+{
+  "checkedAt": "2026-11-13T08:35:12.278Z",
+  "originalUnchanged": true,
+  "workers": [
+    {
+      "name": "alo-test",
+      "origin": "https://alo-test.d0deh7.workers.dev",
+      "status": 200,
+      "deployment": {
+        "id": "1d55f7e9-6295-4eac-8194-96a5f1f0e299",
+        "createdOn": "2026-11-13T07:26:30.616729Z",
+        "source": "wrangler",
+        "versions": [
+          {
+            "versionId": "eeb039d7-6fe9-4f0f-89da-fbb970c2f828",
+            "percentage": 100
+          }
+        ]
+      },
+      "versionViewAvailable": true,
+      "counterBinding": {
+        "className": "AloRateLimiter",
+        "sameWorker": true,
+        "namespaceId": "ef1825086e32485e93ed52ebb6c88cc7"
+      },
+      "services": [
+        {
+          "name": "WORKER_SELF_REFERENCE",
+          "self": true
+        }
+      ],
+      "bindingTypes": {
+        "assets": 1,
+        "durable_object_namespace": 1,
+        "plain_text": 3,
+        "secret_text": 2,
+        "service": 1
+      },
+      "authorizedSecretNames": [
+        "GEMINI_API_KEY",
+        "TESTER_PASSCODE"
+      ]
+    },
+    {
+      "name": "alo-next",
+      "origin": "https://alo-next.d0deh7.workers.dev",
+      "status": 200,
+      "deployment": {
+        "id": "61ad2300-7205-4400-8fc8-cfe30c277b44",
+        "createdOn": "2026-11-13T08:19:56.08577Z",
+        "source": "wrangler",
+        "versions": [
+          {
+            "versionId": "ccb90f8c-ecea-407b-8b0a-ad9d64010b9c",
+            "percentage": 100
+          }
+        ]
+      },
+      "versionViewAvailable": true,
+      "counterBinding": {
+        "className": "AloRateLimiter",
+        "sameWorker": true,
+        "namespaceId": "ef86e248c226438ca437f2ce75c24393"
+      },
+      "services": [
+        {
+          "name": "WORKER_SELF_REFERENCE",
+          "self": true
+        }
+      ],
+      "bindingTypes": {
+        "assets": 1,
+        "durable_object_namespace": 1,
+        "plain_text": 3,
+        "secret_text": 2,
+        "service": 1
+      },
+      "authorizedSecretNames": [
+        "GEMINI_API_KEY",
+        "TESTER_PASSCODE"
+      ]
+    }
+  ]
+}

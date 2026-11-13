@@ -16,6 +16,7 @@ Reviewed Home, the live-level fixture turn and the paused dock at 320, 375, 390 
 - The dock's pill and hairline recall the precision of Raycast. Recovery labels in two reading orientations require more space. Long messages on the shortest viewport have less room beside the four controls.
 - The two voice colors give each person a stable identity. Arc's transitions can feel more continuous because it controls the native window. Alo animates the fields from tile geometry, while the interactive DOM changes immediately to preserve audio and hit testing.
 - The transfer ends on observed audio graph output, or scheduled output when muted. Phone displays, native audio onset and the perceived crossing still need hands-on verification.
+- At 844×390, the passcode and consent sheets can require scrolling to see all actions. The native dialog keeps the action and Back within reach by scrolling. A shorter landscape header would make them visible sooner.
 - The 16 px favicon reads mainly as a cool disc with a warm rim. Both lenses read at 48 px.
 - Noto is intentionally quiet. Readex has more personality but cannot carry the Urdu copy by itself. The mark and voice response carry the identity.
 

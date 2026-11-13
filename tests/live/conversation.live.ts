@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {acquireTaskLease} from '../../scripts/live-budget';
 import {prepareMicrophone} from '../../scripts/live-browser-input.mjs';
-import {liveSessionRequestAllowed,liveAppRequest} from '../../scripts/live-browser.mjs';
+import {liveSessionRequestAllowed,liveAppRequest} from '../../scripts/live-browser-options.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
 
 const cases=[
@@ -24,6 +24,7 @@ for(const item of cases)test(item.name,async({},info)=>{
   let reservation:number|undefined,step='prepare',outcome:'finished'|'failed'='failed',probe:Probe|undefined;
   let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined,touch:CDPSession|undefined;
   let permittedMints=1,mints=0,pauseCleanup:NativeCleanup|undefined,endCleanup:NativeCleanup|undefined;
+  let guardFailure:'unexpected_session'|'unexpected_mint'|'session_request_failed'|'app_request_failed'|null=null;
   const phone=item.device?devices[item.device==='iphone'?'iPhone 13 Mini':'Pixel 7']:undefined;
   const viewport=item.device==='iphone'?{width:375,height:812}:phone?.viewport;
   const labels=item.device?{start:'ابدأ المحادثة',passcode:'رمز الدخول',continue:'دخول',agree:'أوافق وأبدأ',a:'لغة الشخص الأول',b:'لغة الشخص الثاني',install:'تثبيت التطبيق',cancel:'ليس الآن',pause:'إيقاف مؤقت',resume:'متابعة',end:'إنهاء'}:
@@ -40,20 +41,23 @@ for(const item of cases)test(item.name,async({},info)=>{
     return page!.evaluate(()=>window.__aloLiveCleanup());
   };
   try{
-    const directory=resolve('test-results/live-private');mkdirSync(directory,{recursive:true});
+    const directory=resolve('.live-results/input');mkdirSync(directory,{recursive:true});
     const wav=resolve(directory,`${item.name}.wav`);prepareMicrophone(resolve('tests/fixtures/speech',item.file),wav);
     browser=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${wav}%noloop`,'--autoplay-policy=no-user-gesture-required']});
     const origin=process.env.ALO_LIVE_URL??'http://localhost:3100';
     context=await browser.newContext({baseURL:origin,permissions:['microphone'],
       ...(phone?{viewport,userAgent:phone.userAgent,deviceScaleFactor:phone.deviceScaleFactor,isMobile:true,hasTouch:true}:{})});
     // Keep passcodes and redirected requests on the explicitly selected app.
-    await context.route('**/*',route=>liveAppRequest(route,origin));
+    await context.route('**/*',async route=>{
+      try{await liveAppRequest(route,origin);}
+      catch{guardFailure='app_request_failed';await route.abort().catch(()=>{});}
+    });
     page=await context.newPage();await page.addInitScript(installLiveProbe,{manualInstall:!!item.device});
     await page.route('**/api/session',async route=>{
-      if(!liveSessionRequestAllowed(route.request().url(),route.request().method(),route.request().postData(),origin,item.source,item.target)){await route.abort();throw new Error('live_browser_unexpected_session');}
-      if(reservation!==undefined||mints>=permittedMints){await route.abort();throw new Error('live_browser_unexpected_mint');}
+      if(!liveSessionRequestAllowed(route.request().url(),route.request().method(),route.request().postData(),origin,item.source,item.target,item.mode)){guardFailure='unexpected_session';await route.abort().catch(()=>{});return;}
+      if(reservation!==undefined||mints>=permittedMints){guardFailure='unexpected_mint';await route.abort().catch(()=>{});return;}
       try{reservation=lease.reserve(`browser-${item.name}-${mints+1}`,2);mints++;await liveAppRequest(route,origin);}
-      catch{await route.abort().catch(()=>{});throw new Error('live_browser_reservation_failed');}
+      catch{guardFailure='session_request_failed';await route.abort().catch(()=>{});}
     });
     step='home';await page.goto('/');
     if(!item.device)await page.getByRole('button',{name:'English',exact:true}).click();
@@ -105,7 +109,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     }
     step='end';await page.getByRole('button',{name:labels.end,exact:true}).click();await expect(page.locator('[data-screen="home"]')).toBeVisible();
     endCleanup=await closed(item.device?4:2,item.device?2:1);await shot('11-ended');
-    probe=await page.evaluate(()=>window.__aloLive);outcome='finished';step='complete';
+    probe=await page.evaluate(()=>window.__aloLive);if(guardFailure)throw new Error('live_browser_request_guard');outcome='finished';step='complete';
   }catch{
     throw new Error(`live_browser_failed_at_${step}`);
   }finally{
@@ -118,7 +122,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     if(cleanupFailed){outcome='failed';step='cleanup';}
     if(reservation!==undefined)lease.finish(reservation,outcome);
     const budget=lease.status();lease.release();
-    const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,mints,evidencePhase:evidence||null,
+    const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,mints,guardFailure,evidencePhase:evidence||null,
       ...(item.device?{emulation:{engine:'Chromium',device:item.device,viewport,touch:true,userAgent:phone!.userAgent,physicalPhone:false,microphone:'committed WAV fake device; permission automatically granted',install:'manual app instructions; browser install sheet not exercised'},screenshots:shots,pauseCleanup}:{}),endCleanup,
       evidence:probe?{sourceCaption:!!probe.sourceAt,translatedCaption:!!probe.translationAt,nonSilentGatedPlayback:probe.playbackPeak>0,inputFrames:probe.inputFrames,micRequests:probe.micRequests,
         sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput),playbackAfterLastInputMs:playbackAfterInputMs(probe)}:null};
