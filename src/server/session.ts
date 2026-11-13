@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { outputLanguages, supportsPair } from '../providers/languages';
+import { geminiSetup } from '../providers/gemini-instruction';
 import type { Language, ProviderId, SessionCredential } from '../providers/types';
 
 export class SessionError extends Error {
@@ -31,11 +32,7 @@ export async function mintCredentials(provider: ProviderId, targets: Language[],
       }},
     } : {
       uses:1, expireTime:new Date(now+30*60_000).toISOString(), newSessionExpireTime:new Date(now+60_000).toISOString(),
-      bidiGenerateContentSetup:{
-        model:'models/gemini-3.5-live-translate-preview',
-        generationConfig:{responseModalities:['AUDIO'],translationConfig:{targetLanguageCode:target==='zh'?'zh-Hans':target,echoTargetLanguage:false}},
-        inputAudioTranscription:{},outputAudioTranscription:{},sessionResumption:{},
-      },
+      bidiGenerateContentSetup:geminiSetup(target),
     };
     const response = await fetcher(openai
       ? 'https://api.openai.com/v1/realtime/translations/client_secrets'

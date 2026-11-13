@@ -19,10 +19,10 @@ const credential = (target: SessionCredential['target'] = 'en'): SessionCredenti
   token: 'auth_tokens/test-token', expiresAt: Date.now() + 60000, target,
 });
 
-async function connect() {
+async function connect(target?: SessionCredential['target']) {
   const socket = new TestSocket();
   const provider = new GeminiProvider(socket);
-  const pending = provider.start(credential());
+  const pending = provider.start(credential(target));
   await Promise.resolve();
   socket.receive({ setupComplete: {} });
   await pending;
@@ -76,6 +76,15 @@ describe('Gemini protocol', () => {
     const provider = new GeminiProvider(socket);
     await expect(provider.start({ ...credential(), token: 'long-lived-api-key' })).rejects.toThrow('invalid_credentials');
     expect(socket.url).toBe('');
+  });
+
+  it('requests Modern Standard Arabic only when the socket target is Arabic', async () => {
+    const {socket,provider} = await connect('ar');
+    expect(socket.sent[0]).toMatchObject({setup:{
+      systemInstruction:{parts:[{text:expect.stringContaining('Modern Standard Arabic')}]},
+      generationConfig:{translationConfig:{targetLanguageCode:'ar',echoTargetLanguage:false}},
+    }});
+    provider.stop();
   });
 
   it('delivers co-occurring captions, language codes and every audio part', async () => {

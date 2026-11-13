@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { alternativeToken, appendCheckReport, checkFailed, fixtureDependencies, messageDiagnostic, closeDiagnostic, renderReport, resolveFixtureMode, runLiveCheck, sanitizeError, type AttemptContext, type CheckOptions, type Experiment, type Speech } from '../scripts/live-check-runner';
 import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import { parseArguments } from '../scripts/live-check.mjs';
-import type { TaskLease } from '../scripts/live-budget';
+import { LIVE_TASK_LIMIT, type TaskLease } from '../scripts/live-budget';
 import type { Language, SocketTransport } from '../src/providers/types';
 
 const speech = (language: Language): Speech => ({ frame: { samples: new Float32Array(4800).fill(0.2), sampleRate: 24000 },
@@ -274,7 +274,7 @@ describe('credential-free live harness', () => {
     await expect(runLiveCheck(options({ fixture: false }))).rejects.toThrow('task_budget_required');
     const order: string[] = []; let used = 0;
     const taskLease: TaskLease = { reserve: () => { order.push('reserve'); return ++used; }, finish: () => { order.push('finish'); },
-      status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: 50, remaining: 50-used }), release: () => {} };
+      status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: LIVE_TASK_LIMIT, remaining: LIVE_TASK_LIMIT-used }), release: () => {} };
     await expect(runLiveCheck(options({ fixture: false, taskLease, directions: [{ provider: 'openai', source: 'en', target: 'zh' }] }))).rejects.toThrow('task_provider_not_authorized');
     expect(used).toBe(0);
     const standard = fixtureDependencies();
@@ -294,7 +294,7 @@ describe('credential-free live harness', () => {
     const defaults = await settle(runLiveCheck(options({ fixture: false, taskLease, fetcher: defaultFetch })));
     expect(defaults.attempts.every(attempt => attempt.provider === 'gemini')).toBe(true);
     expect(defaultFetch.mock.calls.every(([url]) => String(url).includes('generativelanguage.googleapis.com'))).toBe(true);
-    used = 50;
+    used = LIVE_TASK_LIMIT;
     const blockedFetch = vi.fn(standard.fetcher);
     const capped = await runLiveCheck(options({ fixture: false, taskLease, fetcher: blockedFetch }));
     expect(capped.budgetReached).toBe(true); expect(capped.sessions).toBe(0); expect(blockedFetch).not.toHaveBeenCalled();
@@ -365,7 +365,7 @@ describe('credential-free live harness', () => {
 
   it('aligns each single setup experiment across token constraints and socket setup', async () => {
     vi.useFakeTimers();
-    type Setup = { model: string; generationConfig: { responseModalities: string[]; translationConfig: { targetLanguageCode: string; echoTargetLanguage: boolean }; inputAudioTranscription?: object; outputAudioTranscription?: object }; inputAudioTranscription?: object; outputAudioTranscription?: object; sessionResumption?: object };
+    type Setup = { model: string; generationConfig: { responseModalities: string[]; translationConfig: { targetLanguageCode: string; echoTargetLanguage: boolean }; inputAudioTranscription?: object; outputAudioTranscription?: object }; inputAudioTranscription?: object; outputAudioTranscription?: object; sessionResumption?: object; systemInstruction?: object };
     const run = async (experiment?: Experiment, target: Language = 'ar') => (await settle(runLiveCheck(options({ diagnostic: experiment ?? 'baseline', experiment, directions: [{ provider: 'gemini', source: 'en', target }] })))).attempts[0];
     const base = (await run()).setupMessage as { setup: Setup };
     for (const experiment of ['echo','no-resumption','guide-transcripts','guide-rest','target-control','unlocked-token'] as Experiment[]) {
@@ -375,7 +375,10 @@ describe('credential-free live harness', () => {
       const expected: Setup = structuredClone(base.setup);
       if (experiment === 'echo') expected.generationConfig.translationConfig.echoTargetLanguage = true;
       if (experiment === 'no-resumption') delete expected.sessionResumption;
-      if (experiment === 'target-control') expected.generationConfig.translationConfig.targetLanguageCode = 'es';
+      if (experiment === 'target-control') {
+        expected.generationConfig.translationConfig.targetLanguageCode = 'es';
+        delete expected.systemInstruction;
+      }
       if (experiment === 'guide-transcripts') {
         expected.generationConfig.inputAudioTranscription = {}; expected.generationConfig.outputAudioTranscription = {};
         delete expected.inputAudioTranscription; delete expected.outputAudioTranscription;

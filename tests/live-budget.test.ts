@@ -20,7 +20,7 @@ afterEach(()=>{
 });
 it('requires explicit initialization and cannot reset an existing ledger',()=>{
  const path=ledger();expect(()=>acquireTaskLease(path)).toThrow('budget_missing');expect(existsSync(path+'.lock')).toBe(false);
- expect(initializeTaskBudget(path)).toEqual({scope:LIVE_TASK_SCOPE,used:0,limit:50,remaining:50});
+ expect(initializeTaskBudget(path)).toEqual({scope:LIVE_TASK_SCOPE,used:0,limit:LIVE_TASK_LIMIT,remaining:LIVE_TASK_LIMIT});
  const lease=acquireTaskLease(path);const id=lease.reserve('baseline-1');lease.finish(id,'failed');lease.release();
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');expect(readTaskBudget(path).used).toBe(1);
 });
@@ -45,22 +45,22 @@ it('persists reservations before calls, counts failures and abandons without ref
  const entries=JSON.parse(readFileSync(path,'utf8')).entries;
  expect(entries.map((entry:{outcome:string})=>entry.outcome)).toEqual(['failed','abandoned']);
 });
-it('enforces the explicit fifty-attempt task limit across repeated command leases',()=>{
+it('enforces the explicit task limit across repeated command leases',()=>{
  const path=ledger();initializeTaskBudget(path);
- for(let command=0;command<5;command++){
+ for(let command=0;command<LIVE_TASK_LIMIT/10;command++){
   const lease=acquireTaskLease(path);
   for(let index=0;index<10;index++){const id=lease.reserve('unit-fixture-only');lease.finish(id,index%2?'failed':'finished');}
   expect(lease.status().used).toBe((command+1)*10);lease.release();
  }
  const lease=acquireTaskLease(path);
- expect(lease.status()).toEqual({scope:LIVE_TASK_SCOPE,used:LIVE_TASK_LIMIT,limit:50,remaining:0});
- expect(()=>lease.reserve('fifty-first')).toThrow('budget_exhausted');lease.release();
- expect(readTaskBudget(path).used).toBe(50);
+ expect(lease.status()).toEqual({scope:LIVE_TASK_SCOPE,used:LIVE_TASK_LIMIT,limit:LIVE_TASK_LIMIT,remaining:0});
+ expect(()=>lease.reserve('over-limit')).toThrow('budget_exhausted');lease.release();
+ expect(readTaskBudget(path).used).toBe(LIVE_TASK_LIMIT);
 });
 it('persists both browser credential units atomically and finishes only by their first ID',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
  const first=lease.reserve('browser-conversation',2);
- expect(first).toBe(1);expect(readTaskBudget(path)).toMatchObject({used:2,remaining:48});
+ expect(first).toBe(1);expect(readTaskBudget(path)).toMatchObject({used:2,remaining:LIVE_TASK_LIMIT-2});
  const reserved=JSON.parse(readFileSync(path,'utf8')).entries;
  expect(reserved.map((entry:{id:number;outcome:string})=>[entry.id,entry.outcome])).toEqual([[1,'reserved'],[2,'reserved']]);
  expect(renameSync).toHaveBeenCalledTimes(1);
@@ -80,28 +80,28 @@ it('abandons every pending browser unit on release without refunding either',()=
 });
 it('rejects a two-unit reservation with one slot left without consuming the remaining slot',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- const first=lease.reserve('previous-fixture-attempts',49);lease.finish(first);
+ const first=lease.reserve('previous-fixture-attempts',LIVE_TASK_LIMIT-1);lease.finish(first);
  const before=readFileSync(path,'utf8');vi.mocked(renameSync).mockClear();
  expect(()=>lease.reserve('browser-would-exceed',2)).toThrow('budget_exhausted');
  expect(readFileSync(path,'utf8')).toBe(before);expect(renameSync).not.toHaveBeenCalled();
- expect(lease.status()).toMatchObject({used:49,remaining:1});
- const last=lease.reserve('single-remaining');expect(last).toBe(50);lease.finish(last);lease.release();
+ expect(lease.status()).toMatchObject({used:LIVE_TASK_LIMIT-1,remaining:1});
+ const last=lease.reserve('single-remaining');expect(last).toBe(LIVE_TASK_LIMIT);lease.finish(last);lease.release();
 });
 it('rejects invalid batch amounts without writing or opening a pending reservation',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);const before=readFileSync(path,'utf8');
  for(const amount of [0,-1,1.5,Number.NaN,Number.POSITIVE_INFINITY])expect(()=>lease.reserve('invalid',amount)).toThrow('budget_invalid_amount');
  expect(renameSync).not.toHaveBeenCalled();expect(readFileSync(path,'utf8')).toBe(before);lease.release();
 });
-it('requires an explicit limit extension and preserves all twenty historical entries across it',()=>{
+it('requires an explicit limit extension and preserves all historical entries across it',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- const first=lease.reserve('historical-fixture-attempts',20);lease.finish(first,'failed');lease.release();
- const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=40;writeFileSync(path,JSON.stringify(historical));
+ const first=lease.reserve('historical-fixture-attempts',46);lease.finish(first,'failed');lease.release();
+ const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=50;writeFileSync(path,JSON.stringify(historical));
  expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');
  expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(historical);
- writeFileSync(path,JSON.stringify({...historical,limit:50}));
- const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:20,limit:50,remaining:30});
- const next=extended.reserve('new-browser',2);expect(next).toBe(21);extended.finish(next);extended.release();
- expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,20)).toEqual(historical.entries);
+ writeFileSync(path,JSON.stringify({...historical,limit:LIVE_TASK_LIMIT}));
+ const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:46,limit:LIVE_TASK_LIMIT,remaining:44});
+ const next=extended.reserve('new-browser',2);expect(next).toBe(47);extended.finish(next);extended.release();
+ expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,46)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');
 });
 it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{

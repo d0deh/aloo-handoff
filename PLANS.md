@@ -1,30 +1,30 @@
-# Alo public tester release — 12 November 2026
+# Alo polish — 13 November 2026
 
-Execute DEPLOY_PROMPT.md unattended. Free Cloudflare only; preserve the existing ledger and extend the explicit cap from 40 to 50 (20 already used, 30 additional authorized). Never expose credentials. One commit per milestone after build, lint, typecheck, unit and production browser checks. Push the existing remote after completion.
+Follow `POLISH_PROMPT.md`. Extend the existing ledger from 50 to 90 units and preserve its 46 entries. Run live checks sequentially without automatic retries. Run build, lint, typecheck, unit tests and production E2E before one commit per milestone. Deploy only to the existing Free Worker and push the existing branch.
 
-## 1. Real browser conversation locally
-- [x] Explicit opt-in, non-CI Playwright live harness, native Chromium fixture microphone, real UI and provider transport.
-- [x] Source caption, translation and non-silent gated playback in both directions in Hold and once in Auto; record timings and fix with regressions.
-- [x] Gemini default for new users, preserve saved provider, show missing provider configuration before Start.
-- [x] Five checks and milestone commit.
+## 1. Arabic register
 
-## 2. Cloudflare runtime
-- [x] Current official Cloudflare/OpenNext/local Next documentation; compatible adapter, Vercel remains buildable.
-- [x] Atomic shared Durable Object RateLimitStore, fail closed, trusted Cloudflare IP, interface tests.
-- [x] Verify crypto/timers, static assets/fonts, security headers/CSP, manifest/service worker and platform settings.
-- [x] Encrypted Gemini/passcode secrets via stdin, daily budget 100, deploy command and short README instructions.
-- [x] Five checks and milestone commit.
+- [x] Read the current official model guide and enumerate documented language, voice and instruction controls.
+- [x] Compare baseline, Modern Standard Arabic and Gulf register against five fixed phrases. Check Saudi and Egyptian phrasing into English.
+- [x] Apply the measured winner to both token constraints and socket setup. Record the Egyptian price exception and inconclusive synthetic reverse probes.
+- [x] Five checks and commit.
 
-## 3. Deploy and prove
-- [x] Free workers.dev HTTPS deployment; headers/CSP, access, 401/429, manifest and shared-limit receipts.
-- [x] Live caption and audio in both directions through public URL.
-- [x] Emulated iPhone and Android first-time path, screenshots, pause/resume/end.
-- [x] Arabic-first tester guide under 25 lines; five checks and milestone commit.
+## 2. Reply speed
 
-## 4. Design and final proof
-- [x] Project-local official Impeccable with telemetry off, no Live mode; written critique under 40 lines before fixes.
-- [x] Fix ten documented issues: custom paired lettering, two-voice mark, participant-colored Home, arm's-length conversation and every secondary state.
-- [x] Before/after evidence, tokens/AA/motion retained, reference concept before major implementation.
-- [x] Redeploy and repeat deployed checks, including real translation and playback.
-- [x] README/AGENTS/acceptance current; dated run report under 50 lines with resources/removal, timings, session use, commits and physical-phone limitations.
-- [x] Five checks, final milestone commit, push, public link and three tester steps.
+- [ ] Compare the existing two-second tail with 1500, 1000, 700 and 400 ms, stream end alone and manual activity end on short and long fixed inputs.
+- [ ] Repeat successful candidates, choose a safety margin, and verify Hold and Auto lifecycle and timing.
+- [ ] Five checks and commit.
+
+## 3. Live review bugs
+
+- [ ] Hold survives pointer-capture failure and releases on up, cancel and exit. Talk names follow their visible state.
+- [ ] Native modal access and consent with focus return, Escape and Back. Explicit passcode label.
+- [ ] Active-provider processing notices and a clean signed-out status check.
+- [ ] Five checks, commit, deploy fixes for the finish-pass review.
+
+## 4. Finish pass
+
+- [ ] Use Impeccable and inspect the deployed phone flow in both locales. Write critique under 50 lines before editing.
+- [ ] Address reproducible finish issues and record before/after evidence, including waiting and recovery.
+- [ ] Final five checks, redeploy, public checks and one live conversation in each direction.
+- [ ] Current README, AGENTS, acceptance and dated report under 50 lines. Commit, push and confirm remote.

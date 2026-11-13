@@ -9,10 +9,13 @@ import type { AudioFrame, Language, ProviderId, SocketTransport, TranslationProv
 import { NodeSocketTransport } from './node-socket';
 import { parsePcmWav, readSpeechSample, saveTranslatedSpeech } from './speech';
 import { acquireTaskLease, type TaskLease, type BudgetStatus } from './live-budget';
+import { geminiArabicInstruction, type ArabicRegister } from '../src/providers/gemini-instruction';
+import { inspectArabicMarkers, permitsPolishCaption, readPolishDialectSpeech, safePolishCaption, validPolishDialect, validPolishDialectSample, type PolishDialectSample } from './polish-dialect';
+import { applyPolishTailSetup, beginPolishTailInput, endPolishTailInput, parsePolishTail, parsePolishSample, polishSpeechFacts, readPolishTailSpeech, type PolishTail } from './polish-tail';
 
 type ObjectValue = Record<string, unknown>;
 export type Direction = { provider: ProviderId; source: Language; target: Language; probe?: boolean };
-export type SetupVariant = { token: 'production' | 'guide-rest'; socket: 'production' | 'guide-transcripts'; echoTargetLanguage?: boolean; omitSessionResumption?: boolean; omitTokenSetup?: boolean };
+export type SetupVariant = { token: 'production' | 'guide-rest'; socket: 'production' | 'guide-transcripts'; echoTargetLanguage?: boolean; omitSessionResumption?: boolean; omitTokenSetup?: boolean; polishDialect?: ArabicRegister; polishTail?: PolishTail };
 export type Experiment = 'long-speech' | 'trailing-silence' | 'continuous-silence' | 'wait-30' | 'target-control' | 'echo' | 'no-resumption' | 'guide-transcripts' | 'guide-rest' | 'unlocked-token';
 const experiments: Experiment[] = ['long-speech','trailing-silence','continuous-silence','wait-30','target-control','echo','no-resumption','guide-transcripts','guide-rest','unlocked-token'];
 export type AttemptContext = Direction & { attempt: number; variant: SetupVariant };
@@ -32,6 +35,7 @@ export type AttemptResult = AttemptContext & {
   experiment: Experiment | 'baseline';
   inputPattern: { sampleDurationMs: number; speechSentMs: number; silenceSentMs: number; wireAudioSentMs: number; providerPaddingMs: number; speechStartedAtMs?: number; speechEndedAtMs?: number; endInputCalledAtMs?: number; endInputAtMs?: number; endInput: 'sent' | 'omitted'; drainLimitMs: number; drainElapsedMs: number; chunkMs: number; paceMs: number };
   diagnostics?: { messages: MessageDiagnostic[]; closes: CloseDiagnostic[]; clientClosedAtMs?: number };
+  polish?: { dialect?: ArabicRegister; tail?: PolishTail; sample: string; codesMatch: boolean; firstNonSilentAfterSpeechMs: number | null; firstNonSilentAfterInputEndMs?: number; voicedInputEndedAtMs?: number; sampleFacts?: ReturnType<typeof polishSpeechFacts>; reverseMeaning?: { entrance: boolean; water: boolean; request: boolean }; captionStatus?: 'saved' | 'rejected' | 'not_authorized'; caption?: string; markers?: ReturnType<typeof inspectArabicMarkers> };
 };
 export type CheckReport = {
   mode: 'fixture' | 'live'; attempts: AttemptResult[]; skipped: ProviderId[];
@@ -52,6 +56,10 @@ export type CheckOptions = {
   saveSpeech?: boolean;
   saveTranslatedSpeech?: typeof saveTranslatedSpeech;
   taskLease?: TaskLease;
+  polishDialect?: ArabicRegister;
+  polishTail?: PolishTail;
+  polishSample?: string;
+  polishSpeech?: () => Speech;
   timings?: Partial<{ setup: number; drain: number; quiet: number; pace: number; sampleLimit: number }>;
 };
 
@@ -105,7 +113,7 @@ export function closeDiagnostic(code: number, reason: string, sequence: number, 
     reason: { categories, phrases, fields: sanitized.fields, freeText: '[omitted]' } };
 }
 
-const schemaFields = ['generationConfig', 'inputAudioTranscription', 'outputAudioTranscription', 'translationConfig', 'bidiGenerateContentSetup', 'liveConnectConstraints', 'targetLanguageCode', 'sessionResumption'];
+const schemaFields = ['generationConfig', 'inputAudioTranscription', 'outputAudioTranscription', 'translationConfig', 'bidiGenerateContentSetup', 'liveConnectConstraints', 'targetLanguageCode', 'sessionResumption', 'systemInstruction', 'realtimeInputConfig', 'activityStart', 'activityEnd'];
 const safeCodes = new Set(['INVALID_ARGUMENT', 'UNAUTHENTICATED', 'PERMISSION_DENIED', 'RESOURCE_EXHAUSTED', 'UNAVAILABLE', 'INTERNAL', 'invalid_request_error', 'invalid_argument', 'invalid_api_key', 'permission_denied', 'rate_limit_exceeded', 'provider_error', 'provider_access_denied', 'provider_busy', 'provider_unavailable', 'connection_timeout', 'connection_lost', 'connection_closed', 'connection_failed', 'invalid_response', 'output_backpressure', 'invalid_request', 'session_stopped', 'invalid_audio', 'setup_timeout', 'drain_timeout', 'sample_invalid', 'sample_missing', 'session_limit', 'invalid_message', 'http_error', 'unknown_error']);
 
 /** Only structural codes and known field names survive; arbitrary text may contain speech or secrets. */
@@ -127,6 +135,12 @@ export function sanitizeError(value: unknown, stage: string, secrets: string[] =
 /** Explicit diagnostic transformations stay outside production; live calls never automatically retry. */
 export function alternativeSetup(setup: ObjectValue, variant: SetupVariant): ObjectValue {
   let configured = setup;
+  if (variant.polishDialect !== undefined) {
+    const {systemInstruction: _discarded, ...rest} = configured; void _discarded;
+    const instruction = geminiArabicInstruction(variant.polishDialect);
+    configured = instruction ? {...rest,systemInstruction:{parts:[{text:instruction}]}} : rest;
+  }
+  if (variant.polishTail !== undefined) configured = applyPolishTailSetup(configured,variant.polishTail);
   if (variant.echoTargetLanguage !== undefined) configured = { ...configured, generationConfig: { ...object(configured.generationConfig),
     translationConfig: { ...object(object(configured.generationConfig)?.translationConfig), echoTargetLanguage: variant.echoTargetLanguage } } };
   if (variant.omitSessionResumption) {
@@ -167,6 +181,7 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     inputPattern: { sampleDurationMs: 0, speechSentMs: 0, silenceSentMs: 0, wireAudioSentMs: 0, providerPaddingMs: 0, endInput: 'omitted', drainLimitMs: timing.drain, drainElapsedMs: 0, chunkMs: 100, paceMs: timing.pace },
     ...(options.diagnostic ? { diagnostics: { messages: [], closes: [] } } : {}) };
   if (options.saveSpeech) result.capture = { status: 'pending' };
+  if (options.polishSample) result.polish = { sample: options.polishSample, dialect: options.polishDialect, tail: options.polishTail, codesMatch: false, firstNonSilentAfterSpeechMs: null };
   const startedAt = Date.now();
   let sequence = 0;
   const secrets = [key];
@@ -180,6 +195,11 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
   const capturedFrames: AudioFrame[] = [];
   let capturedDurationMs = 0;
   let capturedCaption = '';
+  let polishCaption = '';
+  let polishCaptionRejected = false;
+  const canSavePolishCaption = options.polishDialect !== undefined && permitsPolishCaption(options.polishSample);
+  const checkReverseMeaning = options.polishDialect !== undefined && ['saudi','egyptian'].includes(options.polishSample ?? '');
+  let reverseCaption = '';
   let captureRejected: string | undefined;
   const rejectCapture = (reason: string) => { captureRejected ??= reason; capturedFrames.length = 0; capturedCaption = ''; };
   const addError = (value: unknown, stage: string) => { result.errors.push(sanitizeError(value, stage, secrets)); failed = true; };
@@ -205,12 +225,13 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     }
   };
   try {
-    const speech = options.experiment === 'long-speech' ? options.longSpeech?.() : options.speech(context.source);
+    const speech = options.polishSample ? options.polishSpeech?.() : options.experiment === 'long-speech' ? options.longSpeech?.() : options.speech(context.source);
     if (!speech) throw new Error('sample_missing');
     result.sample = { requestedLanguage: speech.sample.requestedLanguage, spokenLanguage: speech.sample.spokenLanguage, fallback: speech.sample.fallback, file: speech.sample.file };
     const frame = speech.frame;
     if (!frame.samples.length || !Number.isFinite(frame.sampleRate) || frame.sampleRate < 8000 || frame.sampleRate > 96000) throw new Error('sample_invalid');
     result.inputPattern.sampleDurationMs = frame.samples.length / frame.sampleRate * 1000;
+    if (result.polish) result.polish.sampleFacts = polishSpeechFacts(frame);
     const observingFetch: typeof fetch = async (url, init) => {
       const original = JSON.parse(String(init?.body)) as ObjectValue;
       const body = context.provider === 'gemini' ? alternativeToken(original, context.variant) : original;
@@ -280,7 +301,7 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
             if (!harnessSending) result.inputPattern.providerPaddingMs += durationMs;
           }
         }
-        if (realtimeInput?.audioStreamEnd === true) {
+        if (realtimeInput?.audioStreamEnd === true || realtimeInput?.activityEnd) {
           result.inputPattern.endInput = 'sent'; result.inputPattern.endInputAtMs = Date.now()-startedAt;
         }
       },
@@ -291,6 +312,12 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     provider.onTranslatedText(event => {
       if (inputStarted === undefined) return;
       result.translatedTranscript = true;
+      if (checkReverseMeaning) reverseCaption = (reverseCaption + event.text).slice(0,400);
+      if (canSavePolishCaption && !polishCaptionRejected) {
+        if (polishCaption.length + event.text.length > 400 || secrets.some(secret => secret && (polishCaption+event.text).includes(secret))) {
+          polishCaption = ''; polishCaptionRejected = true;
+        } else polishCaption += event.text;
+      }
       if (options.saveSpeech && !captureRejected) {
         if (capturedCaption.length + event.text.length > 400) rejectCapture('caption_limit');
         else {
@@ -319,9 +346,16 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     if (failed) { result.completion = 'setup_failed'; return result; }
     inputStarted = Date.now();
     result.inputPattern.speechStartedAtMs = inputStarted-startedAt;
+    if (options.polishTail !== undefined) beginPolishTailInput(options.polishTail,value=>observed.send(value));
     const chunkSize = Math.round(frame.sampleRate / 10);
     const limit = Math.min(frame.samples.length, Math.round(frame.sampleRate * timing.sampleLimit / 1000));
     for (let offset = 0; offset < limit && !failed; offset += chunkSize) {
+      const lastSpeechOffset = result.polish?.sampleFacts?.lastSpeechOffsetMs;
+      if (result.polish && lastSpeechOffset !== null && lastSpeechOffset !== undefined) {
+        const chunkStartMs = offset/frame.sampleRate*1000;
+        const chunkEndMs = Math.min(offset+chunkSize,limit)/frame.sampleRate*1000;
+        if (lastSpeechOffset>chunkStartMs && lastSpeechOffset<=chunkEndMs) result.polish.voicedInputEndedAtMs=Date.now()-startedAt+lastSpeechOffset-chunkStartMs;
+      }
       harnessSending = true;
       try { provider.sendAudio({ sampleRate: frame.sampleRate, samples: frame.samples.subarray(offset, Math.min(offset + chunkSize, limit)) }); }
       finally { harnessSending = false; }
@@ -340,7 +374,8 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     }
     if (options.experiment !== 'continuous-silence' && !failed) {
       result.inputPattern.endInputCalledAtMs = Date.now()-startedAt;
-      if (options.experiment === 'trailing-silence') observed.send({ realtimeInput: { audioStreamEnd: true } });
+      if (options.polishTail !== undefined) await endPolishTailInput(options.polishTail,{send:value=>observed.send(value),wait:pause,isCancelled:()=>failed});
+      else if (options.experiment === 'trailing-silence') observed.send({ realtimeInput: { audioStreamEnd: true } });
       else provider.endInput();
       if (context.provider === 'gemini') {
         const flushDeadline = Date.now()+3000;
@@ -378,6 +413,24 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
     provider?.stop();
     socket?.close();
     if (result.diagnostics) result.diagnostics.clientClosedAtMs = Date.now()-startedAt;
+    if (result.polish) {
+      const matches = (codes: string[],language: Language) => codes.length>0 && codes.every(code=>code.toLowerCase().split('-')[0]===language);
+      result.polish.codesMatch = matches(result.sourceCodes,context.source) && matches(result.translatedCodes,context.target);
+      const firstAudio = result.audioOutput.firstNonSilentAudioMs;
+      if (firstAudio !== null && result.inputPattern.speechStartedAtMs !== undefined && result.inputPattern.speechEndedAtMs !== undefined) {
+        const firstAt = result.inputPattern.speechStartedAtMs+firstAudio;
+        result.polish.firstNonSilentAfterInputEndMs = firstAt-result.inputPattern.speechEndedAtMs;
+        if (result.polish.voicedInputEndedAtMs !== undefined) result.polish.firstNonSilentAfterSpeechMs=firstAt-result.polish.voicedInputEndedAtMs;
+      }
+      if (checkReverseMeaning) result.polish.reverseMeaning={entrance:/\b(?:entrance|entry|gate)\b/i.test(reverseCaption),water:/\bwater\b/i.test(reverseCaption),request:/\b(?:want|need|would like|like some)\b/i.test(reverseCaption)};
+      reverseCaption='';
+      if (canSavePolishCaption) {
+        const caption = polishCaptionRejected ? undefined : safePolishCaption(polishCaption,secrets);
+        result.polish.captionStatus = caption ? 'saved' : 'rejected';
+        if (caption) { result.polish.caption=caption; result.polish.markers=inspectArabicMarkers(caption); }
+      } else result.polish.captionStatus = 'not_authorized';
+      polishCaption = '';
+    }
     if (options.saveSpeech) {
       const language = context.target as 'ar' | 'zh';
       const targetMatches = result.translatedCodes.length > 0 && result.translatedCodes.every(code => language === 'ar' ? /^ar(?:-|$)/i.test(code) : /^zh(?:-|$)/i.test(code));
@@ -403,6 +456,7 @@ async function runAttempt(context: AttemptContext, key: string, options: CheckOp
 }
 
 export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> {
+  validatePolishOptions({...options,source:options.directions?.[0]?.source,target:options.directions?.[0]?.target});
   if (!options.fixture && !options.taskLease) throw new Error('task_budget_required');
   if (!options.fixture && options.directions?.some(direction => direction.provider !== 'gemini')) throw new Error('task_provider_not_authorized');
   if (options.diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(options.diagnostic) || options.directions?.length !== 1 || options.directions[0].provider !== 'gemini')) throw new Error('invalid_diagnostic');
@@ -420,6 +474,8 @@ export async function runLiveCheck(options: CheckOptions): Promise<CheckReport> 
     const key = options.keys[direction.provider];
     if (!key) { if (!report.skipped.includes(direction.provider)) report.skipped.push(direction.provider); continue; }
     let variant: SetupVariant = { token: 'production', socket: 'production' };
+    if (options.polishDialect !== undefined) variant.polishDialect = options.polishDialect;
+    if (options.polishTail !== undefined) variant.polishTail = options.polishTail;
     if (options.experiment === 'echo') variant.echoTargetLanguage = true;
     if (options.experiment === 'no-resumption') variant.omitSessionResumption = true;
     if (options.experiment === 'guide-transcripts') variant.socket = 'guide-transcripts';
@@ -493,10 +549,11 @@ export function renderReport(report: CheckReport): string {
     '## Attempts', '', '| # | Provider / direction | Variant | Setup | Source / translated text | Audio / first ms | Returned source / translated codes | Result |', '|---|---|---|---|---|---|---|---|'];
   for (const attempt of report.attempts) lines.push(`| ${attempt.attempt} | ${attempt.provider} ${attempt.source}→${attempt.target}${attempt.probe ? ' probe' : ''} | ${attempt.experiment}; ${attempt.variant.token} / ${attempt.variant.socket} | ${attempt.setupAccepted} | ${attempt.sourceTranscript} / ${attempt.translatedTranscript} | ${attempt.translatedAudio} / ${attempt.firstAudioMs ?? '—'} | ${attempt.sourceCodes.join(',') || '—'} / ${attempt.translatedCodes.join(',') || '—'} | ${attempt.completion} |`);
   lines.push('', '## Configuration and sanitized errors', '', 'Provider free-text errors are omitted because they may echo credentials or speech; safe codes, known schema field names and the rejection classification are retained.', '',
-    report.attempts.some(attempt => attempt.capture) ? 'Explicit sample saving was requested. Only a verified, bounded translated WAV and its short caption/provenance in the speech manifest may be saved; each capture outcome and artifact path is recorded below. No audio or caption content appears in this report.' : 'No audio or transcripts are saved.', '');
+    report.attempts.some(attempt => attempt.polish?.captionStatus === 'saved') ? 'Only bounded Arabic captions for the five authorized fixed English polish sentences are retained. No audio, source captions, Arabic-input captions or ordinary conversations are saved. Marker counts are lexical evidence, not proof of accent.' : report.attempts.some(attempt => attempt.capture) ? 'Explicit sample saving was requested. Only a verified, bounded translated WAV and its short caption/provenance in the speech manifest may be saved; each capture outcome and artifact path is recorded below. No audio or caption content appears in this report.' : 'No audio or transcripts are saved.', '',
+    ...(report.attempts.some(attempt=>attempt.polish) ? ['Polish timing is signed first non-silent wire audio minus the scheduled last voiced input boundary (10 ms RMS threshold), with full-file input-end timing also retained. Negative means output arrived before speech finished. This is neither acoustic playback nor physical-phone latency. Saudi/Egyptian samples test synthetic wording, not native accents; only in-memory English meaning checks survive as booleans.', ''] : []));
   for (const attempt of report.attempts) {
     lines.push(`### Attempt ${attempt.attempt}`, '', '```json', JSON.stringify({ sample: attempt.sample, configuredTarget: attempt.configuredTarget,
-      taskSession: attempt.taskSession, experiment: attempt.experiment, inputPattern: attempt.inputPattern, audioOutput: attempt.audioOutput, capture: attempt.capture, credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors,
+      taskSession: attempt.taskSession, experiment: attempt.experiment, polish: attempt.polish, inputPattern: attempt.inputPattern, audioOutput: attempt.audioOutput, capture: attempt.capture, credentialRequest: attempt.credentialRequest ?? null, setupMessage: attempt.setupMessage ?? null, errors: attempt.errors,
       ...(attempt.diagnostics ? { diagnostics: attempt.diagnostics } : {}) }, null, 2), '```', '');
   }
   lines.push('## Still needs live evidence', '', report.mode === 'fixture'
@@ -516,7 +573,7 @@ export async function appendCheckReport(report: CheckReport, destination: string
 export function checkFailed(report: CheckReport): boolean {
   const finalDirections = new Map<string, AttemptResult>();
   for (const attempt of report.attempts) finalDirections.set(`${attempt.provider}/${attempt.source}/${attempt.target}/${!!attempt.probe}`, attempt);
-  return report.budgetReached || [...finalDirections.values()].some(attempt => !attempt.setupAccepted || attempt.errors.length > 0 || attempt.capture?.status === 'not_saved' ||
+  return report.budgetReached || [...finalDirections.values()].some(attempt => !attempt.setupAccepted || attempt.errors.length > 0 || attempt.capture?.status === 'not_saved' || (attempt.polish && !attempt.polish.codesMatch) ||
     (attempt.completion !== 'inconclusive_same_language_fallback' && (!attempt.sourceTranscript || !attempt.translatedTranscript || attempt.audioOutput.nonSilentFrameCount === 0)));
 }
 
@@ -526,9 +583,23 @@ export function resolveFixtureMode(explicitFixture: boolean, hasGeminiKey: boole
   return useFixtures;
 }
 
-export async function main({ fixture, reportPath, diagnostic, source, target, experiment, saveSpeech }: { fixture: boolean; reportPath?: string; diagnostic?: string; source?: string; target?: string; experiment?: string; saveSpeech?: boolean }): Promise<void> {
+function validatePolishOptions(options: {diagnostic?: string; source?: string; target?: string; experiment?: string; saveSpeech?: boolean; polishDialect?: string; polishSample?: string; polishTail?: string}): void {
+  if (options.polishDialect === undefined && options.polishTail === undefined && options.polishSample === undefined) return;
+  if (!options.diagnostic || options.experiment || options.saveSpeech || !options.polishSample || (options.polishDialect !== undefined) === (options.polishTail !== undefined)) throw new Error('invalid_polish');
+  if (options.polishDialect !== undefined) {
+    if (!validPolishDialect(options.polishDialect) || !validPolishDialectSample(options.polishSample)) throw new Error('invalid_polish');
+    const reverse = !permitsPolishCaption(options.polishSample);
+    if (reverse ? options.source !== 'ar' || options.target !== 'en' || options.polishDialect !== 'baseline' : options.source !== 'en' || options.target !== 'ar') throw new Error('invalid_polish');
+  } else {
+    parsePolishTail(options.polishTail); parsePolishSample(options.polishSample);
+    if (options.source !== 'en' || options.target !== 'ar') throw new Error('invalid_polish');
+  }
+}
+
+export async function main({ fixture, reportPath, diagnostic, source, target, experiment, saveSpeech, polishDialect, polishSample, polishTail }: { fixture: boolean; reportPath?: string; diagnostic?: string; source?: string; target?: string; experiment?: string; saveSpeech?: boolean; polishDialect?: string; polishSample?: string; polishTail?: string }): Promise<void> {
   let lease: TaskLease | undefined;
   try {
+    validatePolishOptions({diagnostic,source,target,experiment,saveSpeech,polishDialect,polishSample,polishTail});
     const languages = new Set(['ar','en','zh','ur','hi','id','tr','fr','es','bn']);
     if (diagnostic && (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(diagnostic) || !source || !target || !languages.has(source) || !languages.has(target) || source === target)) throw new Error('invalid_diagnostic');
     if (experiment && (!diagnostic || !experiments.includes(experiment as Experiment) || source !== 'en' || (experiment === 'target-control' ? target !== 'es' && target !== 'fr' : experiment === 'long-speech' ? target !== 'ar' && target !== 'zh' : target !== 'ar'))) throw new Error('invalid_experiment');
@@ -549,11 +620,13 @@ export async function main({ fixture, reportPath, diagnostic, source, target, ex
       speech: readSpeechSample, fixture: useFixtures, taskLease: useFixtures ? undefined : lease,
       ...(experiment ? { experiment: experiment as Experiment } : {}),
       ...(saveSpeech ? { saveSpeech: true, saveTranslatedSpeech } : {}),
+      ...(polishDialect ? {polishDialect:polishDialect as ArabicRegister,polishSample,polishSpeech:()=>readPolishDialectSpeech(polishSample as PolishDialectSample)} : {}),
+      ...(polishTail !== undefined ? {polishTail:parsePolishTail(polishTail),polishSample,polishSpeech:()=>readPolishTailSpeech(parsePolishSample(polishSample))} : {}),
       longSpeech: () => ({ frame: parsePcmWav(readFileSync(new URL('../tests/fixtures/speech/en-long.wav', import.meta.url))),
         sample: JSON.parse(readFileSync(new URL('../tests/fixtures/speech/en-long.json', import.meta.url),'utf8')) as Speech['sample'] }),
       ...(diagnostic ? { diagnostic, directions: [{ provider: 'gemini' as const, source: source as Language, target: target as Language }] } : {}),
       ...(useFixtures ? { timings: { pace: 20, quiet: 20, drain: 1000, sampleLimit: 400 } } : {}) });
-    await appendCheckReport(report, reportPath ?? new URL('../docs/live-check.md', import.meta.url));
+    await appendCheckReport(report, reportPath ?? new URL(polishDialect ? '../docs/polish-dialect.md' : polishTail !== undefined ? '../docs/polish-tail.md' : '../docs/live-check.md', import.meta.url));
     console.log(`${useFixtures ? 'Fixture' : 'Live'} check: ${report.sessions}/${report.limit} sessions; sanitized report written.`);
     if (checkFailed(report)) process.exitCode = 1;
   } catch {

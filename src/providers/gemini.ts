@@ -1,9 +1,9 @@
 import { outputLanguages } from './languages';
+import { geminiSetup } from './gemini-instruction';
 import { decodePcm16, encodePcm16, PcmResampler } from './pcm';
 import type { AudioFrame, SessionCredential, SocketTransport, TextEvent, TranslationProvider } from './types';
 
 const endpoint = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
-const model = 'models/gemini-3.5-live-translate-preview';
 const inputTailFrame = encodePcm16(new Float32Array(1600));
 const maximumPendingSilenceSeconds = 6;
 
@@ -51,24 +51,12 @@ export class GeminiProvider implements TranslationProvider {
     const generation = this.generation;
     const promise = new Promise<void>((resolve, reject) => { this.pending = { resolve, reject }; });
     this.timer = setTimeout(() => this.fail('connection_timeout'), this.timeoutMs);
-    const targetLanguageCode = credential.target === 'zh' ? 'zh-Hans' : credential.target;
     void this.transport.connect(`${endpoint}?access_token=${encodeURIComponent(credential.token)}`, {
       message: data => { if (generation === this.generation) this.receive(data); },
       error: code => { if (generation === this.generation) this.fail(code); },
     }).then(() => {
       if (generation !== this.generation || !this.pending) return;
-      this.transport.send({
-        setup: {
-          model,
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            translationConfig: { targetLanguageCode, echoTargetLanguage: false },
-          },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          sessionResumption: {},
-        },
-      });
+      this.transport.send({ setup: geminiSetup(credential.target) });
     }).catch(() => { if (generation === this.generation) this.fail('connection_lost'); });
     return promise;
   }

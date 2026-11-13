@@ -69,6 +69,8 @@ describe('session boundary',()=>{
       const setup=payload.bidiGenerateContentSetup;
       expect(setup.model).toBe('models/gemini-3.5-live-translate-preview');
       expect(setup.generationConfig.translationConfig).toEqual({targetLanguageCode:['en','ar'][index],echoTargetLanguage:false});
+      if (index === 1) expect(setup.systemInstruction).toEqual({parts:[{text:expect.stringContaining('Modern Standard Arabic')}]});
+      else expect(setup.systemInstruction).toBeUndefined();
       expect(setup.outputAudioTranscription).toEqual({});
       expect(setup.sessionResumption).toEqual({});
       expect(setup.generationConfig.inputAudioTranscription).toBeUndefined();
