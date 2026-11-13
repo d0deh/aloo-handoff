@@ -88,8 +88,8 @@ export class GeminiProvider implements TranslationProvider {
   endInput(): void {
     if (!this.ready || !this.sentInput || this.inputTailRemaining) return;
     // The translation stream needs a short, paced silence after brief speech.
-    // Twenty 100 ms frames occupy a full two seconds before audioStreamEnd.
-    this.inputTailRemaining = 20;
+    // Sixteen 100 ms frames provide a 1.6-second tail before audioStreamEnd.
+    this.inputTailRemaining = 16;
     this.scheduleInputTail();
   }
 

@@ -109,7 +109,7 @@ describe('Gemini protocol', () => {
     provider.stop();
   });
 
-  it('resamples input and paces one two-second tail before ending each hold', async () => {
+  it('resamples input and paces one 1.6-second tail before ending each hold', async () => {
     vi.useFakeTimers();
     const { socket, provider } = await connect();
     provider.sendAudio({ samples: new Float32Array(4800).fill(0.5), sampleRate: 48000 });
@@ -123,21 +123,21 @@ describe('Gemini protocol', () => {
     await vi.advanceTimersByTimeAsync(1);
     const firstTail = socket.sent[2] as typeof packet;
     expect(decodePcm16(firstTail.realtimeInput.audio.data).samples).toEqual(new Float32Array(1600));
-    await vi.advanceTimersByTimeAsync(1899);
-    expect(socket.sent).toHaveLength(21);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(socket.sent).toHaveLength(17);
     expect(socket.sent).not.toContainEqual({ realtimeInput: { audioStreamEnd: true } });
     await vi.advanceTimersByTimeAsync(1);
-    expect(socket.sent).toHaveLength(23);
-    expect(socket.sent[22]).toEqual({ realtimeInput: { audioStreamEnd: true } });
-    expect(provider.getInputSecondsSent()).toBeCloseTo(2.1);
+    expect(socket.sent).toHaveLength(19);
+    expect(socket.sent[18]).toEqual({ realtimeInput: { audioStreamEnd: true } });
+    expect(provider.getInputSecondsSent()).toBeCloseTo(1.7);
     provider.endInput();
     await vi.advanceTimersByTimeAsync(500);
-    expect(socket.sent).toHaveLength(23);
+    expect(socket.sent).toHaveLength(19);
     provider.sendAudio({ samples: new Float32Array(1600), sampleRate: 16000 });
     provider.endInput();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(socket.sent).toHaveLength(45);
-    expect(provider.getInputSecondsSent()).toBeCloseTo(4.2);
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(socket.sent).toHaveLength(37);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(3.4);
     provider.stop();
   });
 
@@ -154,8 +154,8 @@ describe('Gemini protocol', () => {
     expect(provider.getInputSecondsSent()).toBeCloseTo(0.5);
     expect(socket.sent).not.toContainEqual({ realtimeInput: { audioStreamEnd: true } });
     provider.endInput();
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(provider.getInputSecondsSent()).toBeCloseTo(2.5);
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(2.1);
     expect(socket.sent.filter(packet => JSON.stringify(packet).includes('audioStreamEnd'))).toHaveLength(1);
     provider.stop();
   });

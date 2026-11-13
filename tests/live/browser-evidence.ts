@@ -4,6 +4,11 @@ export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceA
 export type NativeCleanup={sockets:number;closedSockets:number;tracks:number;endedTracks:number;pendingMicrophones:number};
 declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup}}
 
+/** Signed observation from the last non-silent capture-worklet packet. */
+export function playbackAfterInputMs(probe:Pick<Probe,'playbackAt'|'lastInput'>) {
+  return probe.playbackAt&&probe.lastInput ? Math.round(probe.playbackAt-probe.lastInput) : null;
+}
+
 /** Runs in the page. Retains native handles only; receipts contain counts and times. */
 export function installLiveProbe({manualInstall=false}={}){
   const probe:Probe=window.__aloLive={firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0,micRequests:0};

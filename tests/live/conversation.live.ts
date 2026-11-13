@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {acquireTaskLease} from '../../scripts/live-budget';
 import {prepareMicrophone} from '../../scripts/live-browser-input.mjs';
-import {installLiveProbe,nativeCleanupComplete,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
+import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
 
 const cases=[
   {name:'en-ar-hold',source:'en',target:'ar',mode:'hold',file:'en.wav',device:null},
@@ -63,7 +63,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     step='access';await page.getByRole('button',{name:labels.start,exact:true}).click();
     const passcode=page.getByLabel(labels.passcode,{exact:true});await expect(passcode).toHaveValue('');await shot('04-passcode-empty');
     await passcode.fill(process.env.TESTER_PASSCODE!);await page.getByRole('button',{name:labels.continue,exact:true}).click();
-    step='consent';await expect(page.getByRole('dialog')).toBeVisible();await shot('05-consent');
+    step='consent';await expect(page.getByRole('dialog').getByRole('button',{name:labels.agree,exact:true})).toBeVisible();await shot('05-consent');
     await page.getByRole('button',{name:labels.agree,exact:true}).click();
     step='connect';await expect(page.locator('.conversation')).toHaveAttribute('data-phase',/ready|listening/,{timeout:20000});
     await expect(page.getByTestId('speaker-a')).toHaveAttribute('lang',item.source);await expect(page.getByTestId('speaker-b')).toHaveAttribute('lang',item.target);
@@ -113,7 +113,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,mints,evidencePhase:evidence||null,
       ...(item.device?{emulation:{engine:'Chromium',device:item.device,viewport,touch:true,userAgent:phone!.userAgent,physicalPhone:false,microphone:'committed WAV fake device; permission automatically granted',install:'manual app instructions; browser install sheet not exercised'},screenshots:shots,pauseCleanup}:{}),endCleanup,
       evidence:probe?{sourceCaption:!!probe.sourceAt,translatedCaption:!!probe.translationAt,nonSilentGatedPlayback:probe.playbackPeak>0,inputFrames:probe.inputFrames,micRequests:probe.micRequests,
-        sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput)}:null};
+        sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput),playbackAfterLastInputMs:playbackAfterInputMs(probe)}:null};
     mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${evidence?evidence+'-':''}${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
     info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});
     if(cleanupFailed)throw new Error('live_browser_cleanup_failed');

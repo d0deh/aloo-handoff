@@ -8,7 +8,7 @@ import type {Reporter,TestCase,TestResult} from '@playwright/test/reporter';
 import SafeReporter from './live/safe-reporter';
 import {liveBrowserOptions} from '../scripts/live-browser.mjs';
 import {prepareMicrophone} from '../scripts/live-browser-input.mjs';
-import {installLiveProbe,nativeCleanupComplete,safeScreenshot} from './live/browser-evidence';
+import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot} from './live/browser-evidence';
 
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function isolated(args:string[],ci='',envFailure='env_file_forbidden'){
@@ -83,6 +83,11 @@ describe('explicit live browser boundary',()=>{
 });
 
 describe('native phone cleanup and safe evidence',()=>{
+  it('reports playback relative to the last input without substituting an absent timestamp',()=>{
+    expect(playbackAfterInputMs({playbackAt:2000.1,lastInput:1450.3})).toBe(550);
+    expect(playbackAfterInputMs({playbackAt:0,lastInput:1450})).toBeNull();
+    expect(playbackAfterInputMs({playbackAt:1450,lastInput:0})).toBeNull();
+  });
   it('requires CLOSED native sockets, ended tracks and no pending permission before a second batch',async()=>{
     class Socket {static CLOSED=3;readyState=1;}
     class Worklet {port={addEventListener:vi.fn(),start:vi.fn()};}

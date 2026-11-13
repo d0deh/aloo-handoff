@@ -281,12 +281,12 @@ describe('observed Gemini stream integration',()=>{
     for(let index=0;index<70;index++){await vi.advanceTimersByTimeAsync(100);f.sockets.a.receive(output(0));}
     expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',micLive:mode==='auto',error:null});
     expect(f.audio.playCalls).toHaveLength(1);expect(f.metrics).toHaveLength(1);
-    expect(f.metrics[0]).toMatchObject({outcome:'completed',firstAudioReceivedMs:mode==='auto'?3400:3300,audioSecondsSent:mode==='auto'?8.2:3.5});
+    expect(f.metrics[0]).toMatchObject({outcome:'completed',firstAudioReceivedMs:mode==='auto'?3400:3300,audioSecondsSent:mode==='auto'?7.4:3.1});
     for(const side of mode==='auto'?['a','b'] as const:['a'] as const){
       const end=f.sockets[side].sent.find(item=>item.packet.realtimeInput?.audioStreamEnd)!;
-      expect(end.at-releasedAt).toBe(2000);
+      expect(end.at-releasedAt).toBe(1600);
       const tail=f.sockets[side].sent.filter(item=>item.packet.realtimeInput?.audio&&item.at>releasedAt);
-      expect(tail).toHaveLength(20);expect(tail.every(item=>!item.capture&&decodePcm16(item.packet.realtimeInput!.audio!.data,16000).samples.every(sample=>sample===0))).toBe(true);
+      expect(tail).toHaveLength(16);expect(tail.every(item=>!item.capture&&decodePcm16(item.packet.realtimeInput!.audio!.data,16000).samples.every(sample=>sample===0))).toBe(true);
       expect(tail.slice(1).every((item,index)=>item.at-tail[index].at===100)).toBe(true);
     }
     f.controller.end();expect(vi.getTimerCount()).toBe(0);

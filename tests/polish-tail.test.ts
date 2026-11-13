@@ -20,7 +20,7 @@ describe('isolated Gemini tail experiments', () => {
     expect(applyPolishTailSetup(structuredClone(setup), 'manual')).toEqual(patched);
   });
 
-  it.each(['2000', '1500', '1000', '700', '400'] as const)('paces every %s ms candidate in 100 ms frames with exactly one final audioStreamEnd', async mode => {
+  it.each(['2000', '1600', '1500', '1000', '700', '400'] as const)('paces every %s ms candidate in 100 ms frames with exactly one final audioStreamEnd', async mode => {
     const events: unknown[] = [];
     const elapsed: number[] = [];
     let clock = 0;

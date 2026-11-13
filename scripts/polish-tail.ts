@@ -5,7 +5,7 @@ import type { AudioFrame } from '../src/providers/types';
 import { parsePcmWav } from './speech';
 
 // Harness-only variants. No production provider configuration is changed here.
-export const polishTailValues = ['2000', '1500', '1000', '700', '400', '0', 'manual'] as const;
+export const polishTailValues = ['2000', '1600', '1500', '1000', '700', '400', '0', 'manual'] as const;
 export type PolishTail = typeof polishTailValues[number];
 export type PolishSample = 'short' | 'five';
 type Setup = Record<string, unknown>;

@@ -338,8 +338,8 @@ describe('credential-free live harness', () => {
       return { attempt: report.attempts[0], packets };
     };
     const baseline = await evidence();
-    expect(baseline.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, wireAudioSentMs: 2200, providerPaddingMs: 2000,
-      endInputCalledAtMs: 200, endInputAtMs: 2200, endInput: 'sent', drainLimitMs: 12000, drainElapsedMs: 12000 });
+    expect(baseline.attempt.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, wireAudioSentMs: 1800, providerPaddingMs: 1600,
+      endInputCalledAtMs: 200, endInputAtMs: 1800, endInput: 'sent', drainLimitMs: 12000, drainElapsedMs: 12000 });
     const long = await evidence('long-speech');
     expect(long.attempt.sample.file).toBe('en-long.wav');
     expect(long.attempt.inputPattern).toMatchObject({ speechSentMs: 7000, silenceSentMs: 0, endInput: 'sent', drainLimitMs: 12000 });
@@ -431,22 +431,22 @@ describe('credential-free live harness', () => {
     const report = await settle(runLiveCheck(options({ diagnostic: 'audio-measurement', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }],
       socketFactory, timings: { setup: 100, drain: 1000, quiet: 400, pace: 100 } })));
     const result = report.attempts[0];
-    const frames = mode === 'speech-then-zero' ? 9 : 13;
+    const frames = mode === 'speech-then-zero' ? 8 : 12;
     expect(result.firstAudioMs).toBe(0); expect(result.audioOutput.frameCount).toBe(frames); expect(result.audioOutput.durationMs).toBe(frames*10);
-    expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, providerPaddingMs: 2000, endInput: 'sent', drainElapsedMs: mode === 'speech-then-zero' ? 0 : 1000 });
+    expect(result.inputPattern).toMatchObject({ speechSentMs: 200, silenceSentMs: 0, providerPaddingMs: 1600, endInput: 'sent', drainElapsedMs: mode === 'speech-then-zero' ? 0 : 1000 });
     if (mode === 'speech-then-zero') {
       expect(result.completion).toBe('output_quiet'); expect(result.errors).toEqual([]); expect(checkFailed(report)).toBe(false);
-      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 1, exactZeroFrameCount: 8, deliveredFrameCount: 1, firstNonSilentAudioMs: 0, lastNonSilentAudioAtMs: 0, lastNonZeroAtMs: 0 });
+      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 1, exactZeroFrameCount: 7, deliveredFrameCount: 1, firstNonSilentAudioMs: 0, lastNonSilentAudioAtMs: 0, lastNonZeroAtMs: 0 });
       expect(result.audioOutput.peak).toBeGreaterThan(0.04); expect(result.audioOutput.maxRms).toBeGreaterThan(0.04);
     } else if (mode === 'continuous-speech') {
       expect(result.completion).toBe('output_observed_at_deadline'); expect(checkFailed(report)).toBe(false);
-      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 13, exactZeroFrameCount: 0, deliveredFrameCount: 13, lastNonZeroAtMs: 3000 });
+      expect(result.audioOutput).toMatchObject({ nonSilentFrameCount: 12, exactZeroFrameCount: 0, deliveredFrameCount: 12, lastNonZeroAtMs: 2750 });
     } else {
       expect(result.completion).toBe('drain_timeout'); expect(checkFailed(report)).toBe(true);
       expect(result.audioOutput.nonSilentFrameCount).toBe(0); expect(result.audioOutput.firstNonSilentAudioMs).toBeNull();
-      expect(result.audioOutput.exactZeroFrameCount).toBe(mode === 'only-zero' ? 13 : 0);
-      expect(result.audioOutput.deliveredFrameCount).toBe(mode === 'only-zero' ? 0 : 13);
-      expect(result.audioOutput.lastNonZeroAtMs).toBe(mode === 'only-zero' ? null : 3000);
+      expect(result.audioOutput.exactZeroFrameCount).toBe(mode === 'only-zero' ? 12 : 0);
+      expect(result.audioOutput.deliveredFrameCount).toBe(mode === 'only-zero' ? 0 : 12);
+      expect(result.audioOutput.lastNonZeroAtMs).toBe(mode === 'only-zero' ? null : 2750);
     }
     const text = renderReport(report);
     expect(text).toContain('full completion was not confirmed');
@@ -525,8 +525,8 @@ describe('credential-free live harness', () => {
     };
     const report = await settle(runLiveCheck(options({ diagnostic: 'send-failure', directions: [{ provider: 'gemini', source: 'en', target: 'ar' }], socketFactory })));
     const input = report.attempts[0].inputPattern;
-    expect(input.wireAudioSentMs).toBe(failure === 'audio' ? 0 : 2200);
-    expect(input.providerPaddingMs).toBe(failure === 'audio' ? 0 : 2000);
+    expect(input.wireAudioSentMs).toBe(failure === 'audio' ? 0 : 1800);
+    expect(input.providerPaddingMs).toBe(failure === 'audio' ? 0 : 1600);
     expect(input.endInput).toBe('omitted'); expect(input.endInputAtMs).toBeUndefined();
     expect(checkFailed(report)).toBe(true);
   });

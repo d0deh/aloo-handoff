@@ -11,9 +11,9 @@ Follow `POLISH_PROMPT.md`. Extend the existing ledger from 50 to 90 units and pr
 
 ## 2. Reply speed
 
-- [ ] Compare the existing two-second tail with 1500, 1000, 700 and 400 ms, stream end alone and manual activity end on short and long fixed inputs.
-- [ ] Repeat successful candidates, choose a safety margin, and verify Hold and Auto lifecycle and timing.
-- [ ] Five checks and commit.
+- [x] Compare the existing two-second tail with 1500, 1000, 700 and 400 ms, stream end alone and manual activity end on short and long fixed inputs.
+- [x] Repeat successful candidates, verify the 1600 ms margin and both mode lifecycles, and document mixed first-reply timings.
+- [x] Five checks and commit.
 
 ## 3. Live review bugs
 
