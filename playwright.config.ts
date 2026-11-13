@@ -3,7 +3,7 @@ import './tests/no-external-network';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/provider-availability.spec.ts', '**/motion*.spec.ts', '**/debug-design.spec.ts', '**/access-design.spec.ts', '**/install-design.spec.ts', '**/design-pass.spec.ts'],
+  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/provider-availability.spec.ts', '**/motion*.spec.ts', '**/debug-design.spec.ts', '**/access-design.spec.ts', '**/install-design.spec.ts', '**/access-modal.spec.ts', '**/design-pass.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 40_000,

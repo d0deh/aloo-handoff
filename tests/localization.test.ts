@@ -6,7 +6,13 @@ it('provides panel controls, statuses and processing notices for all ten languag
   for (const language of languages) {
     const copy=panelCopy[language.code];
     for(const value of Object.values(copy)) expect(value.length).toBeGreaterThan(0);
-    expect(copy.notice).toContain('OpenAI'); expect(copy.notice).toContain('Google');
+    expect(copy.notice.split('{provider}')).toHaveLength(2);
+    expect(copy.notice).not.toContain('OpenAI'); expect(copy.notice).not.toContain('Google');
+    for(const provider of ['OpenAI','Google Gemini']) {
+      const notice=copy.notice.replace('{provider}',provider);
+      expect(notice).toContain(provider);expect(notice).not.toContain('{provider}');
+      expect(notice).not.toContain(provider==='OpenAI'?'Google Gemini':'OpenAI');
+    }
     if(language.code!=='en') expect(copy.hold).not.toBe(panelCopy.en.hold);
   }
   expect(panelCopy.zh.hold).toBe('按住说话');expect(panelCopy.ar.hold).toContain('اضغط');

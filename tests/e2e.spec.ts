@@ -139,8 +139,8 @@ test('Arabic/Mandarin fixture keeps source and translated captions on their lang
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await ready(page);
-  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('按住说话 · 中文');
-  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('OpenAI 或 Google 将在沙特阿拉伯境外处理您的语音。');
+  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('按住说话');
+  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('Google Gemini 将在沙特阿拉伯境外处理您的语音。');
   await hold(page, page.getByTestId('speaker-a').getByRole('button'));
   await expect.poll(() => fixture.countTarget('zh')).toBeGreaterThan(0);
   fixture.translate('zh', 'أين الفندق؟', '酒店在哪里？', 'ar', 0.3);
@@ -519,4 +519,71 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
   await shot('conversation-auto', true);
   await page.getByRole('button', { name: 'End', exact: true }).click();
   expect(blockedNetwork).toEqual([]);
+});
+
+test('hold starts synchronously even when pointer capture throws and ignores another pointer',async({page,blockedNetwork})=>{
+  const problems:string[]=[];page.on('pageerror',error=>problems.push(error.message));
+  await installFixture(page);await startEnglish(page);
+  await page.evaluate(()=>{
+    const original=HTMLButtonElement.prototype.setPointerCapture;
+    HTMLButtonElement.prototype.setPointerCapture=function(pointerId){if(this.classList.contains('hold-button'))throw new DOMException('Fixture capture failure','NotFoundError');return original.call(this,pointerId);};
+    document.addEventListener('pointerdown',event=>{if((event.target as Element).closest('.hold-button'))document.documentElement.dataset.holdSameEvent=String(window.__aloFixtureAudio.microphones.at(-1)?.getAudioTracks()[0]?.enabled);});
+  });
+  const button=page.getByTestId('speaker-a').getByRole('button');
+  await button.dispatchEvent('pointerdown',{pointerId:41,pointerType:'touch',button:0});
+  await expect(page.locator('html')).toHaveAttribute('data-hold-same-event','true');
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture','pointerout','pointermove'])await button.dispatchEvent(type,{pointerId:42,pointerType:'touch',button:0,clientX:-10,clientY:-10});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  await button.dispatchEvent('pointerup',{pointerId:41,pointerType:'touch'});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  await page.getByRole('button',{name:'End',exact:true}).click();expect(problems).toEqual([]);expect(blockedNetwork).toEqual([]);
+});
+
+for(const ending of ['pointerup','pointercancel','lostpointercapture','pointerout','blur'] as const)test(`owning ${ending} ends hold even without native pointer capture`,async({page,blockedNetwork})=>{
+  await installFixture(page);await startEnglish(page);
+  const button=page.getByTestId('speaker-a').getByRole('button');await button.focus();
+  await button.dispatchEvent('pointerdown',{pointerId:51,pointerType:'touch',button:0});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  if(ending==='blur')await button.evaluate(element=>element.blur());
+  else await button.dispatchEvent(ending,{pointerId:51,pointerType:'touch',relatedTarget:null});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
+});
+
+test('moving outside a captured rotated talk button ends its hold',async({page,blockedNetwork})=>{
+  await installFixture(page);await startEnglish(page);
+  const button=page.getByTestId('speaker-b').getByRole('button');const box=await button.boundingBox();if(!box)throw new Error('Missing talk button');
+  await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  expect(await button.evaluate(element=>element.hasPointerCapture(1))).toBe(true);
+  await page.mouse.move(box.x+box.width/2,box.y+box.height+4);
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');await page.mouse.up();
+  await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
+});
+
+test('talk accessible names always match their visible labels and notices name the active provider',async({page,blockedNetwork})=>{
+  const fixture=await installFixture(page);await startEnglish(page);
+  const matchLabels=async()=>{for(const side of ['a','b']){const button=page.getByTestId(`speaker-${side}`).getByRole('button');await expect(button).toHaveAccessibleName((await button.innerText()).trim());}};
+  await matchLabels();
+  await expect(page.getByTestId('speaker-a').locator('.processing-notice')).toHaveText('تعالج Google Gemini صوتك خارج السعودية.');
+  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('Google Gemini processes your audio outside Saudi Arabia.');
+  await expect(page.getByTestId('speaker-a').locator('.processing-notice bdi')).toHaveAttribute('dir','ltr');
+  const button=page.getByTestId('speaker-a').getByRole('button');await hold(page,button);await matchLabels();
+  await expect.poll(()=>fixture.countTarget('en')).toBeGreaterThan(0);fixture.translate('en','مرحبا','Hello','ar',2);await expect(page.getByTestId('translation-b')).toHaveText('Hello');await page.keyboard.up('Space');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','speaking');await matchLabels();
+  await page.getByRole('button',{name:'Pause',exact:true}).click();await matchLabels();
+  await page.getByRole('button',{name:'Resume',exact:true}).click();await ready(page);fixture.disconnect('en');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');await matchLabels();
+  await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
+});
+
+test('OpenAI processing notices omit Google in each participant language',async({page,blockedNetwork})=>{
+  await installFixture(page);await configureGemini(page,{a:'en',b:'zh'});
+  await page.goto('/debug');await page.getByRole('button',{name:'OpenAI',exact:true}).click();await page.getByRole('link',{name:'Home',exact:true}).click();
+  await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'provider_not_configured'}}));
+  await page.getByRole('button',{name:'Start conversation',exact:true}).click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');
+  await expect(page.getByTestId('speaker-a').locator('.processing-notice')).toHaveText('OpenAI processes your audio outside Saudi Arabia.');
+  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('OpenAI 将在沙特阿拉伯境外处理您的语音。');
+  await expect(page.locator('.processing-notice')).not.toContainText(['Google','Google']);
+  await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });

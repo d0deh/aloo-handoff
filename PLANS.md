@@ -17,10 +17,10 @@ Follow `POLISH_PROMPT.md`. Extend the existing ledger from 50 to 90 units and pr
 
 ## 3. Live review bugs
 
-- [ ] Hold survives pointer-capture failure and releases on up, cancel and exit. Talk names follow their visible state.
-- [ ] Native modal access and consent with focus return, Escape and Back. Explicit passcode label.
-- [ ] Active-provider processing notices and a clean signed-out status check.
-- [ ] Five checks, commit, deploy fixes for the finish-pass review.
+- [x] Hold survives pointer-capture failure and releases on up, cancel and exit. Talk names follow their visible state.
+- [x] Native modal access and consent with focus return, Escape and Back. Explicit passcode label.
+- [x] Active-provider processing notices and regression coverage for the existing clean signed-out 200 status check.
+- [x] Five checks, commit, deploy fixes for the finish-pass review.
 
 ## 4. Finish pass
 

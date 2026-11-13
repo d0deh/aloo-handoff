@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,type RefObject} from 'react';
+import {useEffect,useRef,type PointerEvent,type RefObject} from 'react';
 import type { ConversationController } from '@/core/conversation';
 import type { Settings } from '@/core/settings';
 import type { Side } from '@/providers/types';
@@ -12,6 +12,7 @@ import { Icon } from './ui';
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
 function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'snapshot'|'settings'|'controller'> & {side:Side;meter:RefObject<HTMLSpanElement|null>}) {
+  const heldPointer=useRef<number|null>(null),heldKey=useRef<string|null>(null);
   const language=languages.find(value=>value.code===settings[side])!;
   const copy=panelCopy[language.code];
   const other=side==='a'?'b':'a';
@@ -22,19 +23,34 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
   const blocked=snapshot.phase!=='ready'&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'?copy.paused:blocked?copy.wait:copy.ready;
   const label=listening?copy.listening:blocked?status:copy.hold;
+  const [noticeBefore,noticeAfter]=copy.notice.split('{provider}');
+  const provider=settings.provider==='openai'?'OpenAI':'Google Gemini';
+  const endHold=(button:HTMLButtonElement)=>{
+    const pointerId=heldPointer.current;
+    const held=pointerId!==null||heldKey.current!==null;
+    heldPointer.current=null;heldKey.current=null;
+    if(held)controller.release(side);
+    // Capture can disappear before the ending event, including on mobile Safari.
+    if(pointerId!==null)try{if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);}catch{/* Capture may already be released. */}
+  };
+  const endPointer=(event:PointerEvent<HTMLButtonElement>)=>{
+    if(heldPointer.current===event.pointerId)endHold(event.currentTarget);
+  };
+  useEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;}},[listening]);
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
     <div className="speaker-top"><span>{language.native}</span><span className="speaker-status" role="status" aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
     <div className="captions" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
       {snapshot.error==='idle'&&<p className="idle-notice" role="status">{copy.idle}</p>}
       {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
-      {!own&&!incoming&&snapshot.error!=='idle'&&<p className="processing-notice">{copy.notice}</p>}
+      {!own&&!incoming&&snapshot.error!=='idle'&&<p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>}
     </div>
-    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={`${copy.hold} · ${language.native}`}
-      onPointerDown={event=>{event.preventDefault();holdHaptic(!blocked);if(blocked)return;event.currentTarget.setPointerCapture(event.pointerId);controller.hold(side);}}
-      onPointerUp={()=>controller.release(side)} onPointerCancel={()=>controller.release(side)} onLostPointerCapture={()=>controller.release(side)} onContextMenu={event=>event.preventDefault()}
-      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();holdHaptic(!blocked);if(!blocked)controller.hold(side);}}}
-      onKeyUp={event=>{if(event.key===' '||event.key==='Enter'){event.preventDefault();controller.release(side);}}} onBlur={()=>controller.release(side)}>
+    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={label}
+      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
+      onPointerMove={event=>{if(heldPointer.current!==event.pointerId)return;const bounds=event.currentTarget.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)endPointer(event);}}
+      onPointerLeave={endPointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
+      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;holdHaptic(!blocked);if(!blocked){heldKey.current=event.key;controller.hold(side);}}}}
+      onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();endHold(event.currentTarget);}}} onBlur={event=>endHold(event.currentTarget)}>
       {!blocked&&<Icon name="mic"/>}<span>{label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><span>{status}</span></div>}
     <span ref={meter} className="voice-meter" data-side={side} aria-hidden="true"><i/><i/><i/><i/></span>
