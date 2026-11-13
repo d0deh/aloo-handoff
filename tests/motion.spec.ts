@@ -196,7 +196,8 @@ test('motion baseline records native capture and worklet continuity', async ({ p
   for (const capture of result.captures) {
     expect(capture.capturedSamples).toBeGreaterThan(0);
     expect(capture.deliveredSamples).toBe(capture.capturedSamples);
-    expect(capture.missingRenderSamples).toBe(0);
+    expect(capture.missingInputSamples).toBe(0);
+    expect(capture.interiorEmptySamples).toBe(0);
   }
   expect(result.playbackBuffers).toBe(25);
   expect(result.latePlaybackStarts).toBe(0);
@@ -227,7 +228,10 @@ for (const enabled of [false, true]) test(`motion capture and audio continuity w
   for (const capture of result.captures) {
     expect(capture.capturedSamples).toBeGreaterThan(0);
     expect(capture.deliveredSamples).toBe(capture.capturedSamples);
-    expect(capture.missingRenderSamples).toBe(0);
+    // Source-unavailable edge quanta are reported separately. Every sample
+    // from first to last real input must still be captured and delivered.
+    expect(capture.missingInputSamples).toBe(0);
+    expect(capture.interiorEmptySamples).toBe(0);
   }
   expect(result.playbackBuffers).toBe(25);
   expect(result.playbackGapMs).toBeLessThan(0.001);
@@ -341,7 +345,9 @@ test('reduced motion removes transitions and uses stationary voice bars', async 
   for (const bar of await page.locator('.voice-meter i').all()) await expect(bar).toHaveCSS('transform', 'none');
   await fixture.voice(false);
   await page.keyboard.up('Space');
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
   fixture.translate('en', 'أين المدخل؟', 'Where is the entrance?', 'ar', 0.5);
+  await expect(page.getByTestId('translation-b')).toHaveText('Where is the entrance?');
   await ready(page);
   expect(await page.evaluate(() => window.__aloMotionProbe.transitions)).toBe(0);
   expect(await page.evaluate(() => document.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);

@@ -58,6 +58,7 @@ type Turn = {
   lastEvent: number;
   lastVoice: number;
   hasVoice: boolean;
+  releaseRequested: boolean;
   seconds: number;
   inputSecondsAtStart: Record<Side, number | null>;
   outputSeconds: number;
@@ -233,21 +234,26 @@ export class ConversationController {
     this.capture(true);
   }
   release(side: Side) {
-    if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null) return;
-    if (!this.turn.hasVoice) {
-      this.capture(false);
-      this.complete('cancelled');
-      return;
-    }
-    if (this.releaseTimer) return;
-    const turn = this.turn;
-    this.releaseTimer = setTimeout(async () => {
+    if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null || this.turn.releaseRequested) return;
+    const turn = this.turn, releasedAt = this.now();
+    turn.releaseRequested = true;
+    const prepareRelease = async () => {
       try {
-        await this.options.audio.flushCapture?.();
-        if (this.turn === turn && turn.end === null) this.endInput(turn.lastVoice);
+        // A short press can end before the worklet's first 100ms packet. Flush
+        // that input before deciding silence; keep its capture generation alive.
+        if (!turn.hasVoice && this.options.audio.flushCapture) await this.options.audio.flushCapture();
+        if (this.turn !== turn || turn.end !== null) return;
+        if (!turn.hasVoice) { this.capture(false); this.complete('cancelled'); return; }
+        this.releaseTimer = setTimeout(async () => {
+          try {
+            await this.options.audio.flushCapture?.();
+            if (this.turn === turn && turn.end === null) this.endInput(turn.lastVoice);
+          } catch { if (this.turn === turn) this.fail('audio_processing_failed'); }
+          finally { if (this.turn === turn) this.releaseTimer = null; }
+        }, Math.max(0,250-(this.now()-releasedAt)));
       } catch { if (this.turn === turn) this.fail('audio_processing_failed'); }
-      finally { this.releaseTimer = null; }
-    }, 250);
+    };
+    void prepareRelease();
   }
   private beginTurn(side: Side | null) {
     const now = this.now();
@@ -256,7 +262,7 @@ export class ConversationController {
     const history=previousSide&&this.state.turnId&&!this.state.history.some(value=>value.id===this.state.turnId)
       ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
       : this.state.history;
-    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
+    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, releaseRequested:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
     this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {

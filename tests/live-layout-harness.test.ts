@@ -4,7 +4,17 @@ import {encodePcm16} from '../src/providers/pcm';
 import {installLayoutCapture} from './live/layout-evidence';
 import {compareFirst300ms,compareFirstWord} from './live/pcm-evidence';
 import {liveBrowserOptions,layoutSessionRequestCost} from '../scripts/live-browser-options.mjs';
-import {appClippingInterpretation,layoutPlans,plannedTurn} from './live/layout-plan';
+import {appClippingInterpretation,layoutPlans,nativeHoldWait,nativeLayoutSequence,plannedTurn} from './live/layout-plan';
+
+it('allows the observed slow setup but still presses 100 ms before each native sample and refuses late timing',()=>{
+ const microphoneAt=1000,afterSlowSetup=microphoneAt+5414;
+ const firstWait=nativeHoldWait({microphoneAt,now:afterSlowSetup},0);
+ expect(firstWait).toBeGreaterThan(0);
+ expect(afterSlowSetup+firstWait).toBe(microphoneAt+nativeLayoutSequence.leadSeconds*1000-100);
+ const warmNow=35000,warmWait=nativeHoldWait({microphoneAt,now:warmNow},1);
+ expect(warmNow+warmWait).toBe(microphoneAt+(nativeLayoutSequence.leadSeconds+nativeLayoutSequence.spacingSeconds)*1000-100);
+ expect(()=>nativeHoldWait({microphoneAt,now:microphoneAt+nativeLayoutSequence.leadSeconds*1000},0)).toThrow('live_browser_missed_native_onset');
+});
 
 it('keeps late-press waveform loss distinct from an app clipping verdict',()=>{
  expect(appClippingInterpretation('clipped',-30,true)).toEqual({verdict:'inconclusive',reason:'late_fixture_press'});

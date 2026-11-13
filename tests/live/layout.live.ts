@@ -10,7 +10,7 @@ import {installLiveProbe,nativeCleanupComplete,type Probe} from './browser-evide
 import {compareFirst300ms,compareFirstWord,compareSourceEnvelope} from './pcm-evidence';
 import {installLayoutCapture} from './layout-evidence';
 import {installControlledInput} from './controlled-input';
-import {appClippingInterpretation,layoutPlans,plannedTurn,type LayoutLanguage,type LayoutSide} from './layout-plan';
+import {appClippingInterpretation,layoutPlans,nativeHoldWait,nativeLayoutSequence,plannedTurn,type LayoutLanguage,type LayoutSide} from './layout-plan';
 
 type TurnReceipt={turn:number;source:LayoutLanguage;target:LayoutLanguage;captureTemperature:string;directionTemperature:string;sourceCaption:boolean;translatedCaption:boolean;nonSilentPlayback:boolean;inputFrames:number;playbackEndToReadyMs:number|null;inputEndToReadyMs:number|null;completionSignal:boolean;probe:Probe;onset?:unknown;appClipping?:unknown;interruption?:unknown;press?:unknown;timing:{pressToReferenceSpeechMs:number|null;[key:string]:unknown}};
 
@@ -34,7 +34,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    references[language]=Array.from(new PcmResampler(16000).process({samples:Float32Array.from(fixture.samples),sampleRate:fixture.rate}));
    return {language,file,sha256:createHash('sha256').update(readFileSync(file)).digest('hex'),sampleRate:fixture.rate};
  });
- const sequence={leadSeconds:item.nearOnset?5:25,spacingSeconds:22};
+ const sequence={...nativeLayoutSequence};
  const provenance={input:item.controlled?'controlled-WebAudio-stream':'native-Chromium-fake-microphone',nonLooping:true,physicalDevice:false,
    browserProcessing:item.controlled?'synthetic-stream-bypasses-capture-DSP':'production-echo-cancellation-noise-suppression-auto-gain',
    applicationPath:'normal-getUserMedia-acquisition-capture-gate-worklet-16k-resampler-Gemini-transport',
@@ -112,8 +112,8 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
        if(item.mode==='hold'){
          if(item.nearOnset){
            step=`turn_${turn+1}_native_onset`;
-           const remaining=await page.evaluate(({sequence,turn})=>window.__aloLayout.microphoneStartedAt()+1000*(sequence.leadSeconds+sequence.spacingSeconds*turn)-100-performance.now(),{sequence,turn});
-           if(remaining<0)throw Error('live_browser_missed_native_onset');await page.waitForTimeout(remaining);
+           const clock=await page.evaluate(()=>({microphoneAt:window.__aloLayout.microphoneStartedAt(),now:performance.now()}));
+           await page.waitForTimeout(nativeHoldWait(clock,turn));
          }
          pendingPress=await press(side,language);
        }

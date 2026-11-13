@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import { ConversationController, type ConversationAudio, type ConversationSettings } from '../src/core/conversation';
 import type { AudioFrame, SessionCredential, Side, SocketTransport, TextEvent, TranslationProvider } from '../src/providers/types';
 import { GeminiProvider } from '../src/providers/gemini';
@@ -6,6 +8,20 @@ import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import type { UtteranceMetric } from '../src/core/metrics';
 
 const frame = (amplitude = .1): AudioFrame => ({samples:new Float32Array(1600).fill(amplitude),sampleRate:16000});
+
+// Uses the production worklet: its first sub-100ms packet exists only locally
+// until flush, exactly as with BrowserAudio's port and capture-generation gate.
+function pendingWorklet(audio:FakeAudio){
+  type Processor={port:{onmessage:(event:{data:Record<string,unknown>})=>void};process:(inputs:Float32Array[][],outputs:Float32Array[][])=>void};
+  let Capture!:new()=>Processor,generation=0;
+  class Base{port={postMessage:(data:{samples?:Float32Array;sampleRate:number;generation:number})=>{if(data.samples&&audio.capture&&data.generation===generation)audio.frameHandler({samples:data.samples,sampleRate:data.sampleRate});}};}
+  runInNewContext(readFileSync('public/capture-worklet.js','utf8'),{AudioWorkletProcessor:Base,sampleRate:16000,Float32Array,registerProcessor:(_name:string,processor:new()=>Processor)=>{Capture=processor;}});
+  const processor=new Capture();
+  audio.setCapture=enabled=>{audio.capture=enabled;processor.port.onmessage({data:{enabled,generation:++generation}});};
+  const flush=vi.fn(async()=>{processor.port.onmessage({data:{flush:true,generation}});});
+  (audio as ConversationAudio).flushCapture=flush;
+  return{flush,feed:(samples:Float32Array)=>{processor.process([[samples]],[[new Float32Array(samples.length)]]);}};
+}
 
 class FakeAudio implements ConversationAudio {
   capture = false;
@@ -686,4 +702,88 @@ describe('microphone release and user-gesture reacquisition',()=>{
     const pending=f.controller.resume();f.controller.end();permission();await pending;
     expect(f.getCredentials).toHaveBeenCalledTimes(1);expect(f.controller.getSnapshot().phase).toBe('ended');
   });
+});
+
+describe('pending first partial worklet packet',()=>{
+  const spoken=()=>Float32Array.from({length:1280},(_value,index)=>Math.sin(index*2*Math.PI*440/16000)*.2);
+  it('production flush emits the exact pending 80ms voiced samples',async()=>{
+    const f=make(),worklet=pendingWorklet(f.audio),samples=spoken();await f.controller.start();f.controller.hold('a');worklet.feed(samples);
+    expect(f.sessions.a[0].sendAudio).not.toHaveBeenCalled();await worklet.flush();
+    expect(f.sessions.a[0].sendAudio).toHaveBeenCalledOnce();expect(f.sessions.a[0].sendAudio.mock.calls[0][0].samples).toEqual(samples);f.controller.end();
+  });
+  it.each(['fresh','replacement'] as const)('retains a %s spoken tap whose first voice exists only in the pending partial packet',async kind=>{
+    const f=make(),worklet=pendingWorklet(f.audio);await f.controller.start();
+    if(kind==='replacement'){
+      f.controller.hold('a');worklet.feed(frame().samples);f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    }
+    f.controller.hold('a');const samples=spoken();worklet.feed(samples);const old=f.sessions.a.at(-1)!;
+    const sentBefore=old.sendAudio.mock.calls.length;f.controller.release('a');await vi.advanceTimersByTimeAsync(0);
+    const current=f.sessions.a.at(-1)!;
+    expect(current.sendAudio.mock.calls.length-(current===old?sentBefore:0)).toBe(1);
+    expect(current.sendAudio.mock.lastCall![0].samples).toEqual(samples);
+    expect(f.getCredentials).toHaveBeenCalledTimes(kind==='replacement'?2:1);
+    await vi.advanceTimersByTimeAsync(249);expect(f.audio.capture).toBe(true);expect(current.endInput).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);expect(f.audio.capture).toBe(false);expect(current.endInput).toHaveBeenCalledOnce();f.controller.end();
+  });
+  it('cancels true partial silence without provider input, padding or a replacement mint',async()=>{
+    const f=make(),worklet=pendingWorklet(f.audio);await f.controller.start();
+    f.controller.hold('a');worklet.feed(frame().samples);f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    f.controller.hold('a');worklet.feed(new Float32Array(1280));f.controller.release('a');await vi.advanceTimersByTimeAsync(0);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',micLive:false,error:null});expect(f.getCredentials).toHaveBeenCalledOnce();expect(f.sessions.a).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(250);expect(f.sessions.a[0].sendAudio).toHaveBeenCalledOnce();expect(f.sessions.a[0].endInput).toHaveBeenCalledOnce();f.controller.end();
+  });
+});
+
+describe('pending first flush races',()=>{
+  it('deduplicates release and keeps the 250ms deadline measured from the press release',async()=>{
+    const f=make();let acknowledge!:()=>void;
+    const flush=vi.fn().mockImplementationOnce(()=>new Promise<void>(resolve=>{acknowledge=resolve;})).mockResolvedValue(undefined);
+    (f.audio as ConversationAudio).flushCapture=flush;await f.controller.start();f.controller.hold('a');f.controller.release('a');f.controller.release('a');
+    expect(flush).toHaveBeenCalledOnce();await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler({samples:new Float32Array(1280).fill(.1),sampleRate:16000});acknowledge();await vi.advanceTimersByTimeAsync(0);
+    f.controller.release('a');expect(flush).toHaveBeenCalledOnce();await vi.advanceTimersByTimeAsync(149);expect(f.audio.capture).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);expect(f.audio.capture).toBe(false);expect(flush).toHaveBeenCalledTimes(2);expect(f.sessions.a[0].endInput).toHaveBeenCalledOnce();f.controller.end();
+  });
+  it('buffers the first partial onset and subsequent tail in exact order during replacement setup',async()=>{
+    const f=make(),worklet=pendingWorklet(f.audio);await f.controller.start();f.controller.hold('a');worklet.feed(frame().samples);f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    let grant!:(value:Record<Side,SessionCredential>)=>void;
+    f.getCredentials.mockImplementationOnce(()=>new Promise(resolve=>{grant=resolve;}));f.controller.hold('a');
+    const onset=new Float32Array(1280).fill(.12),middle=new Float32Array(1600).fill(.2),tail=new Float32Array(640).fill(.04);
+    worklet.feed(onset);f.controller.release('a');await vi.advanceTimersByTimeAsync(0);worklet.feed(middle);worklet.feed(tail);
+    await vi.advanceTimersByTimeAsync(250);expect(f.audio.capture).toBe(false);expect(f.sessions.a).toHaveLength(1);expect(f.getCredentials).toHaveBeenCalledTimes(2);
+    grant({a:{token:'new',target:'en',expiresAt:999999},b:{token:'unused',target:'ar',expiresAt:999999}});await vi.advanceTimersByTimeAsync(0);
+    expect(f.sessions.a[1].sendAudio.mock.calls.map(call=>call[0].samples)).toEqual([onset,middle,tail]);expect(f.sessions.a[1].endInput).toHaveBeenCalledOnce();f.controller.end();
+  });
+  it.each(['end','pause'] as const)('cannot revive capture or input when an early flush resolves after %s',async action=>{
+    const f=make();let acknowledge!:()=>void;
+    const flush=vi.fn(()=>new Promise<void>(resolve=>{acknowledge=resolve;}));(f.audio as ConversationAudio).flushCapture=flush;
+    await f.controller.start();f.controller.hold('a');f.controller.release('a');f.controller[action]();acknowledge();await vi.advanceTimersByTimeAsync(1000);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:action==='end'?'ended':'paused',micLive:false,error:null});expect(f.sessions.a[0].endInput).not.toHaveBeenCalled();expect(flush).toHaveBeenCalledOnce();expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+  it.each(['resolve','reject'] as const)('ignores a previous flush %s after resume without touching the new release timer',async completion=>{
+    const f=make();let acknowledge!:()=>void,reject!:(error:Error)=>void;
+    const flush=vi.fn().mockImplementationOnce(()=>new Promise<void>((resolve,fail)=>{acknowledge=resolve;reject=fail;})).mockResolvedValue(undefined);
+    (f.audio as ConversationAudio).flushCapture=flush;await f.controller.start();f.controller.hold('a');f.controller.release('a');f.controller.pause();await f.controller.resume();
+    f.controller.hold('b');f.audio.frameHandler(frame());f.controller.release('b');await vi.advanceTimersByTimeAsync(100);
+    if(completion==='resolve')acknowledge();else reject(new Error('old_flush_failed'));await vi.advanceTimersByTimeAsync(0);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'listening',activeSide:'b',micLive:true,error:null});await vi.advanceTimersByTimeAsync(150);
+    expect(f.sessions.b[1].endInput).toHaveBeenCalledOnce();expect(f.audio.capture).toBe(false);f.controller.end();
+  });
+  it.each(['throw','reject'] as const)('fails closed when the current first flush %s fails',async failure=>{
+    const f=make();const flush=vi.fn(()=>{if(failure==='throw')throw new Error('flush_failed');return Promise.reject(new Error('flush_failed'));});
+    (f.audio as ConversationAudio).flushCapture=flush;await f.controller.start();f.controller.hold('a');f.controller.release('a');await vi.advanceTimersByTimeAsync(0);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'error',micLive:false,error:'audio_processing_failed'});expect(f.sessions.a[0].sendAudio).not.toHaveBeenCalled();expect(f.sessions.a[0].endInput).not.toHaveBeenCalled();expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+  it('does not schedule a release tail after a synchronous provider error during the first flush',async()=>{
+    const f=make(),worklet=pendingWorklet(f.audio);await f.controller.start();f.controller.hold('a');
+    f.sessions.a[0].sendAudio.mockImplementation(()=>f.sessions.a[0].error('connection_lost'));worklet.feed(new Float32Array(1280).fill(.1));f.controller.release('a');await vi.advanceTimersByTimeAsync(1000);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'error',micLive:false,error:'connection_lost'});expect(f.sessions.a[0].endInput).not.toHaveBeenCalled();expect(worklet.flush).toHaveBeenCalledOnce();expect(vi.getTimerCount()).toBe(0);f.controller.end();
+  });
+});
+
+it('a stale tail-flush callback cannot detach the next turn release timer from Pause cleanup',async()=>{
+  const f=make();let acknowledge!:()=>void;
+  const flush=vi.fn().mockImplementationOnce(()=>new Promise<void>(resolve=>{acknowledge=resolve;})).mockResolvedValue(undefined);
+  (f.audio as ConversationAudio).flushCapture=flush;await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+  f.controller.pause();await f.controller.resume();f.controller.hold('b');f.audio.frameHandler(frame());f.controller.release('b');acknowledge();await vi.advanceTimersByTimeAsync(0);
+  f.controller.pause();expect(vi.getTimerCount()).toBe(0);await vi.advanceTimersByTimeAsync(1000);expect(flush).toHaveBeenCalledOnce();expect(f.controller.getSnapshot().phase).toBe('paused');f.controller.end();
 });

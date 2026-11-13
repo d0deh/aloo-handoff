@@ -33,11 +33,11 @@ The calibrated harness now keeps two bounded, memory-only records: actual outbou
 
 Native fixture calibration under production processing passed both controls: intact capture matched the processed reference's first 300 ms at correlation 1 with zero missing prefix; a deliberately late gate was classified clipped, with 160 ms of missing prefix and anchor correlation 1. Original-source head energy coverage remained 1 even though its raw waveform differed. These controls validate the comparator; they are not new live acceptance cases.
 
-Source words are normalized for punctuation, formatting marks and diacritics. Exact source words and recognized alternate question words are reported separately; any other returned word is represented only as `other`, never saved. The complete cold/warm × Hold/Auto × English/Arabic live matrix, press-near-onset trials, and final interrupted ten-turn conversation remain to be run after the relevant changes and explicit live-run coordination.
+Source words are normalized for punctuation, formatting marks and diacritics. Exact source words and recognized alternate question words are reported separately; any other returned word is represented only as `other`, never saved. The completed cold/warm × Hold/Auto × English/Arabic live matrix and press-near-onset results are recorded below. The final interrupted ten-turn conversation remains reserved for the last application deployment and explicit live-run coordination.
 
 ## Prepared after-change procedure
 
-The native matrix has four two-turn conversations: English/Arabic × Hold/Auto. Cold means the first utterance after a new browser, AudioContext and provider setup; warm means the second utterance in the same conversation. Reused Hold directions receive fresh provider credentials, so warm Hold describes capture/conversation reuse, not provider-session reuse. The non-looping native file begins speech five seconds after acquisition. Hold is pressed 100 ms before the scheduled source; a setup that misses that interval fails without retry. Receipts retain actual ready→reference-speech, ready→captured-speech, press→reference-speech and press→captured-speech intervals. The fixed native-file lead cannot establish physical cold-context robustness. Production DSP stays enabled. The 100 ms early gate passes the intact calibration; the deliberately late gate still detects missing input.
+The native matrix has four two-turn conversations: English/Arabic × Hold/Auto. Cold means the first utterance after a new browser, AudioContext and provider setup; warm means the second utterance in the same conversation. Reused Hold directions receive fresh provider credentials, so warm Hold describes capture/conversation reuse, not provider-session reuse. After the preserved five-second setup failure below, remaining native cases use the baseline's conservative 25-second fixed lead. Hold is still pressed 100 ms before the scheduled source; a setup that misses that interval fails without automatic retry. Receipts retain actual ready→reference-speech, ready→captured-speech, press→reference-speech and press→captured-speech intervals. This lead permits setup to settle and cannot establish speech immediately at first readiness or physical cold-context robustness. The earlier successful five-second English Auto cells retain their original timing provenance. Production DSP stays enabled. The 100 ms early gate passes the intact calibration; the deliberately late gate still detects missing input.
 
 Pacing uses a controlled WebAudio source returned at normal microphone acquisition. Each committed sample starts once, 30 ms after its Hold press. It then traverses the real app gate, worklet, resampler, socket and provider, but bypasses native microphone DSP; it does not replace the native matrix. The six-turn case interrupts after turns two and three and naturally drains turns one, four, five and six, covering both directions. The final ten-turn case interrupts the first nine translations and lets the tenth drain. Generator input nodes are excluded from output playback timing. Each interruption records native playback stop, capture reopening, empty output queue and clearing of current captions/listener view; conversation history remains allowed.
 
@@ -45,9 +45,9 @@ PCM/captions are attributed by socket, so a late old-channel caption cannot be s
 
 Reference onset time subtracts the observed packet duration from its callback time, then adds the offset of the first sample above absolute amplitude 0.0005. The receipt preserves callback time and packet duration too. Message-delivery delay and the processing threshold remain uncertain; this is an estimated source event, not an acoustic measurement. A native Hold press after that estimated onset is labelled a late fixture press and makes app-clipping interpretation inconclusive, while the measured waveform verdict stays intact. Missing timing likewise prevents an app-clipping claim. Neither condition triggers a silent retry.
 
-Integrated harness verification: 118 tests across the budget, guarded launchers/public checks, serialized recorder, actual worklet, native calibration and legacy live runners passed. Typecheck and targeted lint passed. Controlled English and Arabic inputs produced intact processed-reference comparisons, no false output-node observations, and complete generator/reference/native cleanup. Late-press and late-setup interpretation guards preserve waveform findings without falsely blaming the app. These tests made no provider requests. Live after-change results remain pending deployment and explicit execution coordination.
+Integrated harness verification: 118 tests across the budget, guarded launchers/public checks, serialized recorder, actual worklet, native calibration and legacy live runners passed. Typecheck and targeted lint passed. Controlled English and Arabic inputs produced intact processed-reference comparisons, no false output-node observations, and complete generator/reference/native cleanup. Late-press and late-setup interpretation guards preserve waveform findings without falsely blaming the app. These tests made no provider requests. The separately authorized live after-change results follow.
 
-The execution plan totals **32 credential units**: four baseline, six controlled Hold, ten native onset matrix, two additional alternating Auto, and ten final interruptions. The alternating case was explicitly added because same-language warm turns cannot recheck the baseline's opposite-language failure. The first native cold/warm Auto case supplies Part 2 pacing evidence and two Part 3 onset cells while its relevant application source is unchanged; Part 3 runs the remaining three native cases. Any later audio repair invalidates only affected prior cases, with the revision and scope documented explicitly. The final ten-turn run is reserved for the last application deployment after Part 5 repairs.
+The revised execution plan totals **34 credential units**: four baseline, six controlled Hold, ten native onset matrix, two additional alternating Auto, two for the mistimed five-second Hold attempt, and ten final interruptions. The alternating case was explicitly added because same-language warm turns cannot recheck the baseline's opposite-language failure; it is not scheduled for another retry. The first native cold/warm Auto case supplies Part 2 pacing evidence and two Part 3 onset cells while its relevant application source is unchanged; Part 3 runs the remaining three native cases. Any later audio repair invalidates only affected prior cases, with the revision and scope documented explicitly. The final ten-turn run is reserved for the last application deployment after Part 5 repairs.
 
 ## Part 2 live results — 13 November 2026
 
@@ -81,7 +81,7 @@ Both native English turns produced source/translated captions and non-silent pla
 
 Cold was the first utterance on fresh browser/audio/provider setup; warm reused that conversation and provider pair. The fixed native file had a five-second lead, not speech immediately upon first readiness. Source onset is estimated from packet duration/sample offset and retains message-delivery and threshold uncertainty. Auto's roughly three-second wait remains. Baseline's first English Auto wait was 3297 ms; these individual samples do not establish a general improvement.
 
-End closed both sockets, the app track and the reference clone. Cost: two units. These two cells are retained for Part 3 because the pending application repair touches only Hold `release()`; the Auto capture/routing/guard path is unchanged. A later change to that relevant path would invalidate these cells rather than silently reusing them.
+End closed both sockets, the app track and the reference clone. Cost: two units. These two cells are retained for Part 3 because the subsequent application repair touches only Hold `release()` and its release flag; the Auto capture/routing/guard path is unchanged. A later change to that relevant path would invalidate these cells rather than silently reusing them.
 
 ### Alternating Auto: failure reproduced safely
 
@@ -100,4 +100,61 @@ The failure path cleared test buffers/reference resources and closed the browser
 
 ### Spend and remaining evidence
 
-This sequence consumed ten units; with four baseline units, LAYOUT has consumed **14**, ledger **124/150**, with **26 remaining** and no active/reserved lease. All 124 entry records were hash-verified unchanged during the cap correction. The 32-unit planned run would finish at 142/150, leaving eight units. Remaining planned evidence is the other six native onset cells (eight units) and the final ten-turn interrupted conversation (ten units) after the last application deployment. The failing alternating case is retained as a failure; it is not automatically scheduled again. Physical-phone shaping, native capture/acoustics and general translation reliability remain unverified.
+At the end of Part 2, this sequence had consumed ten units; with four baseline units, LAYOUT spend was **14**, ledger **124/150**, with **26 remaining** and no active/reserved lease. All 124 entry records were hash-verified unchanged during the cap correction. The then-planned 32-unit run would have finished at 142/150; the additional failed setup attempt and current totals are recorded in Part 3 below. The failing alternating case is retained as a failure; it is not automatically scheduled again. Physical-phone shaping, physical microphone capture/acoustics and general translation reliability remain unverified.
+
+## Part 3 native continuation — 13 November 2026
+
+Worker `b75eba19-4348-405f-a1c6-13675ff80358` contains the reviewed Hold-release/first-packet repair. Auto capture, routing and guard behavior are unchanged, so the two successful native English Auto cells above remain applicable. The first remaining native case stopped safely on a fixture-scheduling failure. [Native English Hold attempt](live-browser/layout-after-layout-onset-en-hold-1794580904556.json)
+
+| Cell in the first five-second attempt | Attempt/result | First 300 ms / returned source word |
+| --- | --- | --- |
+| English Hold cold | First ready arrived 5414 ms after microphone acquisition, after the fixed five-second source lead | Inconclusive: late fixture setup; zero app input frames/outbound packets; source word absent |
+| English Hold warm | Not reached | Unverified |
+| Arabic Hold cold/warm | Not started after stop-on-failure | Unverified |
+| Arabic Auto cold/warm | Not started after stop-on-failure | Unverified |
+
+Estimated reference speech began 329 ms before readiness. No Hold press occurred, so this attempt cannot establish a clipping defect or a successful near-onset capture. The runner preserved the measured waveform finding as insufficient audio and separately labelled app interpretation `late_fixture_setup`. It cleared test/reference resources and closed the browser context/process; explicit per-handle End counts were not recorded on this failure path. No retry or later provider case followed automatically.
+
+The failed initial pair consumed two units, bringing LAYOUT spend at that stop to **16**, ledger **126/150**, with **24 remaining**, zero reserved entries and no lock. The failed receipt remains part of the evidence; the correction and replacement attempt below received separate explicit authorization.
+
+The diagnosed fixture correction changes only the fixed input lead from five to 25 seconds; the application and production DSP are unchanged. A fake-clock fixture accepts the observed 5414 ms setup, schedules cold and warm Hold exactly 100 ms before their known samples, and still rejects late scheduling. Thirty focused harness tests, typecheck and targeted lint passed, followed by the full gate of 443 unit tests and 162 browser tests with four intentional skips, build, lint and typecheck. The 87 runtime hashes still matched Worker `b75eba19-4348-405f-a1c6-13675ff80358`, so no application redeployment was required. The separately authorized corrected sequence below consumed eight units. No automatic retry or extra alternating Auto case was authorized by this scheduling change.
+
+### Completed native matrix
+
+The corrected English Hold, Arabic Hold and Arabic Auto conversations each completed both turns on that Worker. Every cell returned the exact known source first word, produced source/translated captions and non-silent translated playback, and returned ready. No completion flag was observed. Actual sent first-300-ms PCM matched the continuous reference from the same processed microphone stream, with zero detected missing prefix in all eight cells, including the retained English Auto case. These are case-specific app-path observations; the first-word match does not establish complete translation correctness.
+
+| Native cell | Fixed source lead | Processed-reference head correlation | Missing prefix | App-path verdict / source first word | Playback end → ready | Input end → ready |
+| --- | --- | --- | --- | --- | --- | --- |
+| English Hold cold | 25 s | 0.9966 | 0 ms | Not clipped / exact `where` | 367 ms | 4607 ms |
+| English Hold warm | 25 s | 1 | 0 ms | Not clipped / exact `where` | 367 ms | 4967 ms |
+| Arabic Hold cold | 25 s | 0.9932 | 0 ms | Not clipped / exact `فين` | 367 ms | 4207 ms |
+| Arabic Hold warm | 25 s | 0.9933 | 0 ms | Not clipped / exact `فين` | 366 ms | 4706 ms |
+| English Auto cold, retained | 5 s | 1 | 0 ms | Not clipped / exact `where` | 3018 ms | 7128 ms |
+| English Auto warm, retained | 5 s | 1 | 0 ms | Not clipped / exact `where` | 3067 ms | 6107 ms |
+| Arabic Auto cold | 25 s | 0.9930 | 0 ms | Not clipped / exact `فين` | 3038 ms | 7159 ms |
+| Arabic Auto warm | 25 s | 1 | 0 ms | Not clipped / exact `فين` | 3337 ms | 6617 ms |
+
+Safe receipts: [corrected English Hold](live-browser/layout-after-layout-onset-en-hold-1794581597495.json), [Arabic Hold](live-browser/layout-after-layout-onset-ar-hold-1794581674833.json), [Arabic Auto](live-browser/layout-after-layout-onset-ar-auto-1794581754667.json), and [retained English Auto](live-browser/layout-after-layout-onset-en-auto-1794578461715.json). The original-source raw waveform comparison remains inconclusive under production browser DSP in every cell; original-source head energy coverage was 1. The processed-reference result separates the app's gate/transport from that upstream processing and does not prove that browser processing preserves every feature of the original waveform.
+
+| Native cell | Ready → estimated reference speech | Ready → captured speech | Press → estimated reference speech | Press → captured speech |
+| --- | --- | --- | --- | --- |
+| English Hold cold | 20167 ms | 20316 ms | 163 ms | 312 ms |
+| English Hold warm | 16223 ms | 16283 ms | 232 ms | 292 ms |
+| Arabic Hold cold | 22701 ms | 22771 ms | 130 ms | 200 ms |
+| Arabic Hold warm | 16414 ms | 16483 ms | 125 ms | 194 ms |
+| English Auto cold, retained | 2763 ms | 2843 ms | — | — |
+| English Auto warm, retained | 13714 ms | 13794 ms | — | — |
+| Arabic Auto cold | 22686 ms | 22716 ms | — | — |
+| Arabic Auto warm | 13523 ms | 13583 ms | — | — |
+
+All four Hold presses preceded the estimated processed-source onset. The native source schedule is anchored to microphone acquisition, while the reference estimates actual processed speech from packet timing and samples; this explains why the measured press interval differs from the scheduled 100 ms. Capture-enable dispatch took 1.4–1.8 ms, with an empty output queue, and is separate from the later first captured packet. These are software timestamps with packet/message-delivery uncertainty, not physical acoustic latency.
+
+Cold means first utterance on a fresh browser/audio/provider setup, and warm means the next utterance in that conversation. Warm Hold renews the used provider direction but retains the microphone. The 25-second lead allowed approximately 20–23 seconds after first readiness before the cold source began; it does **not** establish immediate cold-context onset robustness. The retained five-second English Auto case began approximately 2.8 seconds after first readiness. Different lead lengths are explicit and are not a matched timing comparison. Neither native fake-microphone nor controlled-stream results establish real iOS/Android microphone behavior.
+
+English Hold and Arabic Hold each closed all three sockets, their one app track and one reference clone. Arabic Auto closed both sockets, its one app track and one reference clone. All three reported zero pending microphone acquisitions. Their costs were three, three and two units respectively. Warm Arabic Auto's first DOM-caption-presence timestamps can observe the previous identical text before the new VAD turn clears it; they are not used as fresh-caption latency evidence. Its current wire source-word comparison, current non-silent playback and processed-reference onset result were observed separately.
+
+Auto still waited 3018–3337 ms after playback across these same-language native cells. Successful Arabic Auto cold/warm recognition does not resolve the earlier alternating-language `fi`/`ar` conflict. That failure remains open; no further alternating Auto retry was made.
+
+### Current spend and reserved final check
+
+LAYOUT has now consumed **24 credential units**, including the two-unit failed setup attempt: ledger **134/150**, **16 remaining**, with no reserved entries or active lease. Historical entries and receipts remain preserved. The final ten-turn alternating interruption check remains reserved for the last application deployment after Part 5, under a new explicit execution GO. If it consumes its ten-unit ceiling, the full 34-unit plan ends at **144/150**, leaving six units. No further live call followed this native sequence.

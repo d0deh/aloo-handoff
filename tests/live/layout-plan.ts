@@ -1,6 +1,12 @@
 export type LayoutLanguage='en'|'ar';
 export type LayoutSide='a'|'b';
 export type LayoutPlan={name:string;mode:'hold'|'auto';first:LayoutLanguage;turns:number;controlled:boolean;sameDirection:boolean;nearOnset:boolean;interruptAfter:number[];unitLimit:number};
+export const nativeLayoutSequence={leadSeconds:25,spacingSeconds:22};
+export function nativeHoldWait(clock:{microphoneAt:number;now:number},turn:number){
+ const remaining=clock.microphoneAt+1000*(nativeLayoutSequence.leadSeconds+nativeLayoutSequence.spacingSeconds*turn)-100-clock.now;
+ if(remaining<0)throw Error('live_browser_missed_native_onset');
+ return remaining;
+}
 
 export const layoutPlans:LayoutPlan[]=[
  {name:'layout-six-hold',mode:'hold',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:6},
