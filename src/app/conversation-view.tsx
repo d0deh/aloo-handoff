@@ -1,17 +1,24 @@
 'use client';
-import {useEffect,useRef,type PointerEvent,type RefObject} from 'react';
+import {useEffect,useRef,useState,type PointerEvent,type RefObject} from 'react';
 import type { ConversationController } from '@/core/conversation';
 import type { Settings } from '@/core/settings';
 import type { Side } from '@/providers/types';
 import { languages } from '@/providers/languages';
-import { panelCopy } from '@/core/panel-copy';
-import { participantRecovery, recoveryActions, type RecoveryAction } from '@/core/conversation-copy';
+import { panelCopy, firstTurnPrompt } from '@/core/panel-copy';
+import { participantRecovery, recoveryActions, retryIn, type RecoveryAction } from '@/core/conversation-copy';
 import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
 const isWaiting=(snapshot:Snapshot)=>snapshot.phase==='translating'&&(snapshot.activeSide!==null||!snapshot.captions.a.translation&&!snapshot.captions.b.translation);
+function RetryCountdown({deadline,language}:{deadline:number;language:typeof languages[number]['code']}) {
+  const [now,setNow]=useState(()=>Date.now());
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+  const seconds=Math.max(0,Math.ceil((deadline-now)/1000));
+  const format=new Intl.NumberFormat(language,{minimumIntegerDigits:2});
+  return seconds>0?<span className="retry-countdown">{retryIn[language]} <bdi dir="ltr">{format.format(Math.floor(seconds/60))}:{format.format(seconds%60)}</bdi></span>:null;
+}
 function TalkSignal({meter,side}:{meter:RefObject<HTMLSpanElement|null>;side:Side}) {
   return <span className="talk-signal" aria-hidden="true"><Icon name="mic"/><span ref={meter} className="voice-meter" data-side={side}><i/><i/><i/><i/></span></span>;
 }
@@ -48,7 +55,10 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
     <div className="captions" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
       {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
-      {!own&&!incoming&&!waiting&&snapshot.phase!=='paused'&&<p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>}
+      {!own&&!incoming&&!waiting&&snapshot.phase!=='paused'&&<div className="first-turn">
+        <p className="first-turn-prompt">{snapshot.mode==='hold'?copy.hold:firstTurnPrompt[language.code]}</p>
+        <p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>
+      </div>}
     </div>
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={label}
       onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
@@ -135,7 +145,7 @@ export function ConversationView({snapshot,settings,locale,readLevels,controller
     <div className="conversation-center" data-expanded={!!messageCode}>
       {messageCode&&<div className="session-message" data-notice-only={noticeOnly} role="status">{(['b','a'] as const).map(side=>{
         const language=languages.find(value=>value.code===settings[side])!;
-        return <p key={side} className={`participant-message message-${side}${messageCode==='idle'?' idle-notice':''}`} data-message-side={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}>{participantRecovery(language.code,messageCode)}</p>;
+        return <p key={side} className={`participant-message message-${side}${messageCode==='idle'?' idle-notice':''}`} data-message-side={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}>{participantRecovery(language.code,messageCode)}{snapshot.retryAt&&messageCode==='rate_limited'?<RetryCountdown key={snapshot.retryAt} deadline={snapshot.retryAt} language={language.code}/>:null}</p>;
       })}</div>}
       <div className="session-controls" data-recovery={namedAction}>
         <button className={`session-primary${namedAction?' recovery-action':''}`} disabled={phase==='connecting'||phase==='error'&&!recovery} aria-label={primaryLabel} onClick={primaryAction}><Icon name={namedAction?(needsHome?'back':actionKey==='manual'?'mic':phase==='paused'?'play':'replay'):'pause'}/>{namedAction?<span className="recovery-labels">{(['b','a'] as const).map(side=>{const language=languages.find(value=>value.code===settings[side])!;return <span key={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}>{recoveryActions[language.code][phase==='paused'&&!recovery?'resume':actionKey]}</span>;})}<span className="sr-only">{primaryLabel}</span></span>:<span className="sr-only">{primaryLabel}</span>}</button>

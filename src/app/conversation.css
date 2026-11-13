@@ -39,6 +39,8 @@
 .speaker[data-translated=true] .caption-source:lang(ar),.speaker[data-translated=true] .caption-source:lang(ur) { line-height:1.7; }
 .caption-main + .caption-source { margin-block-start:var(--s3); }
 .processing-notice { font-size:var(--text-sm); color:var(--muted); max-inline-size:32ch; margin-inline:auto; }
+.first-turn-prompt { font-size:var(--text-xl); font-weight:500; }
+.first-turn .processing-notice { margin-block-start:var(--s3); }
 .hold-button {
   flex:none; position:relative; display:flex; align-items:center; justify-content:center; gap:var(--s3);
   inline-size:100%; min-block-size:var(--talk); padding:var(--s2) var(--s4);
@@ -104,6 +106,7 @@ button.hold-button[aria-disabled=true] { cursor:default; }
 .recovery-labels > span:first-child { transform:rotate(180deg); }
 .session-message { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:var(--s3); padding:var(--s2) var(--s2) var(--s3); }
 .participant-message { text-align:center; font-size:var(--text-sm); color:var(--muted); overflow-wrap:anywhere; }
+.retry-countdown { display:block; font-variant-numeric:tabular-nums; }
 .message-b { transform:rotate(180deg); }
 .manual-fallback { display:block; margin-inline:auto; padding-inline:var(--s3); font-size:var(--text-sm); color:var(--muted); text-decoration:underline; text-underline-offset:var(--s1); }
 .conversation-center:has(.manual-fallback) { border-radius:var(--radius-large); }
@@ -114,6 +117,8 @@ button.hold-button[aria-disabled=true] { cursor:default; }
   .session-message { gap:var(--s2); padding-block:var(--s1); max-block-size:24dvh; overflow:auto; }
 }
 @media (max-height:440px) {
+  .first-turn-prompt { font-size:var(--text-lg); }
+  .first-turn .processing-notice { margin-block-start:0; max-inline-size:none; }
   .speaker { gap:0; padding-block:var(--s1); }
   .conversation-center[data-expanded=true] { inline-size:calc(100% - var(--s8)); display:flex; align-items:center; gap:var(--s2); }
   .session-message { flex:1; min-inline-size:0; max-block-size:calc(var(--talk) - var(--s4)); padding:var(--s1); }

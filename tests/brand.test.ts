@@ -38,3 +38,14 @@ it.each(colorBlocks)('keeps text and interactive voice states AA in %s',(_theme,
     expect(contrast(mixed,color('on-voice'))).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+it('keeps the bright Start blend AA with dark text through every sampled stop',()=>{
+  const root=colorBlocks[0][1]!;
+  const color=(name:string)=>root.match(new RegExp(`--${name}:#([a-fA-F0-9]{6})`))![1];
+  const a=color('start-a').match(/../g)!.map(value=>parseInt(value,16));
+  const b=color('start-b').match(/../g)!.map(value=>parseInt(value,16));
+  for(let step=0;step<=100;step++){
+    const mixed=a.map((value,index)=>Math.round(value+(b[index]-value)*step/100).toString(16).padStart(2,'0')).join('');
+    expect(contrast(mixed,color('on-start'))).toBeGreaterThanOrEqual(4.5);
+  }
+});

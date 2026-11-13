@@ -28,6 +28,7 @@ export type ConversationState = {
   canReplay: boolean;
   fallback: string | null;
   error: string | null;
+  retryAt?: number;
   captions: Record<Side, { source: string; translation: string }>;
 };
 type Options = {
@@ -74,6 +75,7 @@ const NO_OUTPUT_MS = 12000;
 const MAX_AUTO_TURN_MS = 20000;
 const MAX_HOLD_TURN_MS = 60000;
 const NO_INTERACTION_MS = 10 * 60 * 1000;
+const IDLE_MS = {hold:10 * 60 * 1000,auto:3 * 60 * 1000};
 const MAX_EMPTY_AUTO_TURNS = 5;
 
 /** No network, storage, DOM or React dependency: deterministic turn/audio state machine. */
@@ -110,7 +112,7 @@ export class ConversationController {
     this.state = {...this.state, ...patch};
     if (patch.phase && (previous !== patch.phase || !this.idleTimer)) {
       if (this.idleTimer) clearTimeout(this.idleTimer);
-      this.idleTimer = patch.phase === 'ready' ? setTimeout(() => { if (this.state.phase === 'ready' && !this.turn) this.pause('idle'); }, 180000) : null;
+      this.idleTimer = patch.phase === 'ready' ? setTimeout(() => { if (this.state.phase === 'ready' && !this.turn) this.pause('idle'); }, IDLE_MS[this.state.mode]) : null;
     }
     if (patch.phase === 'paused' || patch.phase === 'ended' || patch.phase === 'error') {
       if (this.interactionTimer) clearTimeout(this.interactionTimer);
@@ -134,7 +136,7 @@ export class ConversationController {
     const {provider,a,b} = this.options.settings;
     if (!supportsPair(provider,a,b)) { this.fail('unsupported_pair'); return; }
     const epoch = ++this.epoch;
-    this.update({phase:'connecting',error:null});
+    this.update({phase:'connecting',error:null,retryAt:undefined});
     this.emptyAutoTurns = 0;
     this.recordInteraction();
     this.capture(false);
@@ -160,7 +162,11 @@ export class ConversationController {
       this.update({phase:'ready'});
       this.enableIdleCapture();
     } catch (error) {
-      if (epoch === this.epoch) this.fail(error instanceof Error ? error.message : 'connection_failed');
+      if (epoch === this.epoch) {
+        const seconds = error && typeof error === 'object' && 'retryAfterSeconds' in error ? error.retryAfterSeconds : undefined;
+        const retryAt = typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 86400 ? Date.now() + seconds * 1000 : undefined;
+        this.fail(error instanceof Error ? error.message : 'connection_failed', retryAt);
+      }
     }
   }
 
@@ -246,6 +252,9 @@ export class ConversationController {
     if (!turn || turn.end !== null) return;
     const destinations = turn.mode === 'auto' ? sides : [turn.side!];
     for (const side of destinations) {
+      // A streaming generation may finish before a held utterance does. New
+      // input invalidates that earlier signal; wait for this segment instead.
+      turn.finished[side] = false;
       this.providers[side]?.sendAudio(frame);
       if (this.turn !== turn) return; // A synchronous transport error may complete the turn.
       turn.seconds += frame.samples.length / frame.sampleRate;
@@ -289,6 +298,7 @@ export class ConversationController {
     const turn = this.turn;
     if (!turn || !event.text) return;
     turn.firstTranslation[side] ??= this.now();
+    turn.finished[side] = false;
     turn.translated[side] += event.text;
     if (turn.side !== side) return;
     turn.lastEvent = this.now();
@@ -305,6 +315,7 @@ export class ConversationController {
   private translatedAudio(side: Side, frame: AudioFrame) {
     const turn = this.turn;
     if (!turn || !frame.samples.length || (turn.side && turn.side !== side)) return;
+    turn.finished[side] = false;
     turn.firstReceived[side] ??= this.now();
     // Bound in-memory audio to 90 seconds per utterance; no audio goes to storage.
     turn.outputSeconds += frame.samples.length / frame.sampleRate;
@@ -361,7 +372,10 @@ export class ConversationController {
     const hasOutput = turn.replay.length > 0;
     const completeSignal = this.options.settings.provider === 'gemini' && turn.side && turn.finished[turn.side];
     const quiet = this.options.settings.provider === 'openai' ? OPENAI_QUIET_MS : GEMINI_FALLBACK_MS;
-    const wait = completeSignal ? 350 : hasOutput ? Math.max(350, quiet - (this.now() - turn.lastEvent)) : Math.max(1, NO_OUTPUT_MS - (this.now() - turn.end));
+    // Once the provider is done and playback has drained, finishTurn gates late
+    // packets immediately. Its 800 ms quarantine also covers the echo tail;
+    // a separate 350 ms delay here used to charge that guard twice.
+    const wait = completeSignal ? 0 : hasOutput ? Math.max(0, quiet - (this.now() - turn.lastEvent)) : Math.max(1, NO_OUTPUT_MS - (this.now() - turn.end));
     this.timer = setTimeout(() => {
       if (this.turn !== turn) return;
       if (turn.playing) return;
@@ -467,7 +481,7 @@ export class ConversationController {
     this.update({mode,fallback:null});
     await this.resume();
   }
-  private fail(code: string) {
+  private fail(code: string, retryAt?: number) {
     if (this.state.phase === 'ended') return;
     this.epoch++;
     this.capture(false);
@@ -477,7 +491,7 @@ export class ConversationController {
     for (const session of Object.values(this.providers)) session.stop();
     this.providers = {};
     this.options.audio.close();
-    this.update({phase:'error',error:code, micLive:false});
+    this.update({phase:'error',error:code,retryAt, micLive:false});
   }
   end() {
     if (this.state.phase === 'ended') return;

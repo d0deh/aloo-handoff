@@ -17,18 +17,21 @@ export function liveBrowserOptions(args, ci) {
       options.baseURL=url.origin;
     } else if(arg==='--case') {
       const name=args[++index];
-      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-iphone','ar-en-android'].includes(name))throw new Error('live_browser_invalid_case');
+      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six','en-ar-iphone','ar-en-android'].includes(name))throw new Error('live_browser_invalid_case');
       options.only=name;
     } else if(arg==='--evidence') {
       const evidence=args[++index];
-      if(!['before-design','after-design','redesign'].includes(evidence))throw new Error('live_browser_invalid_evidence');
+      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final'].includes(evidence))throw new Error('live_browser_invalid_evidence');
       options.evidence=evidence;
     } else throw new Error('live_browser_invalid_argument');
   }
   if(['en-ar-iphone','ar-en-android'].includes(options.only)&&!options.evidence)throw new Error('live_browser_evidence_required');
-  if(options.baseURL===DEPLOYMENT_TARGETS['alo-next'].origin||options.evidence==='redesign'){
+  if(options.evidence.startsWith('fix-')){
+    if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six'].includes(options.only))throw Error('live_browser_fix_scope');
+  }else if(options.baseURL===DEPLOYMENT_TARGETS['alo-next'].origin||options.evidence==='redesign'){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||options.evidence!=='redesign'||!['en-ar-hold','ar-en-hold'].includes(options.only))throw Error('live_browser_redesign_scope');
   }
+  if(options.only==='en-ar-six'&&!options.evidence.startsWith('fix-'))throw Error('live_browser_fix_scope');
   return options;
 }
 export function liveSessionRequestAllowed(url,method,body,origin,source,target,mode) {

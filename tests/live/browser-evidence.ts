@@ -1,8 +1,8 @@
 import type {Page} from '@playwright/test';
 
-export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number};
+export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[]};
 export type NativeCleanup={sockets:number;closedSockets:number;tracks:number;endedTracks:number;pendingMicrophones:number};
-declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup}}
+declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup;__aloResetLive:(side:'a'|'b',language:string)=>void}}
 
 /** Signed observation from the last non-silent capture-worklet packet. */
 export function playbackAfterInputMs(probe:Pick<Probe,'playbackAt'|'lastInput'>) {
@@ -10,8 +10,14 @@ export function playbackAfterInputMs(probe:Pick<Probe,'playbackAt'|'lastInput'>)
 }
 
 /** Runs in the page. Retains native handles only; receipts contain counts and times. */
-export function installLiveProbe({manualInstall=false}={}){
+export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   const probe:Probe=window.__aloLive={firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0,micRequests:0};
+  let sourceSide:'a'|'b'='a';
+  window.__aloResetLive=(side,language)=>{
+    sourceSide=side;firstLanguage=language;
+    for(const key of Object.keys(probe) as (keyof Probe)[])if(key!=='micRequests')delete probe[key];
+    Object.assign(probe,{firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0});
+  };
   const tracks:MediaStreamTrack[]=[],sockets:WebSocket[]=[];
   let pendingMicrophones=0;
   const microphone=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -22,8 +28,40 @@ export function installLiveProbe({manualInstall=false}={}){
   };
   const NativeSocket=window.WebSocket;
   window.WebSocket=class extends NativeSocket {
-    constructor(url:string|URL,protocols?:string|string[]){super(url,protocols);sockets.push(this);}
+    constructor(url:string|URL,protocols?:string|string[]){
+      super(url,protocols);sockets.push(this);
+      this.addEventListener('message',async event=>{
+        try{
+          const raw=typeof event.data==='string'?event.data:event.data instanceof ArrayBuffer?new TextDecoder().decode(event.data):await event.data.text();
+          const value=JSON.parse(raw);
+          const content=value.serverContent;
+          if(value.serverContent?.generationComplete)probe.generationCompleteAt=performance.now();
+          if(value.serverContent?.turnComplete)probe.turnCompleteAt=performance.now();
+          if(value.serverContent?.modelTurn?.parts?.some((part:{inlineData?:{data?:string}})=>part.inlineData?.data))probe.lastWireAudioAt=performance.now();
+          if(content?.inputTranscription?.text)probe.wireSource=true;
+          if(content?.outputTranscription?.text)probe.wireTranslation=true;
+          const code=content?.inputTranscription?.languageCode;
+          if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code))probe.sourceLanguageCodes=Array.from(new Set([...(probe.sourceLanguageCodes??[]),code]));
+          for(const part of content?.modelTurn?.parts??[]){
+            if(!part.inlineData?.mimeType?.startsWith('audio/pcm')||typeof part.inlineData.data!=='string')continue;
+            const bytes=atob(part.inlineData.data),rate=Number(/rate=(\d+)/.exec(part.inlineData.mimeType)?.[1]??24000);
+            let nonzero=0;
+            for(let index=0;index+1<bytes.length;index+=2)if(bytes.charCodeAt(index)||bytes.charCodeAt(index+1))nonzero++;
+            probe.wireAudioSeconds=(probe.wireAudioSeconds??0)+bytes.length/(rate*2);
+            probe.wireNonzeroSeconds=(probe.wireNonzeroSeconds??0)+nonzero/rate;
+          }
+        }catch{/* Only completion flags are retained. */}
+      });
+    }
   };
+  if(typeof AudioBufferSourceNode!=='undefined'){
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){
+      const data=this.buffer?.getChannelData(0);
+      if(data?.some(sample=>Math.abs(sample)>0.0001))this.addEventListener('ended',()=>{probe.playbackEndedAt=performance.now();});
+      return start.apply(this,args);
+    };
+  }
   window.__aloLiveCleanup=()=>({sockets:sockets.length,closedSockets:sockets.filter(socket=>socket.readyState===NativeSocket.CLOSED).length,tracks:tracks.length,endedTracks:tracks.filter(track=>track.readyState==='ended').length,pendingMicrophones});
   // Chromium automation cannot accept a browser-chrome install sheet. Exercise
   // the app's real manual-install fallback, and label that limit in the receipt.
@@ -42,12 +80,15 @@ export function installLiveProbe({manualInstall=false}={}){
   };
   const sample=()=>{
     const now=performance.now();
-    if(document.querySelector('[data-testid="source-a"]')?.textContent?.trim())probe.sourceAt ||= now;
-    if(document.querySelector('[data-testid="translation-b"]')?.textContent?.trim())probe.translationAt ||= now;
-    for(const meter of document.querySelectorAll<HTMLElement>('.voice-meter[data-side="b"][data-audio-source="playback"]')){
+    const targetSide=sourceSide==='a'?'b':'a';
+    const source=probe.firstInput?document.querySelector(`[data-testid="source-${sourceSide}"]`)?.textContent?.trim():undefined;
+    if(source){probe.sourceAt ||= now;probe.firstWordPresent=firstLanguage==='en'?/^where\b/i.test(source):/^(?:فين|أين|اين)/.test(source);}
+    if(probe.firstInput&&document.querySelector(`[data-testid="translation-${targetSide}"]`)?.textContent?.trim())probe.translationAt ||= now;
+    for(const meter of document.querySelectorAll<HTMLElement>(`.voice-meter[data-side="${targetSide}"][data-audio-source="playback"]`)){
       const level=Number(meter.style.getPropertyValue('--voice-level'));
-      if(level>0){probe.playbackAt ||= now;probe.playbackPeak=Math.max(probe.playbackPeak,level);}
+      if(level>0){probe.playbackAt ||= now;probe.playbackPeak=Math.max(probe.playbackPeak,level);probe.lastAudibleAt=now;}
     }
+    if(probe.playbackEndedAt&&document.querySelector('.conversation')?.getAttribute('data-phase')==='ready'&&Array.from(document.querySelectorAll<HTMLElement>('.hold-button')).every(button=>button.getAttribute('aria-disabled')!=='true'))probe.readyAt ||= now;
     requestAnimationFrame(sample);
   };
   requestAnimationFrame(sample);

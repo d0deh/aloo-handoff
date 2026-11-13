@@ -19,8 +19,9 @@ Use `src/app/globals.css` for all design tokens. Dark is the built-in palette. S
 | Danger | #FF5A5A | #CF2727 |
 | Warm / cool | #FF7A3D / #3EC8FF | #BC3E0F / #056BA5 |
 | On voice | #050607 | #FFFFFF |
+| Start warm / cool / text | #FF7A3D / #3EC8FF / #050607 | #FF7A3D / #3EC8FF / #050607 |
 
-The light danger and voice colors are darker than the proposal for AA on raised surfaces and filled controls. The light Start blend also clears 4.5:1 across sampled interior stops. Hairlines separate surfaces. Text, icons and visible focus rings identify controls.
+The light danger and voice colors are darker than the proposal for AA on raised surfaces and filled controls. Start keeps the bright blend and near-black text in both themes, clearing 4.5:1 across sampled interior stops. Hairlines separate surfaces. Text, icons and visible focus rings identify controls.
 
 Noto Sans and Noto Sans Arabic are self-hosted variable fonts under OFL. Readex Pro misses letters used in the Urdu copy. The [type specimen](docs/brand/concepts/redesign/type-notes.md) verifies the replacement on Arabic, English and Urdu. Use system fonts for Chinese, Hindi and Bengali. The five sizes are 13, 15, 18, 28 and 34–48 px. Use weights 400, 500 and 600. Arabic and Urdu use 1.7 running and 1.35 large-caption leading. Latin uses 1.5 and 1.15. Spacing follows 4 px steps. Radius is 24 px for large surfaces and 12 px for controls, with pill talk, Start and dock shapes. Touch targets are at least 48 px and talk pills are 72 px. The icon stroke is 1.75.
 

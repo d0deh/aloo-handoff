@@ -5,7 +5,7 @@ import { geminiSetup } from '../providers/gemini-instruction';
 import type { Language, ProviderId, SessionCredential } from '../providers/types';
 
 export class SessionError extends Error {
-  constructor(public code: string, public status: number) { super(code); }
+  constructor(public code: string, public status: number, public retryAfterSeconds?: number) { super(code); }
 }
 export function parsePair(value: unknown): {provider: ProviderId; a: Language; b: Language} {
   if (!value || typeof value !== 'object') throw new SessionError('invalid_request', 400);

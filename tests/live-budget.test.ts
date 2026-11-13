@@ -99,7 +99,7 @@ it('requires an explicit limit extension and preserves all historical entries ac
  expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');
  expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(historical);
  writeFileSync(path,JSON.stringify({...historical,limit:LIVE_TASK_LIMIT}));
- const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:86,limit:LIVE_TASK_LIMIT,remaining:14});
+ const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:86,limit:LIVE_TASK_LIMIT,remaining:LIVE_TASK_LIMIT-86});
  const next=extended.reserve('new-browser',2);expect(next).toBe(87);extended.finish(next);extended.release();
  expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,86)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');

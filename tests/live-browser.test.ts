@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import type {Reporter,TestCase,TestResult} from '@playwright/test/reporter';
 import SafeReporter,{safeFailureCode} from './live/safe-reporter';
 import {liveBrowserOptions,liveSessionRequestAllowed,liveAppRequest} from '../scripts/live-browser.mjs';
-import {prepareMicrophone} from '../scripts/live-browser-input.mjs';
+import {prepareMicrophone,prepareMicrophoneSequence} from '../scripts/live-browser-input.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot} from './live/browser-evidence';
 import {requestCredentials} from '../src/browser/session';
 
@@ -18,6 +18,12 @@ function isolated(args:string[],ci='',envFailure='env_file_forbidden',liveEnv:Re
 }
 
 describe('explicit live browser boundary',()=>{
+  it('limits FIX evidence to explicitly selected preview Hold or Auto cases',()=>{
+    for(const phase of ['fix-before','fix-part1','fix-final'])for(const name of ['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six']){
+      expect(liveBrowserOptions(['--live','--url','https://alo-next.d0deh7.workers.dev','--case',name,'--evidence',phase],undefined)).toMatchObject({only:name,evidence:phase});
+      expect(()=>liveBrowserOptions(['--live','--url','https://alo-test.d0deh7.workers.dev','--case',name,'--evidence',phase],undefined)).toThrow('fix_scope');
+    }
+  });
   it('keeps live artifacts outside normal Playwright cleanup and emits only fixed failure classifications',()=>{
     expect(readFileSync('playwright.live.config.ts','utf8')).toContain("outputDir:'./.live-results/playwright'");
     expect(readFileSync('playwright.live.config.ts','utf8')).toContain("preserveOutput:'never'");
@@ -130,16 +136,52 @@ describe('explicit live browser boundary',()=>{
       expect(wav.readUInt32LE(40)).toBe(wav.length-44);
     }finally{rmSync(dir,{recursive:true});}
   });
+  it('preserves all six alternating inputs at distinct non-looping offsets',()=>{
+    const dir=mkdtempSync(join(tmpdir(),'alo-microphone-'));
+    try{
+      const path=join(dir,'sequence.wav'),files=Array.from({length:6},(_,index)=>`tests/fixtures/speech/${index%2?'ar-live.wav':'en.wav'}`);
+      const metadata=prepareMicrophoneSequence(files,path),wav=readFileSync(path);
+      expect(metadata.turns).toBe(6);expect(wav.readUInt32LE(40)).toBe(wav.length-44);
+      for(let index=0;index<files.length;index++){
+        const originalFile=readFileSync(files[index]),dataOffset=originalFile.indexOf('data',12);
+        const original=originalFile.subarray(dataOffset+8,dataOffset+8+originalFile.readUInt32LE(dataOffset+4)),offset=44+(metadata.leadSeconds+index*metadata.spacingSeconds)*metadata.rate*2;
+        expect(wav.subarray(offset,offset+original.length)).toEqual(original);
+        expect(wav.subarray(offset+original.length,offset+metadata.spacingSeconds*metadata.rate*2).every(value=>value===0)).toBe(true);
+      }
+    }finally{rmSync(dir,{recursive:true});}
+  });
 });
 
 describe('native phone cleanup and safe evidence',()=>{
+  it('observes binary completion, native playback end and semantic ready without retaining captions',async()=>{
+    class Socket extends EventTarget {static CLOSED=3;readyState=1;}
+    class Worklet {port={addEventListener:vi.fn(),start:vi.fn()};}
+    class BufferSource extends EventTarget {buffer={getChannelData:()=>new Float32Array([0.2])};start=vi.fn();}
+    Object.defineProperty(BufferSource.prototype,'start',{value:vi.fn(),writable:true});
+    let frame:()=>void=()=>{};let blocked=true;
+    vi.stubGlobal('AudioBufferSourceNode',BufferSource);
+    vi.stubGlobal('window',{WebSocket:Socket,AudioWorkletNode:Worklet,addEventListener:vi.fn()});
+    vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:vi.fn()}});
+    vi.stubGlobal('requestAnimationFrame',(callback:()=>void)=>{frame=callback;});
+    vi.stubGlobal('document',{querySelector:(selector:string)=>selector==='.conversation'?{getAttribute:()=> 'ready'}:{textContent:selector.includes('source')?'Where is the entrance?':'fixture translation'},querySelectorAll:(selector:string)=>selector==='.hold-button'?[{getAttribute:()=>blocked?'true':'false'}]:[]});
+    installLiveProbe();window.__aloLive.firstInput=1;
+    const socket=new window.WebSocket('wss://fixture.invalid');
+    socket.dispatchEvent(new MessageEvent('message',{data:new TextEncoder().encode(JSON.stringify({serverContent:{generationComplete:true,turnComplete:true,inputTranscription:{text:'private fixture',languageCode:'en'},outputTranscription:{text:'private reply'}}})).buffer}));
+    await Promise.resolve();
+    expect(window.__aloLive.generationCompleteAt).toBeGreaterThan(0);expect(window.__aloLive.turnCompleteAt).toBeGreaterThan(0);
+    expect(window.__aloLive.sourceLanguageCodes).toEqual(['en']);expect(JSON.stringify(window.__aloLive)).not.toContain('private');
+    const node=new AudioBufferSourceNode({} as BaseAudioContext);
+    AudioBufferSourceNode.prototype.start.call(node);node.dispatchEvent(new Event('ended'));frame();
+    expect(window.__aloLive.playbackEndedAt).toBeGreaterThan(0);expect(window.__aloLive.readyAt).toBeUndefined();expect(window.__aloLive.firstWordPresent).toBe(true);
+    blocked=false;frame();expect(window.__aloLive.readyAt).toBeGreaterThanOrEqual(window.__aloLive.playbackEndedAt!);
+  });
   it('reports playback relative to the last input without substituting an absent timestamp',()=>{
     expect(playbackAfterInputMs({playbackAt:2000.1,lastInput:1450.3})).toBe(550);
     expect(playbackAfterInputMs({playbackAt:0,lastInput:1450})).toBeNull();
     expect(playbackAfterInputMs({playbackAt:1450,lastInput:0})).toBeNull();
   });
   it('requires CLOSED native sockets, ended tracks and no pending permission before a second batch',async()=>{
-    class Socket {static CLOSED=3;readyState=1;}
+    class Socket extends EventTarget {static CLOSED=3;readyState=1;}
     class Worklet {port={addEventListener:vi.fn(),start:vi.fn()};}
     let grant!:(stream:{getAudioTracks:()=>{readyState:string}[]})=>void;
     const microphone=vi.fn(()=>new Promise<{getAudioTracks:()=>{readyState:string}[]}>(resolve=>{grant=resolve;}));

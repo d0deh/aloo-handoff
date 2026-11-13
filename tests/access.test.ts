@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { ACCESS_COOKIE, ACCESS_SECONDS, MemoryRateLimitStore, RedisRateLimitStore, clientKey, equalSecret, limitAccess, limitMint, rateStore, requireAccess, signAccess, validAccess } from '../src/server/access';
 import { GET as accessStatus, POST as access } from '../src/app/api/access/route';
 import { POST as session } from '../src/app/api/session/route';
-import { checkRequest } from '../src/server/http';
+import { checkRequest, errorResponse } from '../src/server/http';
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const request = (path: string, body: unknown, cookie?: string) => new NextRequest(`https://test.example/api/${path}`, { method: 'POST', headers: { origin: 'https://test.example', 'content-type': 'application/json', ...(cookie ? { cookie: `${ACCESS_COOKIE}=${cookie}` } : {}) }, body: JSON.stringify(body) });
 const pair = { provider: 'gemini', a: 'ar', b: 'en' };
@@ -113,7 +113,7 @@ describe('global access attempts', () => {
   it('returns HTTP 429 and an hour retry hint when the shared global counter denies access', async () => {
     vi.stubEnv('TESTER_PASSCODE', 'fixture-pass');
     vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fixture.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'fixture-token');
-    const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({result:1}))).mockResolvedValueOnce(new Response(JSON.stringify({result:0})));
+    const fetcher = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({result:[1,0]}))).mockResolvedValueOnce(new Response(JSON.stringify({result:[0,3600]})));
     vi.stubGlobal('fetch', fetcher);
     const response = await access(request('access', { passcode: 'fixture-pass' }));
     expect(response.status).toBe(429);
@@ -125,15 +125,38 @@ describe('global access attempts', () => {
 });
 
 describe('mint limits', () => {
-  it('atomically allows six credential mints per IP and resets after ten minutes', async () => {
+  it('returns the shared-store wait from the authenticated session endpoint before provider calls',async()=>{
+    vi.stubEnv('TESTER_PASSCODE','fixture-pass');vi.stubEnv('GEMINI_API_KEY','fixture-key');
+    vi.stubEnv('UPSTASH_REDIS_REST_URL','https://fixture.upstash.io');vi.stubEnv('UPSTASH_REDIS_REST_TOKEN','fixture-token');
+    const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:[0,137]})));vi.stubGlobal('fetch',fetcher);
+    const response=await session(request('session',pair,signAccess('fixture-pass')));
+    expect(response.status).toBe(429);expect(response.headers.get('retry-after')).toBe('137');
+    expect(await response.json()).toEqual({error:'rate_limited'});
+    expect(fetcher).toHaveBeenCalledOnce();expect(fetcher.mock.calls[0][0]).toBe('https://fixture.upstash.io');
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).slice(-3)).toEqual([2,30,600]);
+  });
+  it('atomically allows fifteen two-unit conversations per IP and resets after ten minutes', async () => {
     let now = 0; const store = new MemoryRateLimitStore(() => now);
-    const attempts = await Promise.all(Array.from({ length: 10 }, () => store.take('same-ip', 6, 600, 2)));
-    expect(attempts.filter(Boolean)).toHaveLength(3);
-    now = 600000; expect(await store.take('same-ip', 6, 600, 2)).toBe(true);
+    const req=request('session',pair);
+    const attempts = await Promise.allSettled(Array.from({ length: 20 }, () => limitMint(req,store)));
+    expect(attempts.filter(result=>result.status==='fulfilled')).toHaveLength(15);
+    now = 600000; await expect(limitMint(req,store)).resolves.toBeUndefined();
+  });
+  it('reports the remaining original mint window on every denied retry', async () => {
+    let now = 0; const store = new MemoryRateLimitStore(() => now), req=request('session',pair);
+    for(let index=0;index<15;index++)await limitMint(req,store);
+    now=431250;
+    const first=await limitMint(req,store).catch(error=>error);
+    expect(first).toMatchObject({status:429,retryAfterSeconds:169});
+    expect(errorResponse(first).headers.get('retry-after')).toBe('169');
+    now=599500;
+    await expect(limitMint(req,store)).rejects.toMatchObject({retryAfterSeconds:1});
+    now=600000;
+    await expect(limitMint(req,store)).resolves.toBeUndefined();
   });
   it('returns 429 for per-IP and 503 for global daily budget before minting', async () => {
     const req = request('session', pair); const store = new MemoryRateLimitStore();
-    for (let i = 0; i < 3; i++) await limitMint(req, store);
+    for (let i = 0; i < 15; i++) await limitMint(req, store);
     await expect(limitMint(req, store)).rejects.toMatchObject({ status: 429 });
     vi.stubEnv('DAILY_SESSION_BUDGET', '2');
     const dailyStore = new MemoryRateLimitStore();
@@ -149,15 +172,27 @@ describe('mint limits', () => {
     expect(clientKey(a)).toBe(clientKey(b));
   });
   it('uses an atomic Redis EVAL with expiry and fails closed on a store outage', async () => {
-    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: 1 })));
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ result: [1,0] })));
     const store = new RedisRateLimitStore('https://fixture.upstash.io', 'fixture-token', fetcher);
     expect(await store.take('mint:hash', 6, 600, 2)).toBe(true);
     const payload = JSON.parse(fetcher.mock.calls[0][1].body);
     expect(payload[0]).toBe('EVAL'); expect(payload[1]).toContain('EXPIRE'); expect(payload.slice(2)).toEqual([1, 'alo:mint:hash', 2, 6, 600]);
-    fetcher.mockResolvedValue(new Response(JSON.stringify({ result: 0 })));
+    fetcher.mockResolvedValue(new Response(JSON.stringify({ result: [0,600] })));
     expect(await store.take('mint:hash', 6, 600, 2)).toBe(false);
     fetcher.mockRejectedValue(new Error('private upstream details'));
     await expect(store.take('mint:hash', 6, 600, 2)).rejects.toMatchObject({ code: 'rate_store_unavailable', status: 503 });
+  });
+  it('returns Redis remaining TTL atomically and rejects malformed store decisions',async()=>{
+    const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({result:[0,137]})));
+    const store=new RedisRateLimitStore('https://fixture.upstash.io','fixture-token',fetcher);
+    expect(await store.takeWithRetry('mint:hash',30,600,2)).toEqual({allowed:false,retryAfterSeconds:137});
+    const payload=JSON.parse(fetcher.mock.calls[0][1].body);
+    expect(payload[1]).toContain("redis.call('PTTL',KEYS[1])");
+    expect(payload.slice(2)).toEqual([1,'alo:mint:hash',2,30,600]);
+    for(const result of [[0,0],[0,-1],[0,NaN],[1,100],true]){
+      fetcher.mockResolvedValue(new Response(JSON.stringify({result})));
+      await expect(store.takeWithRetry('mint:hash',30,600,2)).rejects.toMatchObject({code:'rate_store_unavailable'});
+    }
   });
   it('selects Redis only with both configured values', () => {
     vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://fixture.upstash.io'); vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');

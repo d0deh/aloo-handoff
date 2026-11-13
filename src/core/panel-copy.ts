@@ -1,4 +1,10 @@
 import type { Language } from '../providers/types';
+
+export const firstTurnPrompt: Record<Language,string> = {
+  ar:'تحدث لتبدأ', en:'Speak to begin', zh:'开口说话即可开始', ur:'شروع کرنے کے لیے بولیں',
+  hi:'शुरू करने के लिए बोलें', id:'Bicara untuk mulai', tr:'Başlamak için konuşun',
+  fr:'Parlez pour commencer', es:'Habla para empezar', bn:'শুরু করতে কথা বলুন',
+};
 type PanelCopy = { hold:string; listening:string; wait:string; speaking:string; paused:string; idle:string; connecting:string; ready:string; mic:string; micOff:string; notice:string };
 export const panelCopy: Record<Language, PanelCopy> = {
   ar: { idle:'توقفت المحادثة لعدم النشاط. اضغط متابعة.', hold:'اضغط مطولًا للتحدث', listening:'يستمع', wait:'انتظر الترجمة', speaking:'يشغّل الترجمة', paused:'متوقف مؤقتًا', connecting:'جارٍ الاتصال…', ready:'جاهز', mic:'الميكروفون يعمل', micOff:'الميكروفون مغلق', notice:'تعالج {provider} صوتك خارج السعودية.' },

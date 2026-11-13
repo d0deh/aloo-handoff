@@ -3,8 +3,8 @@ import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSyn
 import {resolve} from 'node:path';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-// DESIGN_PROMPT adds ten units to POLISH's ninety; all 86 prior entries remain.
-export const LIVE_TASK_LIMIT=100 as const;
+// FIX_PROMPT adds twenty units to DESIGN's hundred; all 90 prior entries remain.
+export const LIVE_TASK_LIMIT=120 as const;
 // CLI commands run from the repository root. A wrong cwd fails closed with
 // budget_missing; no command initializes or substitutes another ledger.
 const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');

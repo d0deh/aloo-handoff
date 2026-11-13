@@ -40,8 +40,19 @@ const problems: Record<Exclude<Language,'ar'|'en'>, Record<Problem,string>> = {
 };
 
 export function participantRecovery(language: Language, code: string): string {
+  if(code==='rate_limited')return sessionLimit[language];
   if(code==='paused')return panelCopy[language].paused;
   if(code==='idle')return panelCopy[language].idle;
   if(language==='ar'||language==='en')return messageFor(code,language);
   return problems[language][problemCodes[code]??'connection'];
 }
+
+const sessionLimit: Record<Language,string> = {
+  ar:'بلغنا حد الجلسات.', en:'Session limit reached.', zh:'会话次数已达上限。', ur:'گفتگو کی حد پوری ہو گئی۔',
+  hi:'सत्र सीमा पूरी हुई।', id:'Batas sesi tercapai.', tr:'Oturum sınırına ulaşıldı.',
+  fr:'Limite de sessions atteinte.', es:'Se alcanzó el límite de sesiones.', bn:'সেশনের সীমা শেষ।',
+};
+export const retryIn: Record<Language,string> = {
+  ar:'حاول بعد', en:'Try again in', zh:'请稍后重试', ur:'دوبارہ کوشش کریں', hi:'फिर कोशिश करें',
+  id:'Coba lagi dalam', tr:'Tekrar deneyin', fr:'Réessayez dans', es:'Vuelve a intentarlo en', bn:'আবার চেষ্টা করুন',
+};

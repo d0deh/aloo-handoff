@@ -168,6 +168,9 @@ async function measureTurns(page: Page, fixture: Awaited<ReturnType<typeof insta
     await expect.poll(() => page.evaluate(() => window.__aloMotionProbe.packets.length), { intervals: [50] }).toBeGreaterThanOrEqual(minimum);
     await fixture.voice(false);
     await page.keyboard.up('Space');
+    // The release tail and partial flush are still input. A completion sent
+    // before they finish belongs to an earlier streaming generation.
+    await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
     const socket = [...fixture.sessions].reverse().find(session => session.target === 'en')!.socket;
     for (let part = 0; part < 5; part++) socket.send(JSON.stringify({ serverContent: {
       modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: tone(0.1) } }] },

@@ -363,7 +363,7 @@ test('custom not found screen contains Arabic and English and returns Home',asyn
 test('idle pause shows each participant a native notice and resumes only on demand',async({page})=>{
   await page.clock.install();
   const fixture=await installFixture(page);await startEnglish(page);
-  await page.clock.fastForward(180000);
+  await page.clock.fastForward(600000);
   await expect(page.locator('.idle-notice[data-message-side=a]')).toHaveText('توقفت المحادثة لعدم النشاط. اضغط متابعة.');
   await expect(page.locator('.idle-notice[data-message-side=b]')).toHaveText('Paused due to inactivity. Tap Resume.');
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');

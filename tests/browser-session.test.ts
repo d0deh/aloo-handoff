@@ -1,5 +1,5 @@
 import {afterEach, expect, it, vi} from 'vitest';
-import {requestCredentials} from '../src/browser/session';
+import {CredentialRequestError,requestCredentials} from '../src/browser/session';
 const settings={provider:'gemini',a:'ar',b:'en',mode:'hold'} as const;
 afterEach(()=>{vi.restoreAllMocks();vi.useRealTimers();});
 it('maps server credentials to the opposite speaker without changing the request pair',async()=>{
@@ -25,4 +25,13 @@ it('aborts a stalled credential request after twenty seconds',async()=>{
 it('preserves actionable server access errors and rejects invalid response bodies',async()=>{
   await expect(requestCredentials(settings,vi.fn(async()=>new Response(JSON.stringify({error:'tester_access_required'}),{status:401})))).rejects.toThrow('tester_access_required');
   await expect(requestCredentials(settings,vi.fn(async()=>new Response('invalid-json')))).rejects.toThrow();
+});
+it('carries actual Retry-After seconds and HTTP dates without inventing a wait for invalid headers',async()=>{
+  vi.useFakeTimers();vi.setSystemTime('2026-11-13T10:00:00Z');
+  for(const [header,seconds] of [['137',137],['Fri, 13 Nov 2026 10:00:25 GMT',25],['0',0],['-1',undefined],['invalid',undefined],['9999999',undefined],[null,undefined]] as const){
+    const fetcher=vi.fn(async()=>new Response(JSON.stringify({error:'rate_limited'}),{status:429,headers:header?{'Retry-After':header}:{}}));
+    const error=await requestCredentials(settings,fetcher).catch(error=>error);
+    expect(error).toBeInstanceOf(CredentialRequestError);
+    expect(error).toMatchObject({message:'rate_limited',retryAfterSeconds:seconds});
+  }
 });

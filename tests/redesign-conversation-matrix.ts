@@ -73,7 +73,7 @@ export async function runConversationMatrix(harness:MatrixHarness):Promise<void>
   await page.clock.fastForward(60001);await fixture.voice(false);await page.keyboard.up('Space');await phase('translating');
   await message('long_utterance');await shot('speaking-limit');
   fixture.translate(pair.b,fixtureText[pair.a]!,fixtureText[pair.b]!,pair.a,.3);await phase('ready');
-  await page.clock.fastForward(180001);await phase('paused');await message('idle');await shot('idle-pause');
+  await page.clock.fastForward(600001);await phase('paused');await message('idle');await shot('idle-pause');
   await page.getByRole('button',{name:labels.resume,exact:true}).click();await phase('ready');
   await page.evaluate(()=>window.__aloFixtureAudio.microphones.at(-1)!.getAudioTracks()[0].dispatchEvent(new Event('mute')));
   await phase('paused');await message('mic_unavailable');await shot('no-signal');

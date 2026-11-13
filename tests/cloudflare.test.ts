@@ -47,7 +47,7 @@ describe('Cloudflare trust boundary', () => {
 describe('Cloudflare RateLimitStore interface', () => {
   it('uses one named object for all IP/global keys and preserves amount and TTL', async () => {
     const take = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    const getByName = vi.fn(() => ({ take })); const store = new CloudflareRateLimitStore({ getByName });
+    const getByName = vi.fn(() => ({ take, takeWithRetry:vi.fn() })); const store = new CloudflareRateLimitStore({ getByName });
     expect(await store.take('mint:hash', 6, 600, 2)).toBe(true);
     expect(await store.take('access:global', 60, 3600)).toBe(false);
     expect(getByName.mock.calls).toEqual([['alo-limits'], ['alo-limits']]);
@@ -55,9 +55,17 @@ describe('Cloudflare RateLimitStore interface', () => {
   });
   it('redacts RPC errors and rejects malformed replies, with no local fallback', async () => {
     const take = vi.fn().mockRejectedValueOnce(new Error('private binding details')).mockResolvedValueOnce(1);
-    const store = new CloudflareRateLimitStore({ getByName: () => ({ take }) });
+    const store = new CloudflareRateLimitStore({ getByName: () => ({ take, takeWithRetry:vi.fn() }) });
     await expect(store.take('daily:2026-11-12', 100, 86400, 2)).rejects.toMatchObject({ code: 'rate_store_unavailable', status: 503 });
     await expect(store.take('daily:2026-11-12', 100, 86400, 2)).rejects.toMatchObject({ code: 'rate_store_unavailable', status: 503 });
+  });
+  it('forwards the atomic remaining wait and fails closed on invalid countdowns',async()=>{
+    const takeWithRetry=vi.fn().mockResolvedValue({allowed:false,retryAfterSeconds:172});
+    const store=new CloudflareRateLimitStore({getByName:()=>({take:vi.fn(),takeWithRetry})});
+    expect(await store.takeWithRetry('mint:hash',30,600,2)).toEqual({allowed:false,retryAfterSeconds:172});
+    expect(takeWithRetry).toHaveBeenCalledWith('mint:hash',30,600,2);
+    takeWithRetry.mockResolvedValue({allowed:false,retryAfterSeconds:0});
+    await expect(store.takeWithRetry('mint:hash',30,600,2)).rejects.toMatchObject({code:'rate_store_unavailable'});
   });
   it('denies an authenticated HTTP mint on a DO outage before any provider request', async () => {
     vi.stubEnv('DEPLOYMENT_PLATFORM','cloudflare'); vi.stubEnv('TESTER_PASSCODE','fixture-pass'); vi.stubEnv('GEMINI_API_KEY','fixture-key');

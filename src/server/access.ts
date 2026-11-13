@@ -37,11 +37,18 @@ export function clientKey(request: NextRequest) {
   const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for') : null;
   return digest(ip?.split(',')[0].trim() || 'local-or-untrusted-proxy').toString('hex');
 }
-export interface RateLimitStore { take(key: string, limit: number, seconds: number, amount?: number): Promise<boolean> }
+export type RateLimitResult = { allowed: boolean; retryAfterSeconds: number };
+export interface RateLimitStore {
+  take(key: string, limit: number, seconds: number, amount?: number): Promise<boolean>;
+  takeWithRetry(key: string, limit: number, seconds: number, amount?: number): Promise<RateLimitResult>;
+}
 export class MemoryRateLimitStore implements RateLimitStore {
   private buckets = new Map<string, { count: number; expires: number }>();
   constructor(private readonly now = Date.now) {}
   async take(key: string, limit: number, seconds: number, amount = 1) {
+    return (await this.takeWithRetry(key, limit, seconds, amount)).allowed;
+  }
+  async takeWithRetry(key: string, limit: number, seconds: number, amount = 1) {
     const now = this.now();
     for (const [key, bucket] of this.buckets) if (bucket.expires <= now) this.buckets.delete(key);
     let bucket = this.buckets.get(key);
@@ -49,24 +56,32 @@ export class MemoryRateLimitStore implements RateLimitStore {
       if (this.buckets.size >= 10000) throw new SessionError('rate_store_unavailable', 503);
       bucket = { count: 0, expires: now + seconds * 1000 }; this.buckets.set(key, bucket);
     }
-    if (bucket.count + amount > limit) return false;
-    bucket.count += amount; return true;
+    if (bucket.count + amount > limit) return { allowed: false, retryAfterSeconds: Math.ceil((bucket.expires - now) / 1000) };
+    bucket.count += amount; return { allowed: true, retryAfterSeconds: 0 };
   }
 }
-const takeScript = `local n=tonumber(redis.call('GET',KEYS[1]) or '0')
-if n+tonumber(ARGV[1])>tonumber(ARGV[2]) then return 0 end
+const takeWithRetryScript = `local n=tonumber(redis.call('GET',KEYS[1]) or '0')
+if n+tonumber(ARGV[1])>tonumber(ARGV[2]) then
+  local ttl=redis.call('PTTL',KEYS[1])
+  if ttl<0 then return {0,tonumber(ARGV[3])} end
+  return {0,math.max(1,math.ceil(ttl/1000))}
+end
 local v=redis.call('INCRBY',KEYS[1],ARGV[1])
 if v==tonumber(ARGV[1]) then redis.call('EXPIRE',KEYS[1],ARGV[3]) end
-return 1`;
+return {1,0}`;
 export class RedisRateLimitStore implements RateLimitStore {
   constructor(private readonly url: string, private readonly token: string, private readonly fetcher = fetch) {}
   async take(key: string, limit: number, seconds: number, amount = 1) {
+    return (await this.takeWithRetry(key, limit, seconds, amount)).allowed;
+  }
+  async takeWithRetry(key: string, limit: number, seconds: number, amount = 1): Promise<RateLimitResult> {
     try {
-      const response = await this.fetcher(this.url, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['EVAL', takeScript, 1, `alo:${key}`, amount, limit, seconds]), cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const response = await this.fetcher(this.url, { method: 'POST', headers: { Authorization: `Bearer ${this.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['EVAL', takeWithRetryScript, 1, `alo:${key}`, amount, limit, seconds]), cache: 'no-store', signal: AbortSignal.timeout(5000) });
       if (!response.ok) throw new Error();
       const body = await response.json();
-      if (body.error || (body.result !== 0 && body.result !== 1)) throw new Error();
-      return body.result === 1;
+      const result = body.result;
+      if (body.error || !Array.isArray(result) || result.length !== 2 || ![0, 1].includes(result[0]) || !Number.isSafeInteger(result[1]) || result[1] < 0 || result[1] > 86400 || (result[0] === 1 && result[1] !== 0) || (result[0] === 0 && result[1] === 0)) throw new Error();
+      return { allowed: result[0] === 1, retryAfterSeconds: result[1] };
     } catch { throw new SessionError('rate_store_unavailable', 503); }
   }
 }
@@ -83,7 +98,8 @@ export async function limitAccess(request: NextRequest, store = rateStore()) {
 }
 export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now()) {
   // Each conversation mints two provider credentials, so count two units.
-  if (!await store.take(`mint:${clientKey(request)}`, 6, 600, 2)) throw new SessionError('rate_limited', 429);
+  const result = await store.takeWithRetry(`mint:${clientKey(request)}`, 30, 600, 2);
+  if (!result.allowed) throw new SessionError('rate_limited', 429, result.retryAfterSeconds);
   const budget = Number(process.env.DAILY_SESSION_BUDGET ?? '300');
   if (!Number.isSafeInteger(budget) || budget < 0) throw new SessionError('budget_not_configured', 503);
   const day = new Date(now).toISOString().slice(0, 10);

@@ -59,6 +59,22 @@ beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
 
 describe('half-duplex hold conversation',()=>{
+  it('retains the server retry deadline and clears it on a fresh connection',async()=>{
+    const {controller,audio,getCredentials}=make();
+    getCredentials.mockRejectedValueOnce(Object.assign(new Error('rate_limited'),{retryAfterSeconds:137}));
+    await controller.start();
+    expect(controller.getSnapshot()).toMatchObject({phase:'error',error:'rate_limited',retryAt:137000,micLive:false});
+    expect(audio.closed).toBe(true);
+    await controller.start();expect(controller.getSnapshot()).toMatchObject({phase:'ready',retryAt:undefined});controller.end();
+  });
+  it('sends the first held speech frame intact immediately after the press',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');
+    const onset={samples:Float32Array.from({length:1600},(_,index)=>index<128?.009:.2),sampleRate:16000};
+    audio.frameHandler(onset);
+    expect(sessions.a[0].sendAudio).toHaveBeenCalledExactlyOnceWith(onset);
+    expect(sessions.a[0].sendAudio.mock.calls[0][0].samples).toBe(onset.samples);
+    expect(sessions.b[0].sendAudio).not.toHaveBeenCalled();controller.end();
+  });
   it('measures provider arrivals separately from held playback and from source captions',async()=>{
     const {controller,audio,sessions,metrics}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
     await vi.advanceTimersByTimeAsync(100);sessions.a[0].source({text:'source'});
@@ -104,7 +120,8 @@ describe('half-duplex hold conversation',()=>{
     await vi.advanceTimersByTimeAsync(350);controller.hold('a');sessions.a[0].text({text:'late'});sessions.a[0].audio(frame());
     expect(controller.getSnapshot().phase).toBe('translating');expect(audio.playCalls).toHaveLength(2);
     expect(controller.getSnapshot().captions.a.translation).toBe('continued');
-    await vi.advanceTimersByTimeAsync(800);controller.hold('a');expect(controller.getSnapshot().phase).toBe('listening');controller.end();
+    await vi.advanceTimersByTimeAsync(449);expect(controller.getSnapshot().phase).toBe('translating');
+    await vi.advanceTimersByTimeAsync(1);controller.hold('a');expect(controller.getSnapshot().phase).toBe('listening');controller.end();
   });
   it('uses the longer OpenAI quiet window before closing a turn',async()=>{
     const {controller,audio,sessions}=make({provider:'openai',a:'en',b:'zh'});await controller.start();controller.hold('a');audio.frameHandler(frame());controller.release('a');
@@ -112,17 +129,46 @@ describe('half-duplex hold conversation',()=>{
     sessions.a[0].text({text:'later'});sessions.a[0].audio(frame());audio.drainHandler();await vi.advanceTimersByTimeAsync(3300);
     expect(controller.getSnapshot().phase).toBe('ready');expect(audio.playCalls).toHaveLength(2);controller.end();
   });
-  it('closes idle sessions after three minutes and resumes only on user action',async()=>{
-    const {controller,sessions,getCredentials,audio}=make();await controller.start();
-    await vi.advanceTimersByTimeAsync(179999);expect(controller.getSnapshot().phase).toBe('ready');
+  it('starts the echo and late-output guard at playback drain after provider completion',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].audio(frame());controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    sessions.a[0].done();await vi.advanceTimersByTimeAsync(1000);
+    expect(controller.getSnapshot().phase).toBe('speaking');expect(sessions.a[0].finishTurn).not.toHaveBeenCalled();
+    audio.drainHandler();await vi.advanceTimersByTimeAsync(0);
+    expect(sessions.a[0].finishTurn).toHaveBeenCalledOnce();expect(audio.capture).toBe(false);
+    await vi.advanceTimersByTimeAsync(799);controller.hold('b');expect(controller.getSnapshot().phase).toBe('translating');
+    await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('ready');controller.end();
+  });
+  it.each(['input','text','audio'] as const)('invalidates an earlier completion when more %s arrives',async following=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].audio(frame());sessions.a[0].done();
+    if(following==='input')audio.frameHandler(frame());
+    else if(following==='text')sessions.a[0].text({text:'continued'});
+    else sessions.a[0].audio(frame());
+    controller.release('a');await vi.advanceTimersByTimeAsync(250);audio.drainHandler();
+    await vi.advanceTimersByTimeAsync(1600);expect(controller.getSnapshot().phase).not.toBe('ready');
+    expect(sessions.a[0].finishTurn).not.toHaveBeenCalled();
+    sessions.a[0].done();await vi.advanceTimersByTimeAsync(800);expect(controller.getSnapshot().phase).toBe('ready');controller.end();
+  });
+  it('keeps the quiet fallback but does not add a second echo wait after a long playback',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].audio(frame());controller.release('a');await vi.advanceTimersByTimeAsync(6000);
+    expect(controller.getSnapshot().phase).toBe('speaking');audio.drainHandler();
+    await vi.advanceTimersByTimeAsync(799);expect(controller.getSnapshot().phase).toBe('translating');
+    await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('ready');controller.end();
+  });
+  it.each([{mode:'hold',idle:600000},{mode:'auto',idle:180000}] as const)('closes idle $mode sessions after $idle ms and resumes only on user action',async({mode,idle})=>{
+    const {controller,sessions,getCredentials,audio}=make({mode});await controller.start();
+    await vi.advanceTimersByTimeAsync(idle-1);expect(controller.getSnapshot().phase).toBe('ready');
+    expect(sessions.a[0].sendAudio).not.toHaveBeenCalled();expect(sessions.b[0].sendAudio).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('paused');
     expect(sessions.a[0].stop).toHaveBeenCalledOnce();expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(audio.capture).toBe(false);
     await vi.advanceTimersByTimeAsync(180000);expect(getCredentials).toHaveBeenCalledTimes(1);
     await controller.resume();expect(getCredentials).toHaveBeenCalledTimes(2);controller.end();
   });
   it('cancels the idle countdown when a turn begins and clears it on End',async()=>{
-    const {controller}=make();await controller.start();await vi.advanceTimersByTimeAsync(179000);
-    controller.hold('a');await vi.advanceTimersByTimeAsync(1001);expect(controller.getSnapshot().phase).toBe('listening');
+    const {controller}=make();await controller.start();await vi.advanceTimersByTimeAsync(599000);
+    controller.recordInteraction();controller.hold('a');await vi.advanceTimersByTimeAsync(1001);expect(controller.getSnapshot().phase).toBe('listening');
     controller.end();await vi.advanceTimersByTimeAsync(180000);expect(controller.getSnapshot().phase).toBe('ended');
   });
   it('creates exactly two directions, keeps idle mic off, and routes only the held side',async()=>{
@@ -314,6 +360,18 @@ describe('observed Gemini stream integration',()=>{
 });
 
 describe('automatic turns and direction confidence',()=>{
+  it('retains quiet onset consonants and the complete trigger frame in both Auto streams',async()=>{
+    const {controller,audio,sessions}=make({mode:'auto'});await controller.start();
+    const idle=frame(0),onset=frame(.009),trigger=frame(.03);
+    audio.frameHandler(idle);audio.frameHandler(onset);
+    expect(sessions.a[0].sendAudio).not.toHaveBeenCalled();
+    audio.frameHandler(trigger);
+    for(const side of ['a','b'] as const){
+      expect(sessions[side][0].sendAudio.mock.calls.map(call=>call[0])).toEqual([idle,onset,trigger]);
+      expect(sessions[side][0].sendAudio.mock.calls[1][0].samples).toBe(onset.samples);
+    }
+    expect(controller.getSnapshot().phase).toBe('listening');controller.end();
+  });
   it('uses provider language codes, counts both streams, buffers until VAD end, and gates playback',async()=>{
     const {controller,audio,sessions,metrics}=make({mode:'auto'});await controller.start();expect(audio.capture).toBe(true);
     audio.frameHandler(frame());expect(sessions.a[0].sendAudio).toHaveBeenCalledOnce();expect(sessions.b[0].sendAudio).toHaveBeenCalledOnce();
