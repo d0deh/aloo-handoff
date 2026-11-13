@@ -2,6 +2,8 @@ import {expect,test,type Page} from './browser-fixtures';
 import type {Route} from '@playwright/test';
 import {configureGemini,installFixture} from './conversation-fixture';
 
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+
 declare global {
   interface Window { __aloLifecycle:{microphoneCalls:number;updates:Array<()=>void>} }
 }

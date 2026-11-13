@@ -1,10 +1,12 @@
 # Alo · ألو
 
-A shared-phone voice translation test app: two people face each other, with one rotated panel each. Next.js App Router and TypeScript. Arabic/English app navigation; conversation controls and processing notices use each speaker's language.
+A shared-phone voice translation test app with an upright conversation by default and a remembered face-to-face option. Two bottom talk controls, an in-memory exchange thread and a large listener reading view support a phone held by one person. Next.js App Router and TypeScript; Arabic/English navigation and participant-language content.
 
 Renamed to Alo / ألو on 12 November 2026. `APP_NAME_AR` and `APP_NAME_EN` in `src/core/settings.ts` are the single runtime name definitions. Existing preferences, consent, install dismissal and timing records migrate once to `alo.*`; a fresh access-cookie name requires testers to sign in once. The folder, Git branch/remote and Vercel project are unchanged. Historical QA remains labeled as such.
 
 ## Status
+
+The [layout preview](https://alo-next.d0deh7.workers.dev) is being verified through the five-part LAYOUT brief. The existing tester deployment below remains separate. Layout choice is stored on the device; captions/history are held only in active conversation memory, survive explicit recovery and are cleared on End. [Tester guide](docs/tester-guide.md) · [Run report](docs/run-report.md)
 
 The public tester build runs on the existing Free Cloudflare Worker at [alo-test.d0deh7.workers.dev](https://alo-test.d0deh7.workers.dev). This polish release requests Modern Standard Arabic, uses a verified 1.6-second Gemini input tail and improves waiting, modal focus and recovery after a connection loss. The deployed build returned Gemini captions and audio in both English↔Arabic directions. The [acceptance record](docs/acceptance.md) and [run report](docs/run-report.md) contain the timing, browser and deployment receipts. Physical-phone acceptance, broad dialect quality and live OpenAI remain open. [Tester guide](docs/tester-guide.md)
 
@@ -37,7 +39,7 @@ These are credential-issuance limits, not a hard currency or active-session spen
 | `npm run test:e2e` | Chromium browser tests; run build first and leave port 3000 free; four explicit evidence-refresh cases normally skip |
 | `npm run assets` | Regenerate SVG/icon exports, token-derived theme and offline worker |
 | `npm run live:check -- --fixture` | Credential-free protocol harness; skips environment/key reads and external networking |
-| `npm run live:check` | Authorized Gemini live check with a persistent 120-unit cap and no automatic retries. It may incur charges. |
+| `npm run live:check` | Authorized Gemini live check with a persistent 170-unit cap and no automatic retries. It may incur charges. |
 
 E2E starts its own production server with nonsecret fixture-only provider placeholders and a nonsecret fixture passcode. External browser HTTP/WebSocket traffic and external test-server/API requests are blocked. One separate test uses an actual oscillator and loopback RTCPeerConnection. Reviewed screenshots are in `docs/qa/overhaul`; normal tests preserve them. To refresh explicitly in PowerShell, set `$env:UPDATE_QA='1'`, run E2E, then `Remove-Item Env:UPDATE_QA`. Inspect every updated image before committing it.
 

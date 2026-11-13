@@ -16,6 +16,7 @@ Next.js App Router and TypeScript. Home and Conversation are Arabic-first with a
 - Authenticate session requests before reading the body. Keep shared atomic access and credential limits. Server availability exposes only booleans. Avoid insecure fallback or implicit provider/model changes.
 - Cache only the explicit offline asset allowlist. Keep private UI and Debug noindex, and provider connections restricted to the exact CSP endpoints.
 - Keep language name and direction per participant, including in the rotated half. Use [alo-rtl-audit](.agents/skills/alo-rtl-audit/SKILL.md) when touching layout, locale or panel copy.
+- Upright is the default conversation layout; face-to-face is a separate device preference. View changes preserve the controller and held pointer. Exchange history stays in active conversation memory, survives explicit recovery, and clears on End; never put it in metrics, storage or logs.
 - Follow [DESIGN.md](DESIGN.md), [alo-design-review](.agents/skills/alo-design-review/SKILL.md) and project-local [Impeccable](.agents/skills/impeccable/SKILL.md). Design uses a dark/light token system, Noto Sans/Arabic and the two-light identity. Telemetry is off. [Setup](docs/impeccable-setup.md)
 
 ## Audio invariants

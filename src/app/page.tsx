@@ -23,7 +23,7 @@ import { ThemeControl } from './theme-control';
 import { AccessForm } from './access-form';
 import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
-import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, readSettings, type Settings } from '@/core/settings';
+import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, LAYOUT_STORAGE_KEY, readSettings, readConversationLayout, type Settings, type ConversationLayout } from '@/core/settings';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
@@ -37,6 +37,7 @@ function errorText(code:string|null|undefined,t:typeof copy.en){return messageFo
 export default function Home(){
   const [locale,setLocale]=useLocale();
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
+  const [layout,setLayout]=useState<ConversationLayout>('upright');
   const [settingsLoaded,setSettingsLoaded]=useState(false);
   const [consent,setConsent]=useState(false);
   const [openingScreen,setOpeningScreen]=useState(false);
@@ -98,7 +99,8 @@ export default function Home(){
     const tiles=Array.from(pair.current.querySelectorAll<HTMLElement>('.language-tile'));
     if(tiles.length!==2||typeof tiles[0].animate!=='function')return;
     const styles=getComputedStyle(pair.current);
-    const duration=parseFloat(styles.getPropertyValue('--motion-state'));
+    const motion=styles.getPropertyValue('--motion-state').trim();
+    const duration=parseFloat(motion)*(motion.endsWith('ms')?1:1000);
     const easing=styles.getPropertyValue('--ease-greeting').trim();
     const inline=tiles[1].offsetLeft-tiles[0].offsetLeft;
     const block=tiles[1].offsetTop-tiles[0].offsetTop;
@@ -112,24 +114,26 @@ export default function Home(){
     const origins=tileOrigins.current;
     tileOrigins.current=[];
     if(!active||origins.length!==2||!screen.current||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const fields=Array.from(screen.current.querySelectorAll<HTMLElement>('.voice-field'));
+    const targets=Array.from(screen.current.querySelectorAll<HTMLElement>(layout==='upright'?'.speaker .hold-button':'.speaker .voice-field'));
     const root=getComputedStyle(document.documentElement);
-    const duration=parseFloat(root.getPropertyValue('--motion-state'));
+    const motion=root.getPropertyValue('--motion-state').trim();
+    const duration=parseFloat(motion)*(motion.endsWith('ms')?1:1000);
     const easing=root.getPropertyValue('--ease-greeting').trim();
-    const animations=fields.map(field=>{
-      const panel=field.closest<HTMLElement>('.speaker');
-      if(!panel||typeof field.animate!=='function')return;
-      const from=origins[panel.classList.contains('speaker-a')?0:1], to=field.getBoundingClientRect();
-      const sign=panel.classList.contains('speaker-b')?-1:1;
+    const animations=targets.map(target=>{
+      const panel=target.closest<HTMLElement>('.speaker');
+      if(!panel||typeof target.animate!=='function')return;
+      const from=origins[panel.classList.contains('speaker-a')?0:1], to=target.getBoundingClientRect();
+      if(!to.width||!to.height)return;
+      const sign=layout==='face-to-face'&&panel.classList.contains('speaker-b')?-1:1;
       const inline=sign*(from.x+from.width/2-to.x-to.width/2);
       const block=sign*(from.y+from.height/2-to.y-to.height/2);
-      return field.animate([
+      return target.animate([
         {transform:`translate(${inline}px,${block}px) scale(${from.width/to.width},${from.height/to.height})`},
-        {transform:getComputedStyle(field).transform},
-      ],{duration,easing});
+        {transform:getComputedStyle(target).transform},
+      ],{duration,easing,id:`home-to-talk-${panel.classList.contains('speaker-a')?'a':'b'}`});
     });
     return()=>animations.forEach(animation=>animation?.cancel());
-  },[active]);
+  },[active,layout]);
   useEffect(()=>{
     let mounted=true,loaded=false;
     let request:AbortController|undefined;
@@ -157,8 +161,12 @@ export default function Home(){
   useEffect(()=>{if(snapshot?.phase==='paused'||snapshot?.phase==='error'){void wake.current?.release();wake.current=null;}},[snapshot?.phase]);
   useEffect(()=>{
     try{
-      // Browser-only preferences are hydrated after the server-rendered defaults.
+      // A view preference never changes the provider, languages or audio session.
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLayout(readConversationLayout(readStoredValue(LAYOUT_STORAGE_KEY)));
+    }catch{/* Denied storage retains the upright default for this visit. */}
+    try{
+      // Browser-only preferences are hydrated after the server-rendered defaults.
       setSettings(readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)));
       // Wait until browser preferences are read before persisting initial state.
       setSettingsLoaded(true);
@@ -175,18 +183,25 @@ export default function Home(){
   },[]);
   useEffect(()=>{if(settingsLoaded)safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings,settingsLoaded]);
   async function lockScreen(){try{if('wakeLock'in navigator)wake.current=await navigator.wakeLock.request('screen');}catch{/* Optional API: denied/unsupported is not a session failure. */}}
-  async function begin(){
+  async function begin(continuing=false){
     if(starting.current||!providerAvailable)return;
     starting.current=true;
     setOpeningScreen(true);
     const id=++sessionId.current;
     setHomeError(undefined);
+    const previous=continuing?controller.current?.getSnapshot():undefined;
+    const initialHistory=previous?previous.history.map(exchange=>({...exchange})):[];
+    const sourceSide=previous?.activeSide??(['a','b'] as const).find(side=>previous?.captions[side].source||previous?.captions[side].translation);
+    const currentCaption=sourceSide&&previous?.captions[sourceSide];
+    if(previous?.turnId&&sourceSide&&currentCaption&&(currentCaption.source||currentCaption.translation)&&!initialHistory.some(exchange=>exchange.id===previous.turnId)){
+      initialHistory.push({id:previous.turnId,side:sourceSide,...currentCaption});
+    }
     controller.current?.end();
     try{
       const audio=new BrowserAudio();
       audioRef.current=audio;
       const current=new ConversationController({
-        settings,audio,
+        settings,audio,initialHistory,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
         getCredentials:()=>requestCredentials(settings),
         onMetric:metric=>{try{const values=parseMetrics(readStoredValue(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
@@ -235,7 +250,8 @@ export default function Home(){
     animateSwap.current=true;
     setSettings(value=>({...value,a:value.b,b:value.a}));
   }
-  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
+  function changeLayout(value:ConversationLayout){setLayout(value);safeWrite(LAYOUT_STORAGE_KEY,value);}
+  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} layout={layout} onLayoutChange={changeLayout} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin(true)} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
   return <main className="home" data-screen="home" inert={openingScreen} dir={locale==='ar'?'rtl':'ltr'}>
     <header className="home-header" inert={gateOpen}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1>
       <div className="home-controls">

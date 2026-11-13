@@ -8,6 +8,12 @@ export type Settings = { provider: ProviderId; a: Language; b: Language; mode: M
 export const DEFAULT_SETTINGS: Settings = { provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' };
 export const SETTINGS_STORAGE_KEY = 'alo.settings.v2';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'alo.settings';
+export type ConversationLayout = 'upright' | 'face-to-face';
+export const LAYOUT_STORAGE_KEY = 'alo.conversation-layout';
+
+export function readConversationLayout(raw: string | null): ConversationLayout {
+  return raw === 'face-to-face' ? 'face-to-face' : 'upright';
+}
 
 export function changeProvider(settings: Settings, provider: ProviderId): Settings {
   const allowed = outputLanguages[provider];

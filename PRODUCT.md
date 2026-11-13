@@ -4,7 +4,7 @@
 
 ## Platform
 
-Web. Next.js App Router on a phone-width, installable browser app.
+web
 
 ## Users
 
@@ -12,7 +12,7 @@ Two people holding a phone between them for a short conversation, including Hajj
 
 ## Purpose
 
-Translate both directions aloud and show captions upright for each person. Setup is two languages and a speaking mode. During a conversation, each person has their own talk control and reads from their edge of the phone.
+Translate both directions aloud on a phone held by one person, with a large translation to show the listener. Setup is two languages and a speaking mode. Upright is the default; face-to-face supports a phone on the table. Each person has their own talk control. The active conversation keeps a private in-memory thread until End.
 
 ## Constraints
 

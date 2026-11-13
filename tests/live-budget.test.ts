@@ -92,16 +92,16 @@ it('rejects invalid batch amounts without writing or opening a pending reservati
  for(const amount of [0,-1,1.5,Number.NaN,Number.POSITIVE_INFINITY])expect(()=>lease.reserve('invalid',amount)).toThrow('budget_invalid_amount');
  expect(renameSync).not.toHaveBeenCalled();expect(readFileSync(path,'utf8')).toBe(before);lease.release();
 });
-it('requires an explicit limit extension and preserves all historical entries across it',()=>{
+it('requires the LAYOUT limit extension and preserves all 110 historical entries across it',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- const first=lease.reserve('historical-fixture-attempts',86);lease.finish(first,'failed');lease.release();
- const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=90;writeFileSync(path,JSON.stringify(historical));
+ const first=lease.reserve('historical-fixture-attempts',110);lease.finish(first,'failed');lease.release();
+ const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=120;writeFileSync(path,JSON.stringify(historical));
  expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');
  expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(historical);
  writeFileSync(path,JSON.stringify({...historical,limit:LIVE_TASK_LIMIT}));
- const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:86,limit:LIVE_TASK_LIMIT,remaining:LIVE_TASK_LIMIT-86});
- const next=extended.reserve('new-browser',2);expect(next).toBe(87);extended.finish(next);extended.release();
- expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,86)).toEqual(historical.entries);
+ const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:110,limit:LIVE_TASK_LIMIT,remaining:60});
+ const next=extended.reserve('new-browser',2);expect(next).toBe(111);extended.finish(next);extended.release();
+ expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,110)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');
 });
 it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{
@@ -118,7 +118,7 @@ it('rejects concurrent processes rather than waiting or guessing a stale lock',(
 });
 it('fails closed for corrupt, enlarged, different-scope or inconsistent ledgers',()=>{
  const path=ledger();initializeTaskBudget(path);const clean=JSON.parse(readFileSync(path,'utf8'));
- for(const value of ['{invalid',' '.repeat(32769),JSON.stringify({...clean,scope:'another-task'}),JSON.stringify({...clean,limit:41}),JSON.stringify({...clean,used:1}),JSON.stringify({...clean,unexpected:'raw-secret'})]){
+ for(const value of ['{invalid',' '.repeat(65537),JSON.stringify({...clean,scope:'another-task'}),JSON.stringify({...clean,limit:41}),JSON.stringify({...clean,used:1}),JSON.stringify({...clean,unexpected:'raw-secret'})]){
   writeFileSync(path,value);expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');expect(existsSync(path+'.lock')).toBe(false);
  }
 });

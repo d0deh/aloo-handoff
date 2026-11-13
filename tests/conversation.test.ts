@@ -59,6 +59,18 @@ beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
 
 describe('half-duplex hold conversation',()=>{
+  it('keeps one in-memory exchange per turn through pause, and clears all text on End',async()=>{
+    const {controller,audio,sessions,metrics}=make();await controller.start();
+    controller.hold('a');audio.frameHandler(frame());sessions.a[0].source({text:'first source'});sessions.a[0].text({text:'first translation'});sessions.a[0].audio(frame());controller.release('a');await settle(audio);
+    const first=controller.getSnapshot().turnId;expect(first).toBe(1);expect(controller.getSnapshot().history).toEqual([]);
+    controller.hold('b');audio.frameHandler(frame());
+    expect(controller.getSnapshot().history).toEqual([{id:first,side:'a',source:'first source',translation:'first translation'}]);
+    sessions.b[0].source({text:'second source'});sessions.b[0].text({text:'second translation'});controller.pause();await controller.resume();
+    expect(controller.getSnapshot().history).toHaveLength(1);
+    controller.hold('a');audio.frameHandler(frame());expect(controller.getSnapshot().history.map(value=>value.id)).toEqual([1,2]);
+    expect(JSON.stringify(metrics)).not.toContain('first source');expect(JSON.stringify(metrics)).not.toContain('second translation');
+    controller.end();expect(controller.getSnapshot()).toMatchObject({turnId:0,history:[],captions:{a:{source:'',translation:''},b:{source:'',translation:''}}});
+  });
   it('retains the server retry deadline and clears it on a fresh connection',async()=>{
     const {controller,audio,getCredentials}=make();
     getCredentials.mockRejectedValueOnce(Object.assign(new Error('rate_limited'),{retryAfterSeconds:137}));

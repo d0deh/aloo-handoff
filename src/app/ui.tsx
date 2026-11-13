@@ -8,6 +8,8 @@ export function Icon({name}:{name:string}){
     'mic-off':<><path d="m3 3 18 18M9 9v3a3 3 0 0 0 5 2M9 5a3 3 0 0 1 6 0v4M5 10v2a7 7 0 0 0 12 5M19 10v2M12 19v3M8 22h8"/></>,
     swap:<><path d="M8 20V4m-4 4 4-4 4 4M16 4v16m-4-4 4 4 4-4"/></>,
     check:<path d="m5 12 4 4 10-10"/>,
+    upright:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 16h3m2 0h3M8 7h8M8 11h5"/></>,
+    facing:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 12h16M10 6l2 2 2-2M10 18l2-2 2 2"/></>,
     theme:<><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></>,
     moon:<path d="M20.5 14A8.5 8.5 0 0 1 10 3.5 8.6 8.6 0 1 0 20.5 14Z"/>,
     sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/></>,

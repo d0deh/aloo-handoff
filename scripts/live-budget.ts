@@ -3,12 +3,13 @@ import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSyn
 import {resolve} from 'node:path';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-// FIX_PROMPT adds twenty units to DESIGN's hundred; all 90 prior entries remain.
-export const LIVE_TASK_LIMIT=120 as const;
+// LAYOUT authorizes 30 two-credential conversations: 60 new units after 110 used.
+// Every replacement credential consumes another unit; all prior entries remain.
+export const LIVE_TASK_LIMIT=170 as const;
 // CLI commands run from the repository root. A wrong cwd fails closed with
 // budget_missing; no command initializes or substitutes another ledger.
 const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');
-const MAX_LEDGER_BYTES=32768;
+const MAX_LEDGER_BYTES=65536;
 type Outcome='finished'|'failed'|'abandoned';
 type Entry={id:number;labelHash:string;reservedAt:string;outcome:'reserved'|Outcome;finishedAt?:string};
 type Ledger={version:1;scope:typeof LIVE_TASK_SCOPE;limit:typeof LIVE_TASK_LIMIT;used:number;entries:Entry[]};

@@ -5,6 +5,8 @@ import { SETTINGS_STORAGE_KEY } from '../src/core/settings';
 import { CONSENT_STORAGE_KEY } from '../src/browser/storage';
 test.use({ viewport: { width: 375, height: 812 }, video: { mode: 'on', size: { width: 375, height: 812 } } });
 
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+
 test.describe('motion recordings', () => {
   test.skip(process.env.UPDATE_MOTION !== '1', 'Explicit recording refresh only.');
 

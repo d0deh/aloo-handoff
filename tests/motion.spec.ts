@@ -7,6 +7,8 @@ import { captureCoverage, instrumentCaptureWorklet, type CaptureBoundary } from 
 // permits its test-only Blob wrapper; separate CSP suites keep real policy.
 test.use({ bypassCSP: true });
 
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+
 type PressMeasurement = { at: number; trackMs?: number; workletMs?: number; sameEvent?: boolean };
 type MotionProbe = {
   presses: PressMeasurement[];

@@ -2,7 +2,7 @@
 
 ## Two voices, two lights
 
-Two people share one phone. Warm identifies the first person and cool the second. The quiet surface gives way to real microphone and playback levels. A turn travels through the centre during the wait. The listener reads the largest line. The far half rotates as one unit.
+Two people share one phone, usually held by one of them. Upright is the default; face-to-face is a remembered option for a table. Warm identifies the first person and cool the second. The listener reads the largest line. The structural [layout concept](docs/brand/concepts/layout/README.md) preserves the existing visual world.
 
 The reviewer sketch set the proportions. The selected concept and its alternatives are in [the concept boards](docs/brand/concepts/redesign/README.md). Production uses CSS and SVG, with symbol-only install and social raster exports. The path-only wordmark uses shaped Readex Pro outlines with a redrawn A, shared weight and adjusted Arabic spacing. Both scripts stay upright.
 
@@ -27,14 +27,16 @@ Noto Sans and Noto Sans Arabic are self-hosted variable fonts under OFL. Readex 
 
 ## Surfaces and states
 
-- Home keeps a phone-width column, two language tiles with their own direction, a seam swap, speaking mode and Start. The language sheet lists supported native and interface names and checks the current choice. Choosing the other language swaps the pair.
-- Conversation keeps talk at the outer edges, the translation largest and labels at the dock. The dock has pause/resume, replay, mute and end. Its expanded recovery state shows a short message in each participant language and a named action. Mute affects playback.
+- Home uses stacked language tiles on phones and the full width with two columns on wide/landscape screens. Tiles keep their own direction, seam swap, speaking mode and Start. Choosing the other language swaps the pair.
+- Upright Conversation has five 48 px toolbar icons, an exchange thread and two 72 px bottom talk controls with native language names. Source is smaller above the large listener translation. Wide screens align each person's content with their control. Auto has one detected-language surface. History is held only in conversation memory and cleared on End.
+- Translated playback opens a listener reading view, retained until a tap or the next press. Real text fits the available area up to 96 px; test long Arabic and English sentences, not just a short heading. Text remains selectable in the exchange thread. Scroll edges show complete line boxes.
+- Face-to-face keeps each person's source and incoming translation in their own half, with one rotation on the far half. Icon-only central controls avoid an upside-down toolbar label; recovery messages orient to their respective readers. Recovery occupies a fixed sheet rather than expanding the dock and consuming both caption regions. Mute affects playback.
 - Passcode, consent, language, theme and install use bounded native dialogs. On phones their surfaces attach to the bottom edge. Preserve focus, Escape, Back and offline cancellation. Legal and recovery routes use the same type and surfaces. Debug uses hairline rows and tabular numbers.
 - Use logical spacing and explicit local direction. Isolate mixed-script fragments with `bdi` and mirror only directional glyphs. Keep rotated captions selectable and clear of the controls. Real devices require separate verification.
 
 ## Motion and effects
 
-Use 90, 220 and 640 ms and the two existing easing curves. Press scales to .97 immediately. The swap moves language tiles to their exchanged positions. The field moves from Home tile geometry to the conversation. A sheet's inner contents rise inside its bounded dialog. The recovery dock grows around the message.
+Use 90, 220 and 640 ms and the two existing easing curves. Press feedback begins immediately; the active talk surface grows and fills in its voice colour. Home tiles move to the corresponding upright talk buttons. View switches retain the Speaker, talk-control and toolbar DOM nodes without recreating capture or provider sessions. The thread, face captions and listener render trees remount: temporary, inert real-text bridges carry visible captions between their positions and orientations for 220 ms, independently of the controls. These bridges have no IDs or accessibility links and are removed on completion, a new press/turn, Pause, End, another switch or unmount. Canonical text remains selectable after motion. Reduced motion creates no bridges and switches immediately. A sheet's inner contents rise inside its bounded dialog. Handle computed CSS seconds as well as milliseconds when reading motion tokens.
 
 One RAF reads actual post-gate microphone and playback levels. The outer-edge radial field and pill bars follow those levels. The waiting cue contracts into a band and moves toward the listener until playback or cancellation. With mute enabled, scheduled playback ends the wait. Reduced motion keeps stepped stationary bars and a static transfer color. Capture, audio and controls never wait for animation.
 

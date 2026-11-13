@@ -36,6 +36,7 @@ for(const locale of ['ar','en'] as const)for(const pair of pairs)for(const viewp
 const selected=update?combinations:[combinations[0],combinations[43],combinations[20],combinations[63]];
 const captures:Record<string,unknown>[]=[];
 test.describe.configure({mode:'parallel'});
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
 const direction=(language:string)=>['ar','ur'].includes(language)?'rtl':'ltr';
 
 async function changeLocale(page:Page,locale:Locale){
@@ -136,7 +137,10 @@ async function record(page:Page,options:MatrixCase,state:string,path:'fresh'|'sw
     expect(participant.dir).toBe(direction(participant.lang));
     if(participant.side==='speaker-b')expect(participant.transform).toBe('matrix(-1, 0, 0, -1, 0, 0)');
   }
-  if(!update)return;
+  if(!update){
+    if(state==='conversation-connection-error'&&path==='fresh')await page.screenshot({path:`test-results/layout-part1/recovery-${options.key}.png`,animations:'disabled',fullPage:false});
+    return;
+  }
   const folder=`${directory}/${options.key}`;await mkdir(folder,{recursive:true});
   const file=`${folder}/${state}-${path}-${locale}.jpg`;
   await page.screenshot({path:file,type:'jpeg',quality:85,fullPage,animations:'disabled',caret:'hide'});

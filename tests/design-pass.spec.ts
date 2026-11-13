@@ -15,7 +15,7 @@ async function shot(page:Page,name:string,description:string,fullPage=true){
   await page.screenshot({path,fullPage,animations:'disabled',caret:'hide'});
   captures.push({file:`after/${name}.png`,description,viewport:{width:375,height:812},capturedAt:new Date().toISOString(),sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
 }
-test.beforeEach(async({page})=>{await page.setViewportSize({width:375,height:812});await page.emulateMedia({reducedMotion:'reduce'});});
+test.beforeEach(async({page})=>{await page.setViewportSize({width:375,height:812});await page.emulateMedia({reducedMotion:'reduce'});await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
 test.afterAll(async()=>{
   if(process.env.UPDATE_DESIGN!=='1')return;
   const sourceHashes=[];
@@ -51,17 +51,17 @@ test('two participants retain distinct surfaces, caption hierarchy, microphone l
   expect(translationSize).toBeGreaterThan(sourceSize);
   await expect(page.getByTestId('speaker-b')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
   await expect(page.getByTestId('translation-b')).toHaveCSS('direction','rtl');await shot(page,'conversation-translated-ar','Largest translation; entire far Arabic half remains rotated',false);
-  await page.getByRole('button',{name:'إيقاف مؤقت',exact:true}).click();const resume=page.getByRole('button',{name:'متابعة',exact:true});await expect(resume).toBeVisible();await expect(resume).toContainText('متابعة');
+  await page.getByRole('button',{name:'إيقاف مؤقت',exact:true}).click();const resume=page.getByRole('button',{name:'متابعة',exact:true});await expect(resume).toBeVisible();await expect(resume).toHaveAccessibleName('متابعة');
   for(const [side,language] of [['a','en'],['b','ar']] as const)await expect(page.getByTestId(`speaker-${side}`).locator('.speaker-status')).toHaveAttribute('aria-label',`${panelCopy[language].paused} · ${panelCopy[language].micOff}`);
-  await expect(resume.locator('svg')).toHaveCSS('transform','none');await shot(page,'conversation-paused-ar','Named Resume anchors the centre; disabled talk controls recede',false);
+  await expect(page.locator('.session-primary .icon')).toHaveCSS('transform','none');await shot(page,'conversation-paused-ar','The labelled Resume icon stays in the toolbar; bilingual pause notice uses the recovery sheet',false);
   await resume.click();await expect(page.getByTestId('speaker-b').locator('.speaker-status')).toHaveText(panelCopy.ar.ready);fixture.disconnect('ar');await expect(page.locator('.session-message')).toBeVisible();
-  await expect(page.getByRole('button',{name:'إعادة الاتصال',exact:true})).toHaveClass(/recovery-action/);await shot(page,'conversation-error-ar','Connection recovery action is primary',false);
+  await expect(page.locator('.recovery-sheet').getByRole('button',{name:'إعادة الاتصال',exact:true})).toHaveClass(/recovery-action/);await shot(page,'conversation-error-ar','Connection recovery action is primary',false);
   await page.getByRole('button',{name:'إنهاء',exact:true}).click();await page.goto('/debug');await expect(page.locator('.utterance-list')).toBeVisible();await shot(page,'debug-ar','Summary with subordinate native disclosure for each turn');expect(blockedNetwork).toEqual([]);
 });
-test('idle pause keeps each participant notice and a visible named Resume',async({page,blockedNetwork})=>{
+test('idle pause keeps each participant notice and an accessible Resume control',async({page,blockedNetwork})=>{
   await page.clock.install();await installFixture(page);await startEnglish(page);await page.clock.fastForward(600000);
   await expect(page.locator('.idle-notice[data-message-side=a]')).toHaveText(panelCopy.ar.idle);await expect(page.locator('.idle-notice[data-message-side=b]')).toHaveText(panelCopy.en.idle);
-  await expect(page.getByRole('button',{name:'Resume',exact:true})).toContainText('Resume');await shot(page,'conversation-idle-paused-en','Localized idle notice and named Resume',false);expect(blockedNetwork).toEqual([]);
+  await expect(page.getByRole('button',{name:'Resume',exact:true})).toBeEnabled();await shot(page,'conversation-idle-paused-en','Localized idle notice and labelled toolbar Resume',false);expect(blockedNetwork).toEqual([]);
 });
 test('install and recovery shells preserve visible primary actions',async({page,blockedNetwork})=>{
   await page.addInitScript(()=>Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'}));

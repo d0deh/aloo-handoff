@@ -152,7 +152,7 @@ for(const locale of ['ar','en'] as const){
   await expect(page).toHaveTitle(title);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
   expect(fixture.requests).toBe(1);expect(fixture.count()).toBe(packets);expect(accessRequests).toBe(initialAccessRequests);
-  await page.locator('.recovery-action').click();
+  await page.getByRole('button',{name:locale==='ar'?'متابعة':'Resume',exact:true}).click();
   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
   expect(fixture.requests).toBe(2);expect(accessRequests).toBe(initialAccessRequests);
   await page.getByRole('button',{name:locale==='ar'?'إنهاء':'End',exact:true}).click();

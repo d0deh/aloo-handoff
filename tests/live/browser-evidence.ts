@@ -86,7 +86,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   const NativeWorklet=window.AudioWorkletNode;
   window.AudioWorkletNode=class extends NativeWorklet {
     constructor(context:BaseAudioContext,name:string,options?:AudioWorkletNodeOptions){
-      super(context,name,options);if(name!=='alo-capture')return;
+      super(context,name,options);if(name!=='alo-capture'||options?.processorOptions?.evidenceReference)return;
       this.port.addEventListener('message',event=>{
         const samples=event.data.samples as Float32Array|undefined;if(!samples)return;
         let squares=0;for(const sample of samples)squares+=sample*sample;

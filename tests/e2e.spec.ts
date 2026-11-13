@@ -6,6 +6,9 @@ import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/s
 
 import { configureGemini, installFixture, startEnglish, hold, ready } from './conversation-fixture';
 
+// These established panel regressions exercise the retained table layout.
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+
 async function pickLanguage(page:Page,side:'a'|'b',code:string){
   await page.locator(`.language-tile[data-side=${side}]`).click();
   await page.getByTestId(`language-option-${code}`).click();
@@ -213,9 +216,9 @@ test('connection failure offers reconnect and obtains fresh sessions', async ({ 
   const fixture = await installFixture(page);
   await startEnglish(page);
   fixture.disconnect('en');
-  await expect(page.getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible();
+  await expect(page.locator('.recovery-sheet').getByRole('button', { name: 'Reconnect', exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  await page.getByRole('button', { name: 'Reconnect', exact: true }).click();
+  await page.locator('.recovery-sheet').getByRole('button', { name: 'Reconnect', exact: true }).click();
   await ready(page);
   expect(fixture.requests).toBe(2);
   await page.getByRole('button', { name: 'End', exact: true }).click();
@@ -267,7 +270,7 @@ async function assertLayout(page:Page, conversation=false){
   if(conversation){
     await page.locator('.conversation-center').evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>{}))));
     const controls=page.locator('.session-controls button:visible');
-    await expect(controls).toHaveCount(4);
+    await expect(controls).toHaveCount(5);
     await expect(page.locator('.session-primary')).toHaveAccessibleName(/.+/);
     for(const control of await controls.all()){
       await expect(control).toHaveAttribute('aria-label',/.+/);

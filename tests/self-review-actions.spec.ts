@@ -6,6 +6,7 @@ const remote=process.env.SELF_REVIEW;
 const directory=remote?`docs/qa/self-review/${remote}/actions`:'test-results/self-review-actions';
 test.setTimeout(90000);
 test.use({viewport:{width:375,height:812}});
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
 
 async function seed(page:Page,consent=true){
   await page.addInitScript(({consent})=>{
@@ -80,7 +81,7 @@ test('self review: microphone denial can be allowed on a fresh explicit reconnec
   const fixture=await installFixture(page);await seed(page);await page.goto('/');
   await page.evaluate(()=>{const acquire=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);let denied=true;navigator.mediaDevices.getUserMedia=constraints=>{if(denied){denied=false;return Promise.reject(new DOMException('Fixture denial','NotAllowedError'));}return acquire(constraints);};});
   await page.getByRole('button',{name:'Start conversation',exact:true}).click();await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');expect(fixture.requests).toBe(0);await shot(page,'10-microphone-denied');
-  await page.getByRole('button',{name:'Reconnect',exact:true}).click();await ready(page);expect(fixture.requests).toBe(1);await shot(page,'11-microphone-allowed');
+  await page.locator('.recovery-sheet').getByRole('button',{name:'Reconnect',exact:true}).click();await ready(page);expect(fixture.requests).toBe(1);await shot(page,'11-microphone-allowed');
   await page.getByRole('button',{name:'End',exact:true}).click();await microphonesStopped(page);expect(blockedNetwork).toEqual([]);
 });
 

@@ -18,7 +18,10 @@ export interface ConversationAudio {
   close(): void;
 }
 export type ConversationSettings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
+export type Exchange = {id:number;side:Side;source:string;translation:string};
 export type ConversationState = {
+  turnId: number;
+  history: Exchange[];
   phase: 'connecting' | 'ready' | 'listening' | 'translating' | 'speaking' | 'paused' | 'error' | 'ended';
   mode: Mode;
   micLive: boolean;
@@ -36,6 +39,7 @@ type Options = {
   audio: ConversationAudio;
   createProvider: (side: Side) => TranslationProvider;
   getCredentials: () => Promise<Record<Side, SessionCredential>>;
+  initialHistory?: Exchange[];
   onMetric?: (metric: UtteranceMetric) => void;
   now?: () => number;
 };
@@ -101,7 +105,9 @@ export class ConversationController {
 
   constructor(private readonly options: Options) {
     this.now = options.now ?? (() => performance.now());
-    this.state = { phase:'connecting', mode:options.settings.mode, micLive:false, muted:false, activeSide:null, speakingSide:null, canReplay:false, fallback:null, error:null, captions:emptyCaptions() };
+    const history=options.initialHistory?.map(exchange=>({...exchange}))??[];
+    this.turnCount=history.reduce((max,exchange)=>Math.max(max,exchange.id),0);
+    this.state = { turnId:this.turnCount, history, phase:'connecting', mode:options.settings.mode, micLive:false, muted:false, activeSide:null, speakingSide:null, canReplay:false, fallback:null, error:null, captions:emptyCaptions() };
     options.audio.onFrame(frame => this.receiveFrame(frame));
     options.audio.onDrain(() => this.audioDrained());
     options.audio.onError?.(code => this.fail(code));
@@ -208,8 +214,13 @@ export class ConversationController {
   }
   private beginTurn(side: Side | null) {
     const now = this.now();
+    // Only the active conversation owns this thread. Metrics never receive text.
+    const previousSide=sides.find(value=>this.state.captions[value].source||this.state.captions[value].translation);
+    const history=previousSide&&this.state.turnId&&!this.state.history.some(value=>value.id===this.state.turnId)
+      ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
+      : this.state.history;
     this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false} };
-    this.update({phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
+    this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
       if (this.turn?.end === null) {
@@ -511,8 +522,9 @@ export class ConversationController {
     this.providers = {};
     this.lastReplay = null;
     this.replaying = false;
+    this.options.initialHistory = undefined;
     this.options.audio.close();
-    this.update({phase:'ended',micLive:false,canReplay:false,captions:emptyCaptions()});
+    this.update({phase:'ended',micLive:false,canReplay:false,turnId:0,history:[],captions:emptyCaptions()});
   }
 }
 

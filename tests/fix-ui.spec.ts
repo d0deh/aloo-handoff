@@ -1,6 +1,8 @@
 import {test,expect} from './browser-fixtures';
 import {installFixture,startEnglish,hold} from './conversation-fixture';
 
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+
 test('first turn invites each participant and retains a quieter processing notice',async({page})=>{
   await installFixture(page);
   await startEnglish(page);
