@@ -53,9 +53,9 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
     <span className="voice-field" aria-hidden="true"/>
     <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role="status" aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
     <div className="captions" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
-      {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
-      {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
-      {!own&&!incoming&&!waiting&&snapshot.phase!=='paused'&&<div className="first-turn">
+      {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}</p>}
+      {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}</p>}
+      {!own&&!incoming&&snapshot.phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="first-turn">
         <p className="first-turn-prompt">{snapshot.mode==='hold'?copy.hold:firstTurnPrompt[language.code]}</p>
         <p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>
       </div>}

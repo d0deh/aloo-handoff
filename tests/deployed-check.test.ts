@@ -24,6 +24,8 @@ function resources(url: string) {
 describe('deployed checks remain explicit and credential-free', () => {
   it('keeps preview reports in the redesign phase and rejects unrelated Workers',()=>{
     const preview='https://alo-next.d0deh7.workers.dev';
+    expect(parseArguments(['--url',preview,'--phase','fix','--check','headers'])).toMatchObject({url:preview,phase:'fix'});
+    expect(()=>parseArguments(['--url',origin,'--phase','fix','--check','headers'])).toThrow('origin_phase_mismatch');
     expect(parseArguments(['--url',preview,'--phase','redesign','--check','headers'])).toMatchObject({url:preview,phase:'redesign'});
     expect(()=>parseArguments(['--url',preview,'--check','headers'])).toThrow('origin_phase_mismatch');
     expect(()=>parseArguments(['--url',origin,'--phase','redesign','--check','headers'])).toThrow('origin_phase_mismatch');

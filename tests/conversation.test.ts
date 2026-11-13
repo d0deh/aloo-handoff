@@ -157,6 +157,26 @@ describe('half-duplex hold conversation',()=>{
     await vi.advanceTimersByTimeAsync(799);expect(controller.getSnapshot().phase).toBe('translating');
     await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('ready');controller.end();
   });
+  it('waits for fresh speech after early streamed output instead of completing at release',async()=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].audio(frame());await vi.advanceTimersByTimeAsync(10000);audio.frameHandler(frame());
+    controller.release('a');await vi.advanceTimersByTimeAsync(250);audio.drainHandler();
+    await vi.advanceTimersByTimeAsync(2749);expect(sessions.a[0].finishTurn).not.toHaveBeenCalled();
+    sessions.a[0].text({text:'fresh final words'});sessions.a[0].audio(frame(1/32768));audio.drainHandler();
+    await vi.advanceTimersByTimeAsync(2999);expect(sessions.a[0].finishTurn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(801);expect(controller.getSnapshot().phase).toBe('ready');expect(audio.playCalls).toHaveLength(2);controller.end();
+  });
+  it.each(['text','audio'] as const)('preserves a continuation after a 2.9-second gap and restarts quiet on %s',async following=>{
+    const {controller,audio,sessions}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());
+    sessions.a[0].audio(frame());controller.release('a');await vi.advanceTimersByTimeAsync(250);audio.drainHandler();
+    await vi.advanceTimersByTimeAsync(2650);expect(controller.getSnapshot().phase).not.toBe('ready');
+    if(following==='text')sessions.a[0].text({text:'final words'});
+    else {sessions.a[0].audio(frame(1/32768));audio.drainHandler();expect(audio.playCalls).toHaveLength(2);}
+    await vi.advanceTimersByTimeAsync(2999);expect(sessions.a[0].finishTurn).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);expect(sessions.a[0].finishTurn).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(799);expect(controller.getSnapshot().phase).toBe('translating');
+    await vi.advanceTimersByTimeAsync(1);expect(controller.getSnapshot().phase).toBe('ready');controller.end();
+  });
   it.each([{mode:'hold',idle:600000},{mode:'auto',idle:180000}] as const)('closes idle $mode sessions after $idle ms and resumes only on user action',async({mode,idle})=>{
     const {controller,sessions,getCredentials,audio}=make({mode});await controller.start();
     await vi.advanceTimersByTimeAsync(idle-1);expect(controller.getSnapshot().phase).toBe('ready');
@@ -199,11 +219,11 @@ describe('half-duplex hold conversation',()=>{
     expect(audio.capture).toBe(false);expect(audio.playCalls).toHaveLength(2);expect(getCredentials).toHaveBeenCalledTimes(1);
     await settle(audio);controller.setMuted(false);controller.hold('b');
     expect(controller.getSnapshot().captions).toEqual({a:{source:'',translation:''},b:{source:'',translation:''}});
-    sessions.b[0].source({text:'Hello'});sessions.b[0].text({text:'مرحبا'});
+    audio.frameHandler(frame());sessions.b[0].source({text:'Hello'});sessions.b[0].text({text:'مرحبا'});
     expect(controller.getSnapshot().captions.b).toEqual({source:'Hello',translation:'مرحبا'});controller.end();
   });
   it('pause discards queued output and resume gets fresh sessions, ignoring old callbacks',async()=>{
-    const {controller,audio,sessions,getCredentials,metrics}=make();await controller.start();controller.hold('a');sessions.a[0].audio(frame());
+    const {controller,audio,sessions,getCredentials,metrics}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());sessions.a[0].audio(frame());
     controller.pause();expect(audio.capture).toBe(false);expect(controller.getSnapshot().phase).toBe('paused');
     expect(sessions.a[0].stop).toHaveBeenCalledOnce();expect(sessions.b[0].stop).toHaveBeenCalledOnce();expect(metrics[0].outcome).toBe('cancelled');
     sessions.a[0].source({text:'late'});sessions.a[0].audio(frame());expect(audio.playCalls).toHaveLength(0);
@@ -314,6 +334,34 @@ describe('observed Gemini stream integration',()=>{
     return {controller,audio,sockets,metrics};
   }
   const output=(value:number)=>({serverContent:{modelTurn:{parts:[{inlineData:{data:encodePcm16(new Float32Array(2400).fill(value)),mimeType:'audio/pcm;rate=24000'}}]}}});
+  it.each(['hold','auto'] as const)('ignores pre-voice %s output and preserves fresh speech, the complete input tail and quiet output',async mode=>{
+    const f=setup(mode);await f.controller.start();if(mode==='hold')f.controller.hold('a');f.audio.frameHandler(frame(0));
+    f.sockets.a.receive({serverContent:{inputTranscription:{text:'stale source',languageCode:'fr'},outputTranscription:{text:'stale translation'},turnComplete:true}});
+    f.sockets.a.receive(output(1/32768));
+    for(let index=0;index<40;index++)f.sockets.a.receive(output(0));
+    await vi.advanceTimersByTimeAsync(10000);
+    const onset=frame(.009),trigger=frame(.03);f.audio.frameHandler(onset);f.audio.frameHandler(trigger);
+    if(mode==='hold'){f.controller.release('a');await vi.advanceTimersByTimeAsync(250);}
+    else for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame(0));}
+    const releasedAt=Date.now();expect(f.audio.playCalls).toHaveLength(0);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'translating',captions:{a:{source:'',translation:''}},fallback:null});
+    await vi.advanceTimersByTimeAsync(1600);
+    for(const side of mode==='auto'?['a','b'] as const:['a'] as const){
+      const sent=f.sockets[side].sent;
+      const input=sent.filter(item=>item.packet.realtimeInput?.audio&&item.at<=releasedAt);
+      expect(input.some(item=>Math.abs(decodePcm16(item.packet.realtimeInput!.audio!.data,16000).samples[0]-.009)<1/32768)).toBe(true);
+      const tail=sent.filter(item=>item.packet.realtimeInput?.audio&&item.at>releasedAt);
+      expect(tail).toHaveLength(16);expect(sent.at(-1)!.packet).toEqual({realtimeInput:{audioStreamEnd:true}});
+    }
+    expect(f.controller.getSnapshot().phase).toBe('translating');expect(f.metrics).toHaveLength(0);
+    f.sockets.a.receive({serverContent:{inputTranscription:{text:'مرحبا',languageCode:'ar'},outputTranscription:{text:'Hello',languageCode:'en'}}});
+    f.sockets.a.receive(output(1/32768));
+    expect(f.audio.playCalls).toHaveLength(1);expect(f.audio.playCalls[0].frame.samples[0]).toBe(1/32768);
+    expect(f.audio.playCalls[0].captureAtPlay).toBe(false);
+    f.sockets.a.receive({serverContent:{turnComplete:true}});f.audio.drainHandler();await vi.advanceTimersByTimeAsync(800);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',captions:{a:{source:'مرحبا',translation:'Hello'}}});
+    expect(f.metrics[0].outcome).toBe('completed');f.controller.end();expect(vi.getTimerCount()).toBe(0);
+  });
   it.each(['hold','auto'] as const)('gates %s capture through padded input and completes despite endless terminal zero packets',async mode=>{
     const f=setup(mode);await f.controller.start();if(mode==='hold')f.controller.hold('a');
     for(let index=0;index<15;index++){if(index)await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame());}

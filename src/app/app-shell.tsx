@@ -6,7 +6,9 @@ import {usePageMetadata} from './page-metadata';
 import {useLocale} from './locale';
 import {Icon} from './ui';
 import {Brand} from './brand';
+import {useSystemTheme} from './theme-control';
 export function AppShell({children}:{children:ReactNode}) {
+  useSystemTheme();
   const [locale]=useLocale();const ar=locale==='ar';
   const [environment,setEnvironment]=useState({offline:false,embedded:false});
   usePageMetadata(environment.embedded?'browser':environment.offline?'offline':null,locale);

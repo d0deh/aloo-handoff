@@ -84,6 +84,12 @@ export async function runConversationMatrix(harness:MatrixHarness):Promise<void>
   await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Fixture denied','NotAllowedError');};});
   await start();await phase('error');await message('mic_denied');await shot('mic-denied');await end();
   await page.evaluate(original=>{navigator.mediaDevices.getUserMedia=original;},originalMicrophone);await originalMicrophone.dispose();
+  if(['before','after'].includes(process.env.SELF_REVIEW??'')){
+    const rateRoute:Parameters<typeof page.route>[1]=route=>route.fulfill({status:429,headers:{'Retry-After':'137'},json:{error:'rate_limited'}});
+    await page.route('**/api/session',rateRoute);
+    await start();await phase('error');await shot('rate-limit');await end();
+    await page.unroute('**/api/session',rateRoute);
+  }
   for(const code of ['daily_budget_exhausted','provider_not_configured']){
     const failureRoute:Parameters<typeof page.route>[1]=route=>route.fulfill({status:503,json:{error:code}});
     await page.route('**/api/session',failureRoute);

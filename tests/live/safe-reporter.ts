@@ -9,7 +9,7 @@ export function safeFailureCode(message?:string){
   if(/budget_[a-z_]+/.test(message))return 'budget_guard';
   if(/Timeout.*exceeded|TimeoutError/.test(message))return 'timeout';
   const step=message.match(/live_browser_failed_at_([a-z]+)/)?.[1];
-  return step&&['prepare','home','install','access','consent','connect','microphone','translation','pause','resume','end','cleanup'].includes(step)?`step_${step}`:'unclassified';
+  return step&&['prepare','home','install','access','consent','connect','microphone','translation','ready','pause','resume','end','cleanup'].includes(step)?`step_${step}`:'unclassified';
 }
 /** Never print Playwright error stacks, request bodies, DOM snapshots or credentials. */
 export default class SafeReporter implements Reporter {

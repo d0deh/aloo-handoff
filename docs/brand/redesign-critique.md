@@ -21,3 +21,10 @@ Reviewed Home, the live-level fixture turn and the paused dock at 320, 375, 390 
 - Noto is intentionally quiet. Readex has more personality but cannot carry the Urdu copy by itself. The mark and voice response carry the identity.
 
 [Concepts and references](concepts/redesign/README.md) · [Type specimen](concepts/redesign/type-notes.md)
+
+
+## Fresh FIX preview review — 13 November
+
+The fresh deployed review found misleading first-turn invitations, frozen System theme, cropped Auto landscape captions and hidden landscape Back actions. Those defects mattered more than decorative polish; they now have regressions and deployed rechecks. The Start blend is bright in both themes. A live six-turn check also exposed stale pre-voice audio completing a later turn too early; that is an audio defect, not something visual polish can hide.
+
+What still looks weak in the new captures: long caption viewports end in partial lines, paused Auto at320px needs scrolling even for a short sentence, landscape Home wastes width while Start wraps, and Debug repeats one-turn measurements. Its narrow disclosure marker can wrap alone. These are observed in the fresh [self-review](../qa/self-review.md), not inherited conclusions. Noto and rounded surfaces remain restrained; the product's personality still depends mostly on the two voice colors. Real-device typography and audio remain separate unfinished acceptance work.

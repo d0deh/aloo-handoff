@@ -26,7 +26,7 @@ export function parseArguments(args) {
   }
   options.url = deploymentOrigin(options.url);
   if (!['headers', 'unauthenticated', 'limits'].includes(options.check) || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(options.phase) || options.followUp && options.check !== 'limits') throw new Error('invalid_arguments');
-  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(options.phase==='redesign'))throw Error('origin_phase_mismatch');
+  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(['redesign','fix'].includes(options.phase)))throw Error('origin_phase_mismatch');
   return options;
 }
 export function safeHeaders(headers) {

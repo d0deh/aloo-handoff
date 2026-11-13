@@ -69,7 +69,9 @@ const sides: Side[] = ['a', 'b'];
 const opposite = (side: Side): Side => side === 'a' ? 'b' : 'a';
 const emptyCaptions = () => ({a: {source:'',translation:''}, b:{source:'',translation:''}});
 const OPENAI_QUIET_MS = 2500;
-const GEMINI_FALLBACK_MS = 6000;
+// Continuous translation does not always emit completion flags. Keep a bounded
+// quiet fallback; any new caption/audio restarts it, including quiet nonzero PCM.
+const GEMINI_FALLBACK_MS = 3000;
 const LATE_OUTPUT_GUARD_MS = 800;
 const NO_OUTPUT_MS = 12000;
 const MAX_AUTO_TURN_MS = 20000;
@@ -155,7 +157,7 @@ export class ConversationController {
         session.onTranslatedText(event => { if (current()) this.translatedText(side,event); });
         session.onTranslatedAudio(frame => { if (current()) this.translatedAudio(side,frame); });
         session.onError(code => { if (current()) { if (code === 'interrupted') this.rejectAmbiguous(); else if (code === 'session_expired') this.pause(code); else this.fail(code); } });
-        session.onTurnEnd(() => { if (current() && this.turn) { this.turn.finished[side] = true; this.scheduleFinish(); } });
+        session.onTurnEnd(() => { if (current() && this.turn?.hasVoice) { this.turn.finished[side] = true; this.scheduleFinish(); } });
       }
       await Promise.all(sides.map(side => this.providers[side]!.start(credentials[side])));
       if (epoch !== this.epoch) return;
@@ -274,7 +276,7 @@ export class ConversationController {
   }
   private sourceText(side: Side, event: TextEvent) {
     const turn = this.turn;
-    if (!turn || !event.text) return;
+    if (!turn?.hasVoice || !event.text) return;
     turn.firstSource[side] ??= this.now();
     turn.source[side] += event.text;
     if (turn.mode === 'auto') {
@@ -296,7 +298,7 @@ export class ConversationController {
   }
   private translatedText(side: Side, event: TextEvent) {
     const turn = this.turn;
-    if (!turn || !event.text) return;
+    if (!turn?.hasVoice || !event.text) return;
     turn.firstTranslation[side] ??= this.now();
     turn.finished[side] = false;
     turn.translated[side] += event.text;
@@ -314,7 +316,10 @@ export class ConversationController {
   }
   private translatedAudio(side: Side, frame: AudioFrame) {
     const turn = this.turn;
-    if (!turn || !frame.samples.length || (turn.side && turn.side !== side)) return;
+    if (!turn?.hasVoice || !frame.samples.length || (turn.side && turn.side !== side)) return;
+    // Continuous streams can keep emitting after a prior turn. Output before
+    // this speaker's first voice, including deferred leading silence, is stale.
+    if (turn.firstReceived[side] === null && frame.samples.every(sample => sample === 0)) return;
     turn.finished[side] = false;
     turn.firstReceived[side] ??= this.now();
     // Bound in-memory audio to 90 seconds per utterance; no audio goes to storage.
@@ -375,7 +380,9 @@ export class ConversationController {
     // Once the provider is done and playback has drained, finishTurn gates late
     // packets immediately. Its 800 ms quarantine also covers the echo tail;
     // a separate 350 ms delay here used to charge that guard twice.
-    const wait = completeSignal ? 0 : hasOutput ? Math.max(0, quiet - (this.now() - turn.lastEvent)) : Math.max(1, NO_OUTPUT_MS - (this.now() - turn.end));
+    // Without a signal, early streamed output cannot spend the quiet window
+    // before the speaker's final voice and cut off the new input's response.
+    const wait = completeSignal ? 0 : hasOutput ? Math.max(0, quiet - (this.now() - Math.max(turn.lastEvent, turn.end))) : Math.max(1, NO_OUTPUT_MS - (this.now() - turn.end));
     this.timer = setTimeout(() => {
       if (this.turn !== turn) return;
       if (turn.playing) return;

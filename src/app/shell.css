@@ -150,3 +150,11 @@
 @media (prefers-reduced-motion:reduce) {
   .consent-backdrop[open] > .consent,.install-instructions[open] > .install-content { animation:none; }
 }
+
+@media (max-height:440px) {
+  .consent { padding:var(--s4); gap:var(--s3); }
+  .consent .task-heading { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); }
+  .consent .task-heading .brand-wordmark { inline-size:calc(var(--touch) * 2); }
+  .consent .task-heading :is(h1,h2) { font-size:var(--text-lg); }
+  .consent .task-fields,.consent .consent-facts { gap:var(--s2); }
+}

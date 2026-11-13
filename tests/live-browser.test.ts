@@ -34,6 +34,7 @@ describe('explicit live browser boundary',()=>{
     expect(safeFailureCode('live_browser_unexpected_session')).toBe('session_guard');
     expect(safeFailureCode('fixture-private-key private transcript')).toBe('unclassified');
     expect(safeFailureCode('live_browser_failed_at_translation')).toBe('step_translation');
+    expect(safeFailureCode('live_browser_failed_at_ready')).toBe('step_ready');
     expect(safeFailureCode('live_browser_failed_at_secret')).toBe('unclassified');
   });
   it('discovers actual live config through Playwright without loading the launcher or touching credentials/network/budget',()=>{
@@ -154,26 +155,31 @@ describe('explicit live browser boundary',()=>{
 
 describe('native phone cleanup and safe evidence',()=>{
   it('observes binary completion, native playback end and semantic ready without retaining captions',async()=>{
-    class Socket extends EventTarget {static CLOSED=3;readyState=1;}
+    class Socket extends EventTarget {static CLOSED=3;readyState=1;send=vi.fn();}
     class Worklet {port={addEventListener:vi.fn(),start:vi.fn()};}
-    class BufferSource extends EventTarget {buffer={getChannelData:()=>new Float32Array([0.2])};start=vi.fn();}
+    class BufferSource extends EventTarget {buffer={duration:0.1,getChannelData:()=>new Float32Array([0.2])};context={currentTime:2};start=vi.fn();}
     Object.defineProperty(BufferSource.prototype,'start',{value:vi.fn(),writable:true});
-    let frame:()=>void=()=>{};let blocked=true;
+    let frame:()=>void=()=>{};let blocked=true;let captionsVisible=true;
     vi.stubGlobal('AudioBufferSourceNode',BufferSource);
     vi.stubGlobal('window',{WebSocket:Socket,AudioWorkletNode:Worklet,addEventListener:vi.fn()});
     vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:vi.fn()}});
     vi.stubGlobal('requestAnimationFrame',(callback:()=>void)=>{frame=callback;});
-    vi.stubGlobal('document',{querySelector:(selector:string)=>selector==='.conversation'?{getAttribute:()=> 'ready'}:{textContent:selector.includes('source')?'Where is the entrance?':'fixture translation'},querySelectorAll:(selector:string)=>selector==='.hold-button'?[{getAttribute:()=>blocked?'true':'false'}]:[]});
+    vi.stubGlobal('document',{querySelector:(selector:string)=>selector==='.conversation'?{getAttribute:()=> 'ready'}:{textContent:selector.includes('source')?'Where is the entrance?':'fixture translation'},querySelectorAll:(selector:string)=>selector==='.hold-button'?[{getAttribute:()=>blocked?'true':'false'}]:selector.includes('data-testid')&&captionsVisible?[{textContent:'private fixture'}]:[]});
     installLiveProbe();window.__aloLive.firstInput=1;
     const socket=new window.WebSocket('wss://fixture.invalid');
+    socket.send(JSON.stringify({setup:{generationConfig:{translationConfig:{targetLanguageCode:'ar'}}}}));
     socket.dispatchEvent(new MessageEvent('message',{data:new TextEncoder().encode(JSON.stringify({serverContent:{generationComplete:true,turnComplete:true,inputTranscription:{text:'private fixture',languageCode:'en'},outputTranscription:{text:'private reply'}}})).buffer}));
     await Promise.resolve();
     expect(window.__aloLive.generationCompleteAt).toBeGreaterThan(0);expect(window.__aloLive.turnCompleteAt).toBeGreaterThan(0);
-    expect(window.__aloLive.sourceLanguageCodes).toEqual(['en']);expect(JSON.stringify(window.__aloLive)).not.toContain('private');
+    expect(window.__aloLive.sourceLanguageCodes).toEqual(['en']);expect(window.__aloLive.sourceCodesByTarget).toEqual({ar:['en']});expect(JSON.stringify(window.__aloLive)).not.toContain('private');
     const node=new AudioBufferSourceNode({} as BaseAudioContext);
     AudioBufferSourceNode.prototype.start.call(node);node.dispatchEvent(new Event('ended'));frame();
     expect(window.__aloLive.playbackEndedAt).toBeGreaterThan(0);expect(window.__aloLive.readyAt).toBeUndefined();expect(window.__aloLive.firstWordPresent).toBe(true);
+    expect(window.__aloLive.playbackNodesStarted).toBe(1);expect(window.__aloLive.playbackNodesEnded).toBe(1);expect(window.__aloLive.scheduledPlaybackSeconds).toBe(0.1);expect(window.__aloLive.maximumPlaybackQueueMs).toBeCloseTo(100);
     blocked=false;frame();expect(window.__aloLive.readyAt).toBeGreaterThanOrEqual(window.__aloLive.playbackEndedAt!);
+    expect(window.__aloLive.renderedSourceAnySide).toBe(true);expect(window.__aloLive.renderedTranslationAnySide).toBe(true);
+    captionsVisible=false;frame();expect(window.__aloLive.renderedSourceAnySide).toBe(true);expect(window.__aloLive.renderedTranslationAnySide).toBe(true);
+    window.__aloResetLive('b','ar');expect(window.__aloLive.renderedSourceAnySide).toBeUndefined();expect(window.__aloLive.renderedTranslationAnySide).toBeUndefined();
   });
   it('reports playback relative to the last input without substituting an absent timestamp',()=>{
     expect(playbackAfterInputMs({playbackAt:2000.1,lastInput:1450.3})).toBe(550);

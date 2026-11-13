@@ -607,15 +607,15 @@ test('talk accessible names always match their visible labels and notices name t
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 
-test('OpenAI processing notices omit Google in each participant language',async({page,blockedNetwork})=>{
+test('OpenAI setup failure keeps localized recovery without a stale speaking invitation',async({page,blockedNetwork})=>{
   await installFixture(page);await configureGemini(page,{a:'en',b:'zh'});
   await page.goto('/debug');await page.getByRole('button',{name:'OpenAI',exact:true}).click();await page.getByRole('link',{name:'Home',exact:true}).click();
   await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'provider_not_configured'}}));
   await page.getByRole('button',{name:'Start conversation',exact:true}).click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();
   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');
-  await expect(page.getByTestId('speaker-a').locator('.processing-notice')).toHaveText('OpenAI processes your audio outside Saudi Arabia.');
-  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('OpenAI 将在沙特阿拉伯境外处理您的语音。');
-  await expect(page.locator('.processing-notice')).not.toContainText(['Google','Google']);
+  await expect(page.locator('.first-turn')).toHaveCount(0);
+  await expect(page.locator('[data-message-side=a]')).toHaveText('Translation is not configured yet.');
+  await expect(page.locator('[data-message-side=b]')).toHaveText('翻译服务尚未开放。');
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 

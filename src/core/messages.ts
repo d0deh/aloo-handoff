@@ -10,7 +10,7 @@ export const messages = {
   ambiguous_direction: { en:'Speaker not identified.', ar:'لم يتضح المتحدث.' },
   tester_access_required: { en:'Tester access expired. Return Home and enter the passcode.', ar:'انتهت صلاحية الدخول. ارجع للرئيسية وأدخل الرمز.' },
   tester_not_configured: { en:'Tester access is not available yet.', ar:'دخول المختبرين غير متاح بعد.' },
-  rate_limited: { en:'Session limit reached. Try again in 10 minutes.', ar:'بلغت حد الجلسات. حاول بعد ١٠ دقائق.' },
+  rate_limited: { en:'Session limit reached.', ar:'بلغنا حد الجلسات.' },
   daily_budget_exhausted: { en:'Today’s testing limit has been reached. Try tomorrow.', ar:'بلغنا حد الاختبار اليوم. حاول غدًا.' },
   provider_not_configured: { en:'Translation is not configured yet.', ar:'خدمة الترجمة لم تُفعّل بعد.' },
   unsupported_pair: { en:'This language pair is not supported.', ar:'هذا الزوج من اللغات غير مدعوم.' },

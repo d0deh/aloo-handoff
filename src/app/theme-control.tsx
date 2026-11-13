@@ -19,6 +19,16 @@ function apply(preference:ThemePreference){
     matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light':preference;
 }
 
+/** The shell stays mounted while Home gives way to an active conversation. */
+export function useSystemTheme(){
+  useEffect(()=>{
+    const media=matchMedia('(prefers-color-scheme: dark)');
+    const change=()=>apply(readPreference());
+    media.addEventListener('change',change);
+    return()=>media.removeEventListener('change',change);
+  },[]);
+}
+
 export function useTheme(){
   const [preference,setPreference]=useState<ThemePreference>('system');
   useEffect(()=>{
@@ -26,10 +36,6 @@ export function useTheme(){
     // The document already has the correct color scheme from the inline bootstrap.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPreference(saved);
-    const media=matchMedia('(prefers-color-scheme: dark)');
-    const change=()=>apply(readPreference());
-    media.addEventListener('change',change);
-    return()=>media.removeEventListener('change',change);
   },[]);
   function select(value:ThemePreference){
     setPreference(value);apply(value);

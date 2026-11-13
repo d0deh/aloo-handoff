@@ -4,17 +4,21 @@ import {mkdir,open,readFile,unlink,writeFile} from 'node:fs/promises';
 import {test,expect,type Page} from './browser-fixtures';
 import {installFixture} from './conversation-fixture';
 import {runConversationMatrix} from './redesign-conversation-matrix';
+import {runAutoMatrix} from './self-review-auto-matrix';
 import {languages} from '../src/providers/languages';
 import type {Language} from '../src/providers/types';
 import type {UtteranceMetric} from '../src/core/metrics';
 
 // UPDATE_REDESIGN=1 runs all 64 combinations and writes screenshot evidence.
 // Normal E2E runs four representatives; neither mode contacts a provider.
-const update=process.env.UPDATE_REDESIGN==='1';
-const runId=process.env.REDESIGN_RUN_ID??'representative';
-const directory='docs/qa/redesign/matrix';
-const viewports=[{width:320,height:568},{width:375,height:812},{width:844,height:390},{width:1280,height:800}];
-const pairs:{a:Language;b:Language}[]=[{a:'ar',b:'en'},{a:'en',b:'ar'},{a:'ur',b:'en'},{a:'zh',b:'ar'}];
+const selfReview=['before','after'].includes(process.env.SELF_REVIEW??'')?process.env.SELF_REVIEW:undefined;
+const update=!!selfReview||process.env.UPDATE_REDESIGN==='1';
+const runId=selfReview?process.env.SELF_REVIEW_RUN_ID??`self-review-${selfReview}`:process.env.REDESIGN_RUN_ID??'representative';
+const evidenceRoot=selfReview?`docs/qa/self-review-${selfReview}`:'docs/qa/redesign';
+const autoReview=!!selfReview&&process.env.SELF_REVIEW_AUTO==='1';
+const directory=`${evidenceRoot}/${autoReview?'matrix-auto':'matrix'}`;
+const viewports=[{width:320,height:568},{width:375,height:812},{width:844,height:390},...(selfReview?[]:[{width:1280,height:800}])];
+const pairs:{a:Language;b:Language}[]=selfReview?[{a:'ar',b:'en'}]:[{a:'ar',b:'en'},{a:'en',b:'ar'},{a:'ur',b:'en'},{a:'zh',b:'ar'}];
 type Locale='ar'|'en';
 export type MatrixCase={locale:Locale;theme:'dark'|'light';pair:{a:Language;b:Language};viewport:{width:number;height:number};key:string};
 export type MatrixHarness={
@@ -136,7 +140,7 @@ async function record(page:Page,options:MatrixCase,state:string,path:'fresh'|'sw
   const folder=`${directory}/${options.key}`;await mkdir(folder,{recursive:true});
   const file=`${folder}/${state}-${path}-${locale}.jpg`;
   await page.screenshot({path:file,type:'jpeg',quality:85,fullPage,animations:'disabled',caret:'hide'});
-  captures.push({file:file.slice('docs/qa/redesign/'.length),state,path,locale,theme:options.theme,pair:options.pair,viewport:options.viewport,capturedAt:new Date().toISOString(),sha256:createHash('sha256').update(await readFile(file)).digest('hex'),measurements});
+  captures.push({file:file.slice(evidenceRoot.length+1),state,path,locale,theme:options.theme,pair:options.pair,viewport:options.viewport,capturedAt:new Date().toISOString(),sha256:createHash('sha256').update(await readFile(file)).digest('hex'),measurements});
 }
 
 async function home(h:MatrixHarness){
@@ -208,7 +212,7 @@ async function shells(h:MatrixHarness,setPost:(value:'success'|'invalid'|'limite
 
 async function sourceHashes(){
   const sourceHashes=[];
-  for(const path of ['src/app/page.tsx','src/app/globals.css','src/app/shell.css','src/app/conversation.css','src/app/conversation-view.tsx','src/core/conversation-copy.ts','src/app/locale.tsx','src/app/language-picker.tsx','src/app/theme-control.tsx','src/app/access-form.tsx','src/app/install-control.tsx','public/offline.js','public/offline.css','tests/redesign-matrix.spec.ts','tests/redesign-conversation-matrix.ts'])sourceHashes.push({path,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
+  for(const path of ['src/app/page.tsx','src/app/globals.css','src/app/shell.css','src/app/conversation.css','src/app/conversation-view.tsx','src/core/conversation-copy.ts','src/app/locale.tsx','src/app/language-picker.tsx','src/app/theme-control.tsx','src/app/access-form.tsx','src/app/install-control.tsx','public/offline.js','public/offline.css','tests/redesign-matrix.spec.ts','tests/redesign-conversation-matrix.ts',...(selfReview?['tests/browser-fixtures.ts','tests/conversation-fixture.ts','playwright.self-review.config.ts','tests/self-review-auto-matrix.ts']:[])])sourceHashes.push({path,sha256:createHash('sha256').update(await readFile(path)).digest('hex')});
   return sourceHashes;
 }
 test.afterAll(async()=>{
@@ -220,13 +224,13 @@ test.afterAll(async()=>{
   const lockPath=`${directory}/.manifest-${runId}.lock`;
   let lock;try{lock=await open(lockPath,'wx');}catch(error){if((error as NodeJS.ErrnoException).code==='EEXIST')return;throw error;}
   try{
-    await writeFile(`${directory}/manifest.json`,JSON.stringify({purpose:'Redesign fixture-only Chromium matrix; screenshots require individual visual review',runId,revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),providerTraffic:false,physicalPhoneVerified:false,combinationsPlanned:combinations.length,combinationsCompleted:values.map(value=>value.options.key),sourceHashes:values[0].sourceHashes,limits:['Screens share one fresh browser context per combination. Each UI screen is also switched to the other locale without reload.','Pair remains configured but is not semantically applicable to legal, debug, install and recovery shell copy.','Static offline has no in-place switch; both fresh locales are captured in separate combinations.','Page-error is the real Next boundary caused by a fixture-only Debug rendering exception. Loading retains separate unit coverage.'],entries:values.flatMap(value=>value.entries)},null,2)+'\n');
+    await writeFile(`${directory}/manifest.json`,JSON.stringify({purpose:selfReview?'Deployed alo-next self-review with fixture-only API/provider state; screenshots require individual visual review':'Redesign fixture-only Chromium matrix; screenshots require individual visual review',deployedPreview:selfReview?'alo-next':null,runId,revision:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),providerTraffic:false,physicalPhoneVerified:false,combinationsPlanned:combinations.length,combinationsCompleted:values.map(value=>value.options.key),sourceHashes:values[0].sourceHashes,limits:['Screens share one fresh browser context per combination. Each UI screen is also switched to the other locale without reload.','Pair remains configured but is not semantically applicable to legal, debug, install and recovery shell copy.','Static offline has no in-place switch; both fresh locales are captured in separate combinations.','Page-error is the real Next boundary caused by a fixture-only Debug rendering exception. Loading retains separate unit coverage.'],entries:values.flatMap(value=>value.entries)},null,2)+'\n');
     await writeFile(`${directory}/index.html`,`<!doctype html><html lang="en"><meta charset="utf-8"><title>Alo redesign matrix</title><h1>Alo redesign matrix</h1><p>Fixture-only Chromium. Open each combination to inspect its fresh and no-reload switched captures. No physical-phone claim.</p><ul>${values.map(value=>`<li><a href="${value.options.key}/index.html">${value.options.key}</a> — ${value.entries.length} images</li>`).join('')}</ul></html>`);
   }finally{await lock.close();await unlink(lockPath);}
 });
 
 for(const options of selected)test(`redesign matrix ${options.key}`,async({page,blockedNetwork})=>{
-  test.setTimeout(update?180000:120000);
+  test.setTimeout(selfReview?300000:update?180000:120000);
   const firstCapture=captures.length;const hashes=update?await sourceHashes():[];let passed=false;
   if(update){await mkdir(`${directory}/${options.key}`,{recursive:true});await writeFile(`${directory}/${options.key}/receipt.json`,JSON.stringify({runId,status:'running',options,sourceHashes:hashes,entries:[]},null,2)+'\n');}
   try{
@@ -265,7 +269,8 @@ for(const options of selected)test(`redesign matrix ${options.key}`,async({page,
     await switchLocale(options.locale);
   };
   const harness:MatrixHarness={page,fixture,options,capture,switchLocale,setAccess:value=>{allowed=value;}};
-  await home(harness);await runConversationMatrix(harness);await shells(harness,value=>{post=value;});
+  if(autoReview)await runAutoMatrix(harness);
+  else{await home(harness);await runConversationMatrix(harness);await shells(harness,value=>{post=value;});}
   expect(blockedNetwork).toEqual([]);passed=true;
   }finally{
     if(update){

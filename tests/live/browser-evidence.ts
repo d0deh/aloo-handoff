@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[]};
+export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;lastNonzeroWireAt?:number;lastWireSourceAt?:number;lastWireTranslationAt?:number;playbackNodesStarted?:number;playbackNodesEnded?:number;scheduledPlaybackSeconds?:number;maximumPlaybackQueueMs?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[];sourceCodesByTarget?:Record<string,string[]>;renderedSourceAnySide?:boolean;renderedTranslationAnySide?:boolean;recoveryAction?:string|null};
 export type NativeCleanup={sockets:number;closedSockets:number;tracks:number;endedTracks:number;pendingMicrophones:number};
 declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup;__aloResetLive:(side:'a'|'b',language:string)=>void}}
 
@@ -30,6 +30,12 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   window.WebSocket=class extends NativeSocket {
     constructor(url:string|URL,protocols?:string|string[]){
       super(url,protocols);sockets.push(this);
+      let target='unknown';
+      const send=this.send?.bind(this);
+      if(send)this.send=data=>{
+        try{const value=typeof data==='string'?JSON.parse(data):null;const selected=value?.setup?.generationConfig?.translationConfig?.targetLanguageCode;if(['en','ar'].includes(selected))target=selected;}catch{/* Preserve native send errors below. */}
+        send(data);
+      };
       this.addEventListener('message',async event=>{
         try{
           const raw=typeof event.data==='string'?event.data:event.data instanceof ArrayBuffer?new TextDecoder().decode(event.data):await event.data.text();
@@ -38,10 +44,14 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
           if(value.serverContent?.generationComplete)probe.generationCompleteAt=performance.now();
           if(value.serverContent?.turnComplete)probe.turnCompleteAt=performance.now();
           if(value.serverContent?.modelTurn?.parts?.some((part:{inlineData?:{data?:string}})=>part.inlineData?.data))probe.lastWireAudioAt=performance.now();
-          if(content?.inputTranscription?.text)probe.wireSource=true;
-          if(content?.outputTranscription?.text)probe.wireTranslation=true;
+          if(content?.inputTranscription?.text){probe.wireSource=true;probe.lastWireSourceAt=performance.now();}
+          if(content?.outputTranscription?.text){probe.wireTranslation=true;probe.lastWireTranslationAt=performance.now();}
           const code=content?.inputTranscription?.languageCode;
           if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code))probe.sourceLanguageCodes=Array.from(new Set([...(probe.sourceLanguageCodes??[]),code]));
+          if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code)){
+            probe.sourceCodesByTarget??={};
+            probe.sourceCodesByTarget[target]=Array.from(new Set([...(probe.sourceCodesByTarget[target]??[]),code]));
+          }
           for(const part of content?.modelTurn?.parts??[]){
             if(!part.inlineData?.mimeType?.startsWith('audio/pcm')||typeof part.inlineData.data!=='string')continue;
             const bytes=atob(part.inlineData.data),rate=Number(/rate=(\d+)/.exec(part.inlineData.mimeType)?.[1]??24000);
@@ -49,6 +59,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
             for(let index=0;index+1<bytes.length;index+=2)if(bytes.charCodeAt(index)||bytes.charCodeAt(index+1))nonzero++;
             probe.wireAudioSeconds=(probe.wireAudioSeconds??0)+bytes.length/(rate*2);
             probe.wireNonzeroSeconds=(probe.wireNonzeroSeconds??0)+nonzero/rate;
+            if(nonzero)probe.lastNonzeroWireAt=performance.now();
           }
         }catch{/* Only completion flags are retained. */}
       });
@@ -58,6 +69,12 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){
       const data=this.buffer?.getChannelData(0);
+      if(probe.firstInput&&this.buffer){
+        probe.playbackNodesStarted=(probe.playbackNodesStarted??0)+1;
+        probe.scheduledPlaybackSeconds=(probe.scheduledPlaybackSeconds??0)+this.buffer.duration;
+        probe.maximumPlaybackQueueMs=Math.max(probe.maximumPlaybackQueueMs??0,1000*(Math.max(this.context.currentTime,args[0]??0)+this.buffer.duration-this.context.currentTime));
+        this.addEventListener('ended',()=>{probe.playbackNodesEnded=(probe.playbackNodesEnded??0)+1;});
+      }
       if(data?.some(sample=>Math.abs(sample)>0.0001))this.addEventListener('ended',()=>{probe.playbackEndedAt=performance.now();});
       return start.apply(this,args);
     };
@@ -81,6 +98,12 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   const sample=()=>{
     const now=performance.now();
     const targetSide=sourceSide==='a'?'b':'a';
+    if(probe.firstInput){
+      probe.renderedSourceAnySide ||= Array.from(document.querySelectorAll('[data-testid^="source-"]')).some(node=>!!node.textContent?.trim());
+      probe.renderedTranslationAnySide ||= Array.from(document.querySelectorAll('[data-testid^="translation-"]')).some(node=>!!node.textContent?.trim());
+      const action=document.querySelector('.session-primary')?.getAttribute?.('aria-label');
+      probe.recoveryAction=action&&['Pause','Resume','Reconnect','Home','Use hold to talk'].includes(action)?action:null;
+    }
     const source=probe.firstInput?document.querySelector(`[data-testid="source-${sourceSide}"]`)?.textContent?.trim():undefined;
     if(source){probe.sourceAt ||= now;probe.firstWordPresent=firstLanguage==='en'?/^where\b/i.test(source):/^(?:فين|أين|اين)/.test(source);}
     if(probe.firstInput&&document.querySelector(`[data-testid="translation-${targetSide}"]`)?.textContent?.trim())probe.translationAt ||= now;
