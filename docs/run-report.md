@@ -197,3 +197,11 @@ Needs the owner:
 - Public final checks passed for headers/CSP/resources, unauthenticated invalid-body 401, SQLite-backed access 429 in two processes, and Chromium installability and offline navigation from the six-asset cache with zero network sends. The guarded bundle and indexed changes were checked against configured secrets with counts only. No passcode, key, audio or ordinary transcripts enter Git. [Public receipts](qa/deployed/after-polish)
 - Ledger extended from 50 to 90 with all 46 previous entries preserved. This run used 40 units, reaching 86 of 90, one lease at a time. The ledger includes failed credential attempts and two units per browser connection.
 - Physical-phone work remains for rotated Arabic and safe areas, native install and permission sheets, actual reconnection, acoustic playback and native dialect recognition. Playback timing is measured in Chromium with fixed speech input and a gated meter.
+
+## Alo redesign setup — 13 November 2026
+
+- Trimmed AGENTS.md and preserved the Next.js block. [Codex skill format](https://learn.chatgpt.com/docs/build-skills)
+- Moved screenshot refresh, participant direction, mixed scripts, safe areas and language-switch checks to [alo-rtl-audit](../.agents/skills/alo-rtl-audit/SKILL.md).
+- Moved budget, lease, fixture network policy, diagnostic inputs, saved-data exceptions, deployed checks and prior live incident to [alo-live-check](../.agents/skills/alo-live-check/SKILL.md) and [engineering notes](engineering.md).
+- Moved design and motion review, Impeccable setup and visual restrictions to [alo-design-review](../.agents/skills/alo-design-review/SKILL.md), [engineering notes](engineering.md) and [Impeccable setup](impeccable-setup.md). The old identity and wait strokes remain documented there and in Git.
+- Moved platform guards, deployment commands, rate store, settings migration and defaults, exact providers, audio lifecycle details, offline asset and metadata rules to [engineering notes](engineering.md).
