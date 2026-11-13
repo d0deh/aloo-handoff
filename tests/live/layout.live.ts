@@ -10,7 +10,7 @@ import {installLiveProbe,nativeCleanupComplete,type Probe} from './browser-evide
 import {compareFirst300ms,compareFirstWord,compareSourceEnvelope} from './pcm-evidence';
 import {installLayoutCapture} from './layout-evidence';
 import {installControlledInput} from './controlled-input';
-import {appClippingInterpretation,layoutPlans,nativeHoldWait,nativeLayoutSequence,plannedTurn,type LayoutLanguage,type LayoutSide} from './layout-plan';
+import {appClippingInterpretation,continueAfterInterruption,layoutPlans,nativeHoldWait,nativeLayoutSequence,plannedTurn,type LayoutLanguage,type LayoutSide} from './layout-plan';
 
 type TurnReceipt={turn:number;source:LayoutLanguage;target:LayoutLanguage;captureTemperature:string;directionTemperature:string;sourceCaption:boolean;translatedCaption:boolean;nonSilentPlayback:boolean;inputFrames:number;playbackEndToReadyMs:number|null;inputEndToReadyMs:number|null;completionSignal:boolean;probe:Probe;onset?:unknown;appClipping?:unknown;interruption?:unknown;press?:unknown;timing:{pressToReferenceSpeechMs:number|null;[key:string]:unknown}};
 
@@ -42,7 +42,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    referenceSpeechTiming:'callback-receipt-minus-packet-duration-plus-first-sample-above-0.0005; message-delivery-and-processing-threshold-uncertainty-remain; not-acoustic-onset',
    rawData:'bounded-page-memory-cleared-on-end-and-failure',fixtures:fixtureProvenance,
    cold:'first-utterance-on-new-browser-audio-provider-setup',warm:'subsequent-utterance-in-same-conversation-Hold-reuse-renews-provider-direction',
-   ...(item.controlled?{speechScheduledAfterPressMs:30}:{sequence,holdLeadBeforeSampleMs:item.nearOnset?100:null})};
+   ...(item.controlled?{inputGeneratorLeadMs:30,speechStartsAfter:'accepted-press-and-interruption-target-checks'}:{sequence,holdLeadBeforeSampleMs:item.nearOnset?100:null})};
  try{
    const args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required'];
    if(!item.controlled){
@@ -90,20 +90,19 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
      await page!.getByTestId(`speaker-${side}`).locator('.hold-button').focus();
      const before=await page!.evaluate(()=>({phase:document.querySelector('.conversation')?.getAttribute('data-phase'),activePlaybackNodes:window.__aloLayout.activePlaybackNodes()}));
      await page!.evaluate(()=>window.__aloLayout.markPress());await page!.keyboard.down('Space');
-     const after=await page!.evaluate(({controlled,language})=>{
+     const after=await page!.evaluate(()=>{
        const currentCaptionsClear=Array.from(document.querySelectorAll('[data-testid^="source-"],[data-testid^="translation-"]')).every(node=>!node.textContent?.trim());
        const listenerHidden=!document.querySelector('.listener-overlay');
-       const input=controlled?window.__aloControlledInput.play(language):null;
-       return {...window.__aloLayout.interruption(),currentCaptionsClear,listenerHidden,input};
-     },{controlled:item.controlled,language});
+       return {...window.__aloLayout.interruption(),currentCaptionsClear,listenerHidden};
+     });
+     const observation={phaseAtAttempt:before.phase,activePlaybackNodes:before.activePlaybackNodes,...after,input:null as unknown};
+     const startInput=()=>item.controlled?page!.evaluate(language=>window.__aloControlledInput.play(language),language):Promise.resolve(null);
      if(interrupting){
-       if(after.acceptedMs===null||after.acceptedMs>150||after.queueEmptyBeforeCapture!==true)violations.push('interrupt_capture_latency_or_queue');
-       if(before.activePlaybackNodes>0&&(after.stopMs===null||after.stopMs>150))violations.push('interrupt_playback_stop_latency');
-       if(!after.currentCaptionsClear||!after.listenerHidden)violations.push('interrupt_stale_current_caption');
-       if(!before.activePlaybackNodes)violations.push('interrupt_missing_active_playback');
-       if(after.acceptedMs===null)throw Error('live_browser_interrupt_rejected');
-     }
-     return {phaseAtAttempt:before.phase,activePlaybackNodes:before.activePlaybackNodes,...after};
+       // Retain the failed press before a guard throws; never start its sample.
+       turns[turns.length-1].interruption=observation;
+       observation.input=await continueAfterInterruption(observation,violations,startInput);
+     }else observation.input=await startInput();
+     return observation;
    };
    for(let turn=0;turn<item.turns;turn++){
      const {side,language,target,interrupt}=plannedTurn(item,turn);

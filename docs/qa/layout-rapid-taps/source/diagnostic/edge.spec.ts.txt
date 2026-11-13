@@ -1,0 +1,17 @@
+import {test,expect} from 'C:/Users/Admin/Desktop/tarjimak/tests/browser-fixtures';
+import {installFixture} from 'C:/Users/Admin/Desktop/tarjimak/tests/conversation-fixture';
+import {writeFile} from 'node:fs/promises';
+for(const layout of ['upright','face-to-face'])test(`ready edge ${layout}`,async({page,blockedNetwork},info)=>{
+ await page.clock.install();const fixture=await installFixture(page);
+ await page.addInitScript(layout=>{localStorage.setItem('alo.conversation-layout',layout);localStorage.setItem('alo.locale','en');localStorage.setItem('alo.consent.v1','yes');localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'}));},layout);
+ await page.goto('/');await page.locator('.home-start').click();await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
+ await page.evaluate(()=>{
+  const surface=document.querySelector<HTMLElement>('.conversation')!,button=document.querySelector<HTMLButtonElement>('.speaker-a .hold-button')!;
+  const state={presses:0,releases:0};Reflect.set(window,'__readyEdge',state);
+  const press=()=>{const pointerId=++state.presses;button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId,pointerType:'touch',button:0}));queueMicrotask(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId,pointerType:'touch',button:0}));state.releases++;});};
+  const observer=new MutationObserver(()=>{if(surface.dataset.phase==='ready'){if(state.presses<10)press();else observer.disconnect();}});
+  observer.observe(surface,{attributes:true,attributeFilter:['data-phase']});press();
+ });
+ try{await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__readyEdge').releases)).toBe(10);await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);expect(blockedNetwork).toEqual([]);}
+ finally{await writeFile(info.outputPath('ready-edge.json'),JSON.stringify(await page.evaluate(()=>({state:Reflect.get(window,'__readyEdge'),phase:document.querySelector<HTMLElement>('.conversation')?.dataset.phase})),null,2));await page.screenshot({path:info.outputPath('ready-edge.png')});}
+});

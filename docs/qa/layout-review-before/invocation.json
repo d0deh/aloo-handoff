@@ -1,0 +1,63 @@
+{
+  "runId": "layout-review-before-20261113T155628Z",
+  "phase": "before",
+  "head": "98bac3ae74e4c7d93603b526e924eb7309a2951b",
+  "orchestratorSha256": "220928eac343d27253a5708990e0658033632da778ffa8a3c82c0ef70cf214fc",
+  "origin": "https://alo-next.d0deh7.workers.dev",
+  "workerVersion": "b1220374-f2d4-4c4e-a825-bf1ab089c285",
+  "providerTraffic": false,
+  "captureStart": "2026-11-13T15:56:28.445526+00:00",
+  "status": "failed",
+  "commands": [
+    {
+      "part": "base",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-before-base"
+      ],
+      "startedAt": "2026-11-13T15:56:28.447025+00:00",
+      "exitCode": 0,
+      "durationSeconds": 365.641,
+      "endedAt": "2026-11-13T16:02:34.098016+00:00"
+    },
+    {
+      "part": "auto",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-before-auto"
+      ],
+      "startedAt": "2026-11-13T16:02:34.098518+00:00",
+      "exitCode": 1,
+      "durationSeconds": 251.703,
+      "endedAt": "2026-11-13T16:06:45.798685+00:00"
+    }
+  ],
+  "failureCode": "capture_failed_auto",
+  "captureEnd": "2026-11-13T16:06:45.810710+00:00",
+  "runtimeSourceUnchanged": true,
+  "matrixResults": {
+    "matrix": {
+      "complete": 32,
+      "failed": 0,
+      "images": 3008
+    },
+    "matrix-auto": {
+      "complete": 28,
+      "failed": 4,
+      "images": 1176
+    }
+  },
+  "scope": "Partial pre-repair deployed review. Base complete; Auto stopped four combinations at an actual compact-layout overlap. Journeys did not run."
+}

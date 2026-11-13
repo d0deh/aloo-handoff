@@ -1,0 +1,29 @@
+import {test,expect} from 'C:/Users/Admin/Desktop/tarjimak/tests/browser-fixtures';
+import {installFixture} from 'C:/Users/Admin/Desktop/tarjimak/tests/conversation-fixture';
+import {writeFile} from 'node:fs/promises';
+const out='C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-rapid-tap-failure';
+for(const layout of ['upright','face-to-face'])test(`remote rapid ${layout}`,async({page,blockedNetwork},info)=>{
+ await page.clock.install();const fixture=await installFixture(page);
+ await page.addInitScript(layout=>{
+  localStorage.setItem('alo.conversation-layout',layout);localStorage.setItem('alo.locale','en');localStorage.setItem('alo.theme','system');localStorage.setItem('alo.consent.v1','yes');localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'}));
+  const log:unknown[]=[];Reflect.set(window,'__tapProbe',log);
+  const record=(item:Record<string,unknown>)=>{
+   const button=document.querySelector('.speaker-a .hold-button');let fiber=button&&Reflect.get(button,Object.keys(button).find(key=>key.startsWith('__reactFiber$'))!);
+   while(fiber&&!(typeof fiber.type==='function'&&fiber.memoizedProps?.side==='a'))fiber=fiber.return;
+   const hook=fiber?.memoizedState;
+   log.push({...item,heldPointer:hook?.memoizedState?.current,heldKey:hook?.next?.memoizedState?.current,phase:document.querySelector<HTMLElement>('.conversation')?.dataset.phase,at:performance.now()});
+  };
+  for(const type of ['pointerdown','pointerup'])for(const capture of [true,false])document.addEventListener(type,e=>{const event=e as PointerEvent;record({type,capture,id:event.pointerId});},capture);
+  const Worklet=window.AudioWorkletNode;
+  window.AudioWorkletNode=class extends Worklet{constructor(context:BaseAudioContext,name:string,options?:AudioWorkletNodeOptions){super(context,name,options);if(name!=='alo-capture')return;const post=this.port.postMessage.bind(this.port);this.port.postMessage=(message,transfer)=>{if(message.enabled!==undefined||message.flush)record({type:'worklet-post',enabled:message.enabled,flush:message.flush,generation:message.generation});if(Array.isArray(transfer))post(message,transfer);else post(message,transfer);};this.port.addEventListener('message',e=>{if(e.data.flushed)record({type:'worklet-ack',generation:e.data.generation});});this.port.start();}};
+  document.addEventListener('DOMContentLoaded',()=>new MutationObserver(records=>{for(const mutation of records)if(mutation.attributeName==='data-phase')record({type:'phase'});}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-phase']}));
+ },layout);
+ await page.emulateMedia({colorScheme:'dark'});await page.goto('/');await page.locator('.home-start').click();await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
+ const a=page.locator('.speaker-a .hold-button');
+ try{
+  for(let index=0;index<10;index++){await a.dispatchEvent('pointerdown',{pointerId:index+10,pointerType:'touch',button:0});await a.dispatchEvent('pointerup',{pointerId:index+10,pointerType:'touch',button:0});}
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);expect(blockedNetwork).toEqual([]);
+ }finally{
+  await writeFile(`${out}/repro-${layout}-${info.repeatEachIndex}.json`,JSON.stringify({layout,events:await page.evaluate(()=>Reflect.get(window,'__tapProbe')),requests:fixture.requests,nonzero:fixture.nonzeroCount(),blockedNetwork},null,2));await page.screenshot({path:info.outputPath('rapid.png')});
+ }
+});

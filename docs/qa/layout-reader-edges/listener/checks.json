@@ -1,0 +1,20 @@
+{
+  "packaged_at": "2026-11-13T18:43:21.922035+00:00",
+  "full_listener": {
+    "passed": 14,
+    "seconds": 51.5,
+    "log": "green.log"
+  },
+  "selection_guard_followup": {
+    "passed": 1,
+    "seconds": 5.3,
+    "log": "selection-guard.log"
+  },
+  "after_final_type_narrowing": [
+    "npx tsc --noEmit: exit 0",
+    "npx eslint tests/layout-listener.spec.ts: exit 0",
+    "git diff --check -- tests/layout-listener.spec.ts: exit 0"
+  ],
+  "production_gate": "Owned by parent; not claimed by this focused package",
+  "source_timing": "The 14-case run preceded the final selection/modifier guard and its assertion. The affected en-320 case passed after those changes. The last change was an explicit HTMLElement runtime/type guard in the test helper, followed by tsc and scoped lint/diff checks; no further browser run is claimed for that guard."
+}

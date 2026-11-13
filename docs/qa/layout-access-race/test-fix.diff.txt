@@ -1,0 +1,10 @@
+diff --git a/tests/browser.spec.ts b/tests/browser.spec.ts
+index 014acbb..e6b180c 100644
+--- a/tests/browser.spec.ts
++++ b/tests/browser.spec.ts
+@@ -29,0 +30 @@ test('tester passcode UI obtains a secure cookie before sessions can be minted',
++  const accepted = page.waitForResponse(response => response.url().endsWith('/api/access') && response.request().method() === 'POST');
+@@ -31 +32,2 @@ test('tester passcode UI obtains a secure cookie before sessions can be minted',
+-  await expect(page.getByRole('dialog')).toBeVisible();
++  expect((await accepted).status()).toBe(200);
++  await expect(page.getByRole('dialog', { name: 'Before you start', exact: true })).toBeVisible();

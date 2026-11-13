@@ -31,3 +31,15 @@ export function appClippingInterpretation(waveform:string,pressToReferenceSpeech
  if(nearNativeHold&&(pressToReferenceSpeechMs===null||pressToReferenceSpeechMs<=0))return {verdict:'inconclusive',reason:pressToReferenceSpeechMs===null?'missing_press_timing':'late_fixture_press'};
  return {verdict:waveform,reason:'same_processed_reference'};
 }
+
+type InterruptionObservation={acceptedMs:number|null;stopMs:number|null;queueEmptyBeforeCapture:boolean|null;activePlaybackNodes:number;currentCaptionsClear:boolean;listenerHidden:boolean};
+/** Refuse the next synthetic utterance (and its mint) after any known failure. */
+export function continueAfterInterruption<T>(observation:InterruptionObservation,violations:string[],startInput:()=>T):T{
+ const {acceptedMs,stopMs}=observation,prior=violations.length;
+ if(acceptedMs===null||!Number.isFinite(acceptedMs)||acceptedMs<0||acceptedMs>150||observation.queueEmptyBeforeCapture!==true)violations.push('interrupt_capture_latency_or_queue');
+ if(observation.activePlaybackNodes>0&&(stopMs===null||!Number.isFinite(stopMs)||stopMs<0||stopMs>150))violations.push('interrupt_playback_stop_latency');
+ if(!observation.currentCaptionsClear||!observation.listenerHidden)violations.push('interrupt_stale_current_caption');
+ if(observation.activePlaybackNodes<=0)violations.push('interrupt_missing_active_playback');
+ if(violations.length>prior)throw Error('live_browser_interrupt_target_unmet');
+ return startInput();
+}

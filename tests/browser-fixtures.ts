@@ -15,7 +15,8 @@ export const test = base.extend<{ blockedNetwork: string[] }>({
       const request = route.request(), url = new URL(request.url());
       if (selfReviewOrigin) {
         if (url.origin === selfReviewOrigin && ['GET', 'HEAD'].includes(request.method()) && !/^\/api(?:\/|$)/.test(url.pathname)) {
-          const response = await route.fetch({ maxRedirects: 0 });
+          // One native ECONNRESET retry for public reads only; no HTTP-status retry.
+          const response = await route.fetch({ maxRedirects: 0, maxRetries: 1 });
           if (response.status() < 300 || response.status() >= 400) return route.fulfill({ response });
           blocked.push('redirect');
           return route.abort('blockedbyclient');

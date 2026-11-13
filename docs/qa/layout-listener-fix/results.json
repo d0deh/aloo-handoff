@@ -1,0 +1,46 @@
+{
+  "fixtureOnly": true,
+  "browser": "Chromium",
+  "environment": "shared fixture development server on localhost:3001",
+  "providerCalls": 0,
+  "red": {
+    "test": "listener keeps ordinary English words whole at 320: Where is the entrance?",
+    "expectedFailure": true,
+    "words": [
+      { "word": "Where", "lines": 1, "inside": true },
+      { "word": "is", "lines": 1, "inside": true },
+      { "word": "the", "lines": 1, "inside": true },
+      { "word": "entrance", "lines": 2, "inside": true }
+    ],
+    "fontPx": 78,
+    "overflowWrap": "anywhere",
+    "reportedOverflow": false,
+    "paragraphScrollWidth": 264,
+    "availableWidth": 264,
+    "direction": "ltr",
+    "localFailureScreenshotRetained": false
+  },
+  "green": {
+    "newTestsPassed": 6,
+    "newTestSeconds": 16.9,
+    "existingListenerTestsPassed": 9,
+    "existingTestSeconds": 23.3,
+    "assertions": [
+      "Every ordinary English word occupies one line and stays within the horizontal reader bounds at 320x568 and 375x812.",
+      "Both English examples fit without scrolling, at a font of at least 24px.",
+      "A deliberately unbroken token uses emergency wrapping at exactly 24px at 320x568 without horizontal overflow.",
+      "The same token returns to normal wrapping and one line after widening to 1280x800.",
+      "Arabic words occupy whole lines inside horizontal bounds, preserve computed RTL and stay at or above 24px at both phone widths.",
+      "Existing long Arabic and English passages fit in all four target viewports.",
+      "Existing oversized text scrolls through keyboard PageDown and Space at the 24px floor, clears talk controls and dismisses with Escape."
+    ],
+    "targetedLintPassed": true,
+    "impeccableFindings": []
+  },
+  "limits": [
+    "Green values above are asserted bounds, not a retained per-case font measurement table.",
+    "Before deployed JPEG and local red test are separate observations.",
+    "New PNGs are local development fixtures, not the final deployed preview.",
+    "No real-phone or provider validation was performed by this repair."
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "runId": "layout-review-after-20261113T165328Z",
+  "reviews": [
+    {
+      "reviewer": "root",
+      "completed": true,
+      "sheetRanges": [
+        [
+          1,
+          60
+        ]
+      ],
+      "originalFiles": [
+        "matrix/upright-ar-ar-en-320x568-dark/layout-long-translation-ar-fresh-ar.jpg",
+        "matrix/upright-ar-ar-en-320x568-dark/layout-long-translation-en-fresh-ar.jpg",
+        "matrix/upright-en-ar-en-844x390-light/layout-thread-history-bottom-fresh-en.jpg"
+      ],
+      "notes": "Sheets1-4 inspected: startup, competing pointers, rotation, outside release, locale/theme switch, offline/background recovery, permission and Hold-limit/muted replay/End. Clear recovery/control layout and joined Arabic. Reader breaks ordinary entrance into entran/ce at375; confirmed readability defect, will fix after full review. Three realistic long-reader/history originals opened separately; long AR/EN fit at320.\nSheets5-12: all legal-page segments, transient dialogs, interruption/mid-motion/replay frames and access-limit states inspected. Motion frames show expected transient label compression; settled text/control layout clear. No distinct new finding beyond ordinary reader word breaks.\nSheets13-30 inspected. Portrait access/consent sheets share asymmetric horizontal inset, confirming common modal alignment problem. Connection-error and daily-limit bilingual recoveries fit with reachable actions in upright and face-to-face, both themes/locales/sizes; no other new issue.\nSheets31-60 inspected. Daily-limit and idle layouts clear; empty-turn notice overlaps top of transcript in upright portrait and landscape (same shared notice defect as speaking limit). Paused notices occupy their own row. Sheet57 id253 fresh 375 English dark idle-pause shows a partial bottom line unlike switched counterpart; referred for history clip/scroll diagnosis. No other new finding."
+    },
+    {
+      "reviewer": "root/fix_audio",
+      "completed": true,
+      "sheetRanges": [
+        [
+          123,
+          244
+        ]
+      ],
+      "originalFiles": [
+        "matrix/upright-ar-ar-en-320x568-light/conversation-playing-b-fresh-ar.jpg",
+        "matrix/upright-ar-ar-en-320x568-light/conversation-speaking-limit-fresh-ar.jpg",
+        "matrix/upright-ar-ar-en-320x568-dark/install-fresh-ar.jpg"
+      ],
+      "notes": "Completed visual inspection of EVERY sheet123\u2013244, all segments at native scale, without using test outcomes or hashes as visual proof. Three findings: ordinary English words split; speaking-limit notice covers upper thread text; narrow Install sheet has uneven side insets. Common modal inset rule also implicated by parent observations of access/consent. Arabic joining and visible glyph boundaries looked correct in reviewed upright and rotated captures. Long captions in facing layout use scroll regions; partial lines at deliberately scrolled boundaries are not classified as accidental clipping. Pause/recovery messages, Debug metrics, Home and language pickers were readable in this range. originalFiles lists only the three originals separately opened with view_image; sheet-contained originals are not separately listed. These attestations apply to run layout-review-after-20261113T165328Z / Worker264d8406 before the new repair batch."
+    },
+    {
+      "reviewer": "/root/fix_rate",
+      "completed": true,
+      "sheetRanges": [
+        [
+          61,
+          122
+        ],
+        [
+          245,
+          365
+        ]
+      ],
+      "originalFiles": [
+        "matrix/face-to-face-ar-ar-en-375x812-dark/layout-switched-playing-fresh-ar.jpg",
+        "matrix/upright-ar-ar-en-375x812-dark/layout-thread-history-bottom-fresh-ar.jpg"
+      ],
+      "notes": "Sheets245\u2013264 inspected: held, paused, playing and waiting surfaces remain separated and readable; full native Arabic words joined, far captions correctly rotated.\nCosmetic weakness confirmed in original sheet254 id1069: upright listener maximizes type and splits entrance into entran / ce? at375portrait. Full text remains visible; reported to root.\nMaterial: several fresh upright history-bottom images entirely blank (sheet266 id1111/1112, sheet267 id1119, sheet268 id1120, sheet269 id1124); original1111 reopened and root notified. Same blank class at history-top sheet274 id1150 en/light/fresh320. Switched versions show text; rendering/scroll timing cause not yet established.\nSheets275\u2013284 inspected: waiting captions and404/offline shell copy/actions fit; bidi paragraphs and page headings readable in both themes/locales. No new distinct defect.\nSheets 285\u2013296 inspected: offline/page-error shells and passcode entry remain legible in both themes/locales; compact landscape form retains field, submit and back controls. No new material defect.\nSheets 297\u2013308 inspected: invalid-passcode validation remains visible above submit/back, including 844 landscape; all privacy-page crop segments inspected, with joined Arabic/mixed Latin names and readable full-page flow. No new material defect.\nSheets 309\u2013320 inspected: provider-unavailable recovery and disabled Start are clear; wide layout has empty space below the opposite tile (minor density weakness only). Terms and all three theme options remain visible; Arabic and English control alignment follows locale.\nSheets 321\u2013332 inspected: Auto connection/daily-limit recovery is bilingual, separate from toolbar/status, with native paused status; empty-output Auto source captions and manual fallback remain clear in upright and rotated face layouts. No new overlap or truncated control text.\nSheets 333\u2013344 inspected: Auto idle invitations, provider notice and both participant labels remain separated from toolbar and manual fallback, including 320 portrait and 844 landscape; short Arabic text remains fully joined and visible.\nSheets 345\u2013352 inspected: Auto idle and inactivity-pause views retain joined text, full bilingual inactivity notices and unobstructed toolbar/manual links. No new material defect.\nSheets 353\u2013365 inspected: inactivity notice and both Auto listening directions remain readable; native Arabic joins and English full words retained, active orange/blue sides and manual link separated. No new material finding.\nSheets 61\u201370 inspected: idle-pause notice remains separated and normal Hold listening sides preserve joined Arabic and full visible English lines. Tiny blue rule fragment below wide upright paused notice (sheet61/id266) may share known thread clipping class; included in diagnosis queue.\nSheets 71\u201382 inspected: English far listening text rotates cleanly; upright history/source/current hierarchy remains legible. Landscape clipping leaves an orange border sliver from offscreen history (for example id312), same known clipping class, with no new control overlap. Long captions show complete visible lines in face panels.\nSheets 83\u201394 inspected: long joined Arabic reader text retains whole visible lines and separated talk controls across four sizes, both themes/locales and switched view. Oversized reader focus ring is clear. Mic-denied recovery is bilingual with native paused state and unobstructed Reconnect.\nSheets 95\u2013106 inspected: microphone denial and missing-signal pause recovery retain visible bilingual copy and native participant labels, with toolbar/disabled talk controls distinct. The wide paused thread again shows a small blue offscreen-border remnant, already queued for clipping diagnosis; no new distinct recovery overlap.\nSheets 107\u2013122 inspected: paused and missing-signal messages remain distinct from captions and Resume icon; normal paused320 English phrase fits in full. Playing reader repeats the known ordinary-word split at320/375 (appointment) while landscape/wide full sentence remains readable. All183 assigned native sheets inspected; no new distinct defect beyond known word-wrap and thread clipping/history blank classes."
+    },
+    {
+      "reviewer": "fix_live",
+      "completed": true,
+      "sheetRanges": [
+        [
+          366,
+          486
+        ]
+      ],
+      "originalFiles": [
+        "matrix-auto/upright-ar-ar-en-844x390-dark/auto-long-captions-fresh-ar.jpg",
+        "matrix-auto/face-to-face-ar-ar-en-844x390-dark/auto-speaking-limit-fresh-ar.jpg"
+      ],
+      "notes": "Reviewed every segment in sheets366-375: Auto listening and long-caption states in both themes/views. Arabic joined; controls and manual fallback remain separate; whole visible lines in facing panels. Wide short exchanges remain sparse. One tiny orange mark at lower edge of upright Arabic long-caption landscape (id1544) opened separately for diagnosis.\nSheets376-385 reviewed: long-caption repeats retain whole visible lines except the reported tiny landscape listener fragment (also seen in light mode); bilingual microphone denial and reconnect fit at320px and landscape. No control overlap.\nSheets386-395 reviewed in full: muted replay states in both themes/views retain speaker mute icon and separated manual fallback; long Arabic text is joined, entire visible lines remain apart from the already-reported landscape fragment. No additional material defect. originalFiles corrected to only separately opened originals.\nSheets396-405 reviewed in full: no-signal recovery and paused Auto states fit narrow, landscape and desktop layouts in both themes. Recovery text and toolbar remain separate; Arabic joined, far-half orientation consistent, visible captions whole. No additional material defect.\nSheets406-415 reviewed in full: paused and playing-a states preserve readable controls, Arabic shaping and whole visible caption lines. The previously reported tiny orange landscape fragment recurs under upright captions (id1717/1719). No new material defect; wide short exchanges remain spacious.\nSheets416-425 reviewed in full: playing-a theme/view repeats and first playing-b states keep Auto dock/manual fallback distinct and captions readable. Joined Arabic and RTL ordering remain visually consistent; tiny landscape border-like fragment persists in upright long captions. No additional material finding.\nSheets426-435 reviewed in full: playing-b states in dark/light preserve complete short English translation and Arabic source. Expanded listener text remains inside the panel, dock/manual action separated, far-half rotation consistent. Sparse desktop short-text composition is cosmetic; no new defect.\nSheets436-445 reviewed in full: provider error, rate-limit countdown and speaker-not-identified recovery messages/actions fit all shown sizes. Bilingual text, reconnect/Home/manual actions are legible and separated from controls; far-half recovery rotation consistent. No new material visual defect.\nSheets446-455 reviewed in full: speaker-not-identified recovery fits. New material visual issue in sheet455 id1875: speaking-limit notice overlaps and obscures the top of the Arabic source caption in face-to-face 844x390 dark. Opened original confirms it; reported to root. Metadata captionOverlaps did not catch banner overlap.\nSheets456-465 reviewed in full: speaking-limit banner/caption overlap repeats in light and switched landscape; upright speaking-limit screens show no source caption plus a tiny source-colored border fragment below notice. Unknown-listening empty state has clear separated dock/manual controls and no clipping.\nSheets 466\u2013475: unknown-listening and waiting-a dark/light, fresh/switched, portrait/landscape/wide captions and Auto controls fit; no additional material defect. Disabled waiting text remains intentionally muted; wide surfaces remain sparse.\nSheets 476\u2013486: waiting-a and waiting-b dark/light and fresh/switched screens preserve joined Arabic, correctly rotated far-side English, intact ordinary short captions, separated controls and readable history. No additional defect beyond the previously recorded fragment and speaking-limit overlap. Wide caption-only scenes have substantial empty space, a cosmetic limitation."
+    }
+  ]
+}

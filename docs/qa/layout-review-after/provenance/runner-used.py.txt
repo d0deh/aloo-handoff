@@ -1,0 +1,70 @@
+from pathlib import Path
+from datetime import datetime, timezone
+import argparse, hashlib, json, os, shutil, subprocess, sys, time
+
+# Preserve bilingual test summaries on Windows pipes instead of the console code page.
+sys.stdout.reconfigure(encoding='utf-8',errors='backslashreplace')
+
+repo=Path('C:/Users/Admin/Desktop/tarjimak')
+work=Path(__file__).resolve().parent
+parser=argparse.ArgumentParser()
+parser.add_argument('--phase',choices=['before','after'],default='before')
+parser.add_argument('--source',default=str(work/'part4-source.json'))
+parser.add_argument('--worker',default='b1220374-f2d4-4c4e-a825-bf1ab089c285')
+options=parser.parse_args()
+stamp=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+run_id=f'layout-review-{options.phase}-{stamp}'
+out=work/f'part5-full-{stamp}'
+out.mkdir(exist_ok=False)
+shutil.copyfile(Path(__file__),out/'runner-used.py')
+template={'files':json.loads(Path(options.source).read_text())['files']}
+def snapshot():
+    return {'files':[{'file':item['file'],'sha256':hashlib.sha256((repo/item['file']).read_bytes()).hexdigest()} for item in template['files']]}
+before=snapshot()
+assert before==template, 'Application changed since the checked deployment'
+head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip()
+assert subprocess.check_output(['git','branch','--show-current'],cwd=repo,text=True).strip()=='redesign'
+for folder in ['matrix','matrix-auto']:
+    source=repo/f'docs/qa/layout-review-{options.phase}/{folder}/upright-ar-ar-en-320x568-dark/receipt.json'
+    if source.exists():
+        shutil.copy2(source,out/f'previous-{folder}-receipt.json')
+meta={'runId':run_id,'phase':options.phase,'head':head,'orchestratorSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'origin':'https://alo-next.d0deh7.workers.dev',
+      'workerVersion':options.worker,'providerTraffic':False,
+      'captureStart':datetime.now(timezone.utc).isoformat(),'status':'running','commands':[]}
+(out/'source-before.json').write_text(json.dumps(before,indent=2)+'\n')
+def save():
+    (out/'invocation.json').write_text(json.dumps(meta,indent=2)+'\n')
+save()
+print(json.dumps({'runId':run_id,'directory':str(out),'captureStart':meta['captureStart']}),flush=True)
+env=os.environ.copy()
+env['LAYOUT_REVIEW']=options.phase;env['SELF_REVIEW_RUN_ID']=run_id
+env.pop('SELF_REVIEW_AUTO',None)
+result=1
+try:
+    # Exercise ownership/interruption regressions first; keep each phase's
+    # separate receipt and stop immediately if a journey fails.
+    for name,auto,specs in [('journeys',False,['tests/self-review-actions.spec.ts','tests/layout-interruptions.spec.ts']),('base',False,['tests/redesign-matrix.spec.ts']),('auto',True,['tests/redesign-matrix.spec.ts'])]:
+        if auto:env['SELF_REVIEW_AUTO']='1'
+        else:env.pop('SELF_REVIEW_AUTO',None)
+        args=['node','node_modules/@playwright/test/cli.js','test','--config','playwright.layout-review.config.ts',*specs,'--output',f'.live-results/layout-review-{options.phase}-{name}']
+        started=time.monotonic()
+        record={'part':name,'args':args,'startedAt':datetime.now(timezone.utc).isoformat()}
+        meta['commands'].append(record);save()
+        with (out/f'{name}.log').open('w',encoding='utf-8') as log:
+            process=subprocess.Popen(args,cwd=repo,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace')
+            for line in process.stdout:
+                log.write(line);log.flush();print(line,end='',flush=True)
+            code=process.wait()
+        record.update(exitCode=code,durationSeconds=round(time.monotonic()-started,3),endedAt=datetime.now(timezone.utc).isoformat());save()
+        if code:
+            meta['failureCode']=f'capture_failed_{name}'
+            break
+    else:
+        result=0
+finally:
+    after=snapshot();(out/'source-after.json').write_text(json.dumps(after,indent=2)+'\n')
+    meta.update(captureEnd=datetime.now(timezone.utc).isoformat(),runtimeSourceUnchanged=after==before,status='complete' if result==0 and after==before else 'failed')
+    save()
+    print(json.dumps({'directory':str(out),'status':meta['status'],'runtimeSourceUnchanged':meta['runtimeSourceUnchanged']}),flush=True)
+    if after!=before:result=1
+sys.exit(result)

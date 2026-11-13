@@ -1,0 +1,147 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: self-review-actions.spec.ts >> hostile face-to-face >> self review: ten taps, sixty-second Hold, mute replay and End during playback
+- Location: tests\self-review-actions.spec.ts:92:1
+
+# Error details
+
+```
+Error: expect(locator).toHaveAttribute(expected) failed
+
+Locator:  locator('.conversation')
+Expected: "ready"
+Received: "listening"
+Timeout:  10000ms
+
+Call log:
+  - Expect "toHaveAttribute" locator('.conversation') with timeout 10000ms
+  - waiting for locator('.conversation')
+    23 × locator resolved to <main dir="ltr" data-mode="hold" class="conversation" data-active-side="a" data-waiting="false" data-recovery="false" data-transfer-from="" data-phase="listening" data-fields-off="false" data-layout="face-to-face" data-inline-notice="false" data-screen="conversation" data-transfer-active="false">…</main>
+       - unexpected value "listening"
+
+```
+
+```yaml
+- main:
+  - region "English"
+  - toolbar "Conversation controls"
+  - status: Microphone live
+  - region "العربية"
+```
+
+# Test source
+
+```ts
+  39  |       if (denied) throw new DOMException('Fixture permission denied', 'NotAllowedError');
+  40  |       // A controlled, non-acoustic microphone runs through the real app capture
+  41  |       // worklet. It is intentionally distinct from real-device acceptance.
+  42  |       const context = new AudioContext();
+  43  |       const oscillator = context.createOscillator();
+  44  |       const gain = context.createGain();
+  45  |       const destination = context.createMediaStreamDestination();
+  46  |       oscillator.frequency.value = 310;
+  47  |       gain.gain.value = 0;
+  48  |       oscillator.connect(gain).connect(destination);
+  49  |       oscillator.start();
+  50  |       await context.resume();
+  51  |       fixture.microphoneContexts.push(context);
+  52  |       fixture.microphoneGains.push(gain);
+  53  |       fixture.microphoneSources.push(oscillator);
+  54  |       fixture.microphones.push(destination.stream);
+  55  |       return destination.stream;
+  56  |     };
+  57  |   }, { denied: options.denied ?? false });
+  58  |   await page.route('**/api/session', async route => {
+  59  |     const settings = route.request().postDataJSON() as { a: string; b: string; provider: string; side?: 'a' | 'b' };
+  60  |     requests++;
+  61  |     const clientNow=await page.evaluate(()=>Date.now());
+  62  |     const credential = (target: string) => {
+  63  |       const token = `auth_tokens/fixture-${requests}-${target}`;
+  64  |       credentials.set(token, target);
+  65  |       return { token, target, expiresAt: clientNow + 60_000 };
+  66  |     };
+  67  |     await route.fulfill({ json: settings.side === 'a' ? {toB:credential(settings.b)} : settings.side === 'b' ? {toA:credential(settings.a)} : {toA:credential(settings.a),toB:credential(settings.b)} });
+  68  |   });
+  69  |   await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//, socket => {
+  70  |     const token = new URL(socket.url()).searchParams.get('access_token') ?? '';
+  71  |     const session = { socket, target: credentials.get(token) ?? 'unknown', audioFrames: 0, nonzeroFrames: 0, setup: undefined as Record<string, unknown> | undefined };
+  72  |     sessions.push(session);
+  73  |     socket.onMessage(message => {
+  74  |       const data = JSON.parse(typeof message === 'string' ? message : message.toString());
+  75  |       if (data.setup) { session.setup = data.setup; socket.send(JSON.stringify({ setupComplete: {} })); }
+  76  |       if (data.realtimeInput?.audio) {
+  77  |         session.audioFrames++;
+  78  |         if (Buffer.from(data.realtimeInput.audio.data, 'base64').some(byte => byte !== 0)) session.nonzeroFrames++;
+  79  |       }
+  80  |     });
+  81  |   });
+  82  |   const latest = (target: string) => {
+  83  |     const session = [...sessions].reverse().find(value => value.target === target);
+  84  |     if (!session) throw new Error(`No fixture session for ${target}`);
+  85  |     return session;
+  86  |   };
+  87  |   return {
+  88  |     sessions,
+  89  |     get requests() { return requests; },
+  90  |     count: () => sessions.reduce((total, session) => total + session.audioFrames, 0),
+  91  |     nonzeroCount: () => sessions.reduce((total, session) => total + session.nonzeroFrames, 0),
+  92  |     countTarget: (target: string) => latest(target).audioFrames,
+  93  |     voice: (enabled: boolean) => page.evaluate(value => window.__aloFixtureAudio.voice(value), enabled),
+  94  |     source: (target: string, text: string, languageCode: string) => latest(target).socket.send(JSON.stringify({ serverContent: { inputTranscription: { text, languageCode } } })),
+  95  |     translate: (target: string, source: string, translation: string, languageCode: string, seconds: number | string = 1.2, sampleRate = 24_000) => {
+  96  |       latest(target).socket.send(JSON.stringify({ serverContent: {
+  97  |         inputTranscription: { text: source, languageCode },
+  98  |         outputTranscription: { text: translation, languageCode: target },
+  99  |         modelTurn: { parts: [{ inlineData: { mimeType: `audio/pcm;rate=${sampleRate}`, data: typeof seconds === 'number' ? tone(seconds) : seconds } }] },
+  100 |         turnComplete: true,
+  101 |       } }));
+  102 |     },
+  103 |     disconnect: (target: string) => latest(target).socket.close({ code: 1011, reason: 'Fixture connection failure' }),
+  104 |   };
+  105 | }
+  106 |
+  107 | export async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
+  108 |   await page.goto('/debug');
+  109 |   await page.getByRole('button', { name: 'Gemini', exact: true }).click();
+  110 |   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  111 |   if(await page.getByRole('button', { name: 'English', exact: true }).isVisible())await page.getByRole('button', { name: 'English', exact: true }).click();
+  112 |   await page.getByRole('link', { name: 'Home', exact: true }).click();
+  113 |   for(const side of ['a','b'] as const){
+  114 |     await page.locator(`.language-tile[data-side=${side}]`).click();
+  115 |     await page.getByTestId(`language-option-${pair[side]}`).click();
+  116 |   }
+  117 |   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
+  118 | }
+  119 |
+  120 | export async function startEnglish(page: Page, auto = false) {
+  121 |   await configureGemini(page);
+  122 |   if (auto) await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  123 |   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
+  124 |   await expect(page.getByRole('dialog')).toBeVisible();
+  125 |   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
+  126 |   await expect(page.locator('.conversation')).toBeVisible();
+  127 |   await expect(page.locator('.speaker-status').first()).toHaveText(auto?'Listening':'Ready');
+  128 | }
+  129 |
+  130 | export async function hold(page: Page, button: Locator) {
+  131 |   await page.evaluate(()=>window.__aloFixtureAudio.voice(true));
+  132 |   await expect(button).toBeEnabled();
+  133 |   await button.focus();
+  134 |   await page.keyboard.down('Space');
+  135 |   await expect(page.locator('.mic-state')).toHaveText(/^(Microphone live|الميكروفون يعمل)$/);
+  136 | }
+  137 |
+  138 | export async function ready(page: Page) {
+> 139 |   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
+      |                                               ^ Error: expect(locator).toHaveAttribute(expected) failed
+  140 |   await expect(page.getByTestId('speaker-a').getByRole('button')).toBeEnabled();
+  141 |   await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
+  142 | }
+  143 |
+```

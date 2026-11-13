@@ -1,0 +1,277 @@
+{
+  "scope": "Fixture-only local Chromium diagnosis and focused regression, not a new deployed full matrix or real-phone verification",
+  "createdAt": "2026-11-13T17:59:47.989760+00:00",
+  "providerTraffic": false,
+  "keysRead": false,
+  "environment": "Existing dev3001 server; Next development indicator is expected in captures",
+  "before": {
+    "provenance": "Scratch probe executed before generic clipping/CSS repair. Source hashes were not recorded before this diagnostic; do not treat these as a clean-commit capture.",
+    "reproduction": "Resume a clock advanced by 673002 ms; create three fixture exchanges, including 32 repeated English paragraphs; dismiss reader and scroll history without an extra RAF wait.",
+    "measurement375": {
+      "bottomScrollTop": 16392,
+      "staleMiddleClip": "inset(7548px 0px 8160px)"
+    },
+    "measurement844": {
+      "oneLineSourceStretchedHeight": 15161,
+      "sourceLineHeight": 47.6
+    }
+  },
+  "focused": {
+    "sessionId": 78054,
+    "exitCode": 0,
+    "testsPassed": 19,
+    "durationPrinted": "1.0m",
+    "newHistoryTests": 8,
+    "existingOversizedReaderTests": 1,
+    "existingRotatedEdgeTests": 4,
+    "existingSafeAreaTests": 6,
+    "command": "npx playwright test --config 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-modal-fix/playwright.dev.config.mjs' tests/layout-conversation.spec.ts tests/layout-leftovers.spec.ts --grep 'upright history paints|rotated far-half|oversized listener|paused face Auto respects safe area' --output 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-thread-fix/final-results'",
+    "assertions": [
+      "Scroll listener snapshots geometry in the same native event before any subsequent RAF",
+      "Top/middle/bottom/return-top all have complete visible lines",
+      "Paragraphs with no complete visible line have zero-area clipping",
+      "Short source stays within one natural line instead of stretching to its adjacent translation",
+      "Existing rotated local-coordinate clipping, scrolled-end preservation and shrink-grow leading tests pass"
+    ]
+  },
+  "lint": {
+    "command": "npx eslint src/app/conversation-view.tsx tests/layout-conversation.spec.ts",
+    "exitCode": 0
+  },
+  "sourceHashesRecordedAfterFocusedRun": [
+    {
+      "file": "src/app/conversation-view.tsx",
+      "archive": "source/src/app/conversation-view.tsx.txt",
+      "sha256": "ec055340cca157b5ff8e8e7357f8de475c7cfc69708fcd5cef5179f7f054630c"
+    },
+    {
+      "file": "src/app/conversation.css",
+      "archive": "source/src/app/conversation.css.txt",
+      "sha256": "151b9f8db04b4c3509b9877a1b8210dd43e8360a6e1a50e72d234e581559814f"
+    },
+    {
+      "file": "tests/layout-conversation.spec.ts",
+      "archive": "source/tests/layout-conversation.spec.ts.txt",
+      "sha256": "720aafd7a4358d3c3b0ef1cb860c2dab7910eec25af1825665a731ef42f05e51"
+    }
+  ],
+  "visualReview": {
+    "reviewer": "/root/fix_rate",
+    "completed": true,
+    "originalFiles": [
+      "after/en-1280/history-bottom.png",
+      "after/en-1280/history-middle.png",
+      "after/en-1280/history-top.png",
+      "after/ar-320/history-bottom.png",
+      "after/ar-320/history-middle.png",
+      "after/ar-320/history-top.png",
+      "after/en-375/history-bottom.png",
+      "after/en-375/history-middle.png",
+      "after/en-375/history-top.png",
+      "after/en-844/history-bottom.png",
+      "after/en-844/history-middle.png",
+      "after/en-844/history-top.png",
+      "after/en-320/history-bottom.png",
+      "after/en-320/history-middle.png",
+      "after/en-320/history-top.png",
+      "after/ar-1280/history-bottom.png",
+      "after/ar-1280/history-middle.png",
+      "after/ar-1280/history-top.png",
+      "after/ar-375/history-bottom.png",
+      "after/ar-375/history-middle.png",
+      "after/ar-375/history-top.png",
+      "after/ar-844/history-bottom.png",
+      "after/ar-844/history-middle.png",
+      "after/ar-844/history-top.png"
+    ],
+    "beforeImagesReviewed": 6,
+    "observations": [
+      "All 24 final history originals opened separately at native size.",
+      "Both UI directions show joined Arabic and complete English lines at 320, 375, 844 and 1280.",
+      "History no longer flashes blank at middle/end. Wide short-source column has no empty orange rule.",
+      "Wide view intentionally keeps participant columns; a short source leaves blank space opposite a very long translation.",
+      "Development indicator is test-environment chrome, not app UI."
+    ],
+    "limitations": [
+      "Fresh deployed confirmation belongs to the parent release gate and later matrix.",
+      "Real iOS Safari/Android Chrome verification remains pending."
+    ]
+  },
+  "files": [
+    {
+      "file": "before/375-top.png",
+      "sha256": "9d4fa9b458e9f78daba3feda51f8050e23f513f96bfafbc377ae8d4b76e7409f",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-375-top.png"
+    },
+    {
+      "file": "before/375-middle.png",
+      "sha256": "bd38101ad257a68d71697f86af4b67631963f2362bf8cf705802e4e65a004ca2",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-375-middle.png"
+    },
+    {
+      "file": "before/375-bottom.png",
+      "sha256": "bd38101ad257a68d71697f86af4b67631963f2362bf8cf705802e4e65a004ca2",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-375-bottom.png"
+    },
+    {
+      "file": "before/375-geometry.json",
+      "sha256": "c13e70c5c1aa20c68ffd712676201cfe27c7ca3e8a1b72139bb40757a333d53a",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-375.json"
+    },
+    {
+      "file": "before/844-top.png",
+      "sha256": "f331b318805d4f05cb2561f193b1c3ee6f8e16e0baebe5afb1b5135032a3f62f",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-844-top.png"
+    },
+    {
+      "file": "before/844-middle.png",
+      "sha256": "97bfff52e3efc26222493af9e467fc8f9decf6845ce05f38a86e30e46a754f06",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-844-middle.png"
+    },
+    {
+      "file": "before/844-bottom.png",
+      "sha256": "92cef6b1d31d62d44f0cbdd1f50d943c0a8947f9faa0622d48494f8efadc638c",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-844-bottom.png"
+    },
+    {
+      "file": "before/844-geometry.json",
+      "sha256": "b59e75e1eb2f3d26575748285c3019817757a7778f8f794120260dce830d78fd",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\clock-before-844.json"
+    },
+    {
+      "file": "after/en-1280/history-bottom.png",
+      "sha256": "f20aac7b4467bb320607e1a3b20cfb4388a21bbf9bacf1a626da911583801dd1",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-10bf6-in-the-scroll-event-en-1280\\history-bottom.png"
+    },
+    {
+      "file": "after/en-1280/history-middle.png",
+      "sha256": "cb8edecdbfe7eb280c33c5903d4fe999ce0e59e1796e9dd6a763dbb6a81e94f5",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-10bf6-in-the-scroll-event-en-1280\\history-middle.png"
+    },
+    {
+      "file": "after/en-1280/history-top.png",
+      "sha256": "540790e574da1068f0c061ac7a0e058c1f0bf5f6b30322462943887ff76fe351",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-10bf6-in-the-scroll-event-en-1280\\history-top.png"
+    },
+    {
+      "file": "after/ar-320/history-bottom.png",
+      "sha256": "122bba0d7a5c2bcf5383f81a3de93fe659f1448a5e1ee39e3d85e4c167a01004",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-34514--in-the-scroll-event-ar-320\\history-bottom.png"
+    },
+    {
+      "file": "after/ar-320/history-middle.png",
+      "sha256": "73b12db3c34824c81a213b351fcb37b92cad561254142391ce9f797ec108461b",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-34514--in-the-scroll-event-ar-320\\history-middle.png"
+    },
+    {
+      "file": "after/ar-320/history-top.png",
+      "sha256": "c6b032490602895b59ff2508b1c43b4ff30d7f42b2a4bfc132c674b34510dee4",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-34514--in-the-scroll-event-ar-320\\history-top.png"
+    },
+    {
+      "file": "after/en-375/history-bottom.png",
+      "sha256": "d084f3194b18dc049f2a9ac04fd4cc3a03b4af0a444a4c9e70e375053848e34b",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-3ff94--in-the-scroll-event-en-375\\history-bottom.png"
+    },
+    {
+      "file": "after/en-375/history-middle.png",
+      "sha256": "71b4e8a8263d6638a829cb9155ff3278b73bf414f8de9d708e51ef9e76a89896",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-3ff94--in-the-scroll-event-en-375\\history-middle.png"
+    },
+    {
+      "file": "after/en-375/history-top.png",
+      "sha256": "9d4fa9b458e9f78daba3feda51f8050e23f513f96bfafbc377ae8d4b76e7409f",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-3ff94--in-the-scroll-event-en-375\\history-top.png"
+    },
+    {
+      "file": "after/en-844/history-bottom.png",
+      "sha256": "7129dd7b8119a3c91d57f99b111db34dd1ff6f516acfe396251ff7fd8367f62f",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-43018--in-the-scroll-event-en-844\\history-bottom.png"
+    },
+    {
+      "file": "after/en-844/history-middle.png",
+      "sha256": "68831481ee87ab9d88d91ea8365ef02a2fe6fa07f830aace0920ece172b7a77a",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-43018--in-the-scroll-event-en-844\\history-middle.png"
+    },
+    {
+      "file": "after/en-844/history-top.png",
+      "sha256": "3dce242a6accf1c4284af764eef4d2270596487232bd5cee67b3ca6941c5f0d9",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-43018--in-the-scroll-event-en-844\\history-top.png"
+    },
+    {
+      "file": "after/en-320/history-bottom.png",
+      "sha256": "526d4f8fcb3e515a680390232a9989b692aab53a296cd43660ffb2a926c85a59",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-4f5f0--in-the-scroll-event-en-320\\history-bottom.png"
+    },
+    {
+      "file": "after/en-320/history-middle.png",
+      "sha256": "93af1306b0c8594c2c6ebdcd33414acc6fbe8a71c7da3ac0bf339a517b801015",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-4f5f0--in-the-scroll-event-en-320\\history-middle.png"
+    },
+    {
+      "file": "after/en-320/history-top.png",
+      "sha256": "354754ed5be7ee0f16b12dcf2ee7e801213e8ee3621dd70e0af0b2b446bb9b4c",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-4f5f0--in-the-scroll-event-en-320\\history-top.png"
+    },
+    {
+      "file": "after/ar-1280/history-bottom.png",
+      "sha256": "690e76b51017874574727a8673d74910df87aa06d69f69da75deb9547fd4e2eb",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-8198e-in-the-scroll-event-ar-1280\\history-bottom.png"
+    },
+    {
+      "file": "after/ar-1280/history-middle.png",
+      "sha256": "d1fe1dbc4299b4ca7b8973485b5fe07fd9013d717c35e6377d5d4054643434ea",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-8198e-in-the-scroll-event-ar-1280\\history-middle.png"
+    },
+    {
+      "file": "after/ar-1280/history-top.png",
+      "sha256": "673350533836daad12bd42a98f81eab5c2ba6930842917ead8d151a70bf6eef7",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-8198e-in-the-scroll-event-ar-1280\\history-top.png"
+    },
+    {
+      "file": "after/ar-375/history-bottom.png",
+      "sha256": "ecc5385980796c0ca51d8637c056304bfe99d82e88771fedc25c338c92d7308a",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-a525c--in-the-scroll-event-ar-375\\history-bottom.png"
+    },
+    {
+      "file": "after/ar-375/history-middle.png",
+      "sha256": "213cdc4da55a5f43af00fa5d21b02b766a43acc8661a73ba3c3992b5b2afcefa",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-a525c--in-the-scroll-event-ar-375\\history-middle.png"
+    },
+    {
+      "file": "after/ar-375/history-top.png",
+      "sha256": "038179fe6b72ad59832188ad5d32924c213a8b25dbc3d570e0b78616436e5e43",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-a525c--in-the-scroll-event-ar-375\\history-top.png"
+    },
+    {
+      "file": "after/ar-844/history-bottom.png",
+      "sha256": "638f652aed02d2745d31434796f27f9ac9ab0e5902235659410a183925f0676c",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-ad660--in-the-scroll-event-ar-844\\history-bottom.png"
+    },
+    {
+      "file": "after/ar-844/history-middle.png",
+      "sha256": "366469f36aa25c9ed91ae5c6533cb10c0f7d8b4c12f9212a08f3d359b3c893b9",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-ad660--in-the-scroll-event-ar-844\\history-middle.png"
+    },
+    {
+      "file": "after/ar-844/history-top.png",
+      "sha256": "0dc3c7cfaadf26eb4fe342912123ec9440b876cd366aa9651eae1dbe23ef3d5b",
+      "source": "C:\\Users\\Admin\\Documents\\ChatGPT\\ALO OPS\\work\\layout-thread-fix\\final-results\\layout-conversation-uprigh-ad660--in-the-scroll-event-ar-844\\history-top.png"
+    },
+    {
+      "file": "source/src/app/conversation-view.tsx.txt",
+      "sha256": "ec055340cca157b5ff8e8e7357f8de475c7cfc69708fcd5cef5179f7f054630c",
+      "source": "C:\\Users\\Admin\\Desktop\\tarjimak\\src\\app\\conversation-view.tsx"
+    },
+    {
+      "file": "source/src/app/conversation.css.txt",
+      "sha256": "151b9f8db04b4c3509b9877a1b8210dd43e8360a6e1a50e72d234e581559814f",
+      "source": "C:\\Users\\Admin\\Desktop\\tarjimak\\src\\app\\conversation.css"
+    },
+    {
+      "file": "source/tests/layout-conversation.spec.ts.txt",
+      "sha256": "720aafd7a4358d3c3b0ef1cb860c2dab7910eec25af1825665a731ef42f05e51",
+      "source": "C:\\Users\\Admin\\Desktop\\tarjimak\\tests\\layout-conversation.spec.ts"
+    }
+  ]
+}

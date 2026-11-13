@@ -3,10 +3,14 @@ import {test,expect,type Page} from './browser-fixtures';
 import {installFixture,hold,ready} from './conversation-fixture';
 
 const remote=process.env.SELF_REVIEW;
-const directory=remote?`docs/qa/self-review/${remote}/actions`:'test-results/self-review-actions';
+const layoutReview=['before','after'].includes(process.env.LAYOUT_REVIEW??'')?process.env.LAYOUT_REVIEW:undefined;
+if(layoutReview&&process.env.SELF_REVIEW!==layoutReview)throw new Error('Use playwright.layout-review.config.ts for LAYOUT_REVIEW captures');
+const layouts=layoutReview?['upright','face-to-face'] as const:['face-to-face'] as const;
+for(const layout of layouts)test.describe(`hostile ${layout}`,()=>{
+const directory=layoutReview?`docs/qa/layout-review-${layoutReview}/actions/${layout}`:remote?`docs/qa/self-review/${remote}/actions`:'test-results/self-review-actions';
 test.setTimeout(90000);
 test.use({viewport:{width:375,height:812}});
-test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
+test.beforeEach(async({page})=>{await page.addInitScript(layout=>localStorage.setItem('alo.conversation-layout',layout),layout);});
 
 async function seed(page:Page,consent=true){
   await page.addInitScript(({consent})=>{
@@ -133,4 +137,6 @@ test('self review: reload and browser Back close transient dialogs and stop conv
     await open();await page.goBack();await expect(page).toHaveURL(/\/privacy$/);await expect(page.locator('main')).toBeVisible();
   }
   expect(fixture.requests).toBe(2);expect(blockedNetwork).toEqual([]);
+});
+
 });

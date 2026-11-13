@@ -4,6 +4,110 @@ import {installFixture,startEnglish,configureGemini,hold,ready} from './conversa
 const longEnglish='The station entrance is on the other side of the square. Walk past the pharmacy, turn left at the traffic lights, and wait beside the blue sign so I can meet you there.';
 const longArabic='مدخل المحطة في الجهة الأخرى من الساحة. امشِ بجانب الصيدلية، ثم انعطف يساراً عند إشارة المرور وانتظر بالقرب من اللوحة الزرقاء حتى أتمكن من مقابلتك هناك.';
 
+for(const layout of ['upright','face-to-face'] as const)for(const input of ['pointer','keyboard'] as const)test(`rapid ${input} releases survive the ready commit in ${layout}`,async({page,blockedNetwork},testInfo)=>{
+  await page.clock.install();const fixture=await installFixture(page);
+  await page.addInitScript(layout=>{localStorage.setItem('alo.conversation-layout',layout);localStorage.setItem('alo.locale','en');localStorage.setItem('alo.consent.v1','yes');localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'}));},layout);
+  await page.goto('/');await page.locator('.home-start').click();await ready(page);await page.locator('.speaker-a .hold-button').focus();
+  await page.evaluate(input=>{
+    const surface=document.querySelector<HTMLElement>('.conversation')!,button=document.querySelector<HTMLButtonElement>('.speaker-a .hold-button')!;
+    const state={presses:0,releases:0};Reflect.set(window,'__readyPresses',state);
+    const press=()=>{
+      const pointerId=++state.presses;
+      button.dispatchEvent(input==='pointer'?new PointerEvent('pointerdown',{bubbles:true,pointerId,pointerType:'touch',button:0}):new KeyboardEvent('keydown',{bubbles:true,key:' '}));
+      queueMicrotask(()=>{button.dispatchEvent(input==='pointer'?new PointerEvent('pointerup',{bubbles:true,pointerId,pointerType:'touch',button:0}):new KeyboardEvent('keyup',{bubbles:true,key:' '}));state.releases++;});
+    };
+    // Start the next gesture immediately when ready is committed, before any
+    // deferred passive effect. This exposes the race without timing sleeps.
+    const observer=new MutationObserver(()=>{if(surface.dataset.phase==='ready'){if(state.presses<10)press();else observer.disconnect();}});
+    observer.observe(surface,{attributes:true,attributeFilter:['data-phase']});press();
+  },input);
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__readyPresses').releases)).toBe(10);await ready(page);
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);
+  await page.screenshot({path:testInfo.outputPath(`rapid-${input}-${layout}.png`)});
+  await page.locator('.end-button').click();expect(blockedNetwork).toEqual([]);
+});
+
+for(const viewport of [{width:320,height:568},{width:844,height:390}])for(const language of ['ar','en'] as const)test(`rotated recovery clips resized caption lines before another animation frame ${language} ${viewport.width}`,async({page,blockedNetwork},testInfo)=>{
+  await page.setViewportSize(viewport);await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));
+  const fixture=await installFixture(page);await configureGemini(page,language==='en'?{a:'ar',b:'en'}:{a:'en',b:'ar'});
+  await page.locator('.home-start').click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();await ready(page);await page.clock.install();
+  await hold(page,page.locator('.speaker-a .hold-button'));await expect.poll(fixture.nonzeroCount).toBeGreaterThan(2);
+  await fixture.voice(false);await page.keyboard.up('Space');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
+  fixture.translate(language,language==='en'?'أين المدخل؟':'Where is the entrance?',language==='en'?'Where is the entrance? Our appointment is at 12:30 (12 minutes).':'أين المدخل؟ الموعد الساعة 12:30 (١٢ دقيقة).',language==='en'?'ar':'en',.3);await ready(page);
+  await page.clock.fastForward(600001);await expect(page.locator('.conversation')).toHaveAttribute('data-phase','paused');
+  await page.getByRole('button',{name:'Resume',exact:true}).click();await ready(page);
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+50));
+  await page.evaluate(()=>window.__aloFixtureAudio.microphones.at(-1)!.getAudioTracks()[0].dispatchEvent(new Event('mute')));
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','paused');
+  // The recovery copy changes the viewport. Inspect native hit ownership now,
+  // without advancing an animation frame that could conceal stale clipping.
+  const geometry=await page.locator('.speaker-b .captions').evaluate(element=>{
+    const text=element.querySelector<HTMLElement>('.caption-main')!,style=getComputedStyle(text),context=document.createElement('canvas').getContext('2d')!;
+    context.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const lines=new Map<number,boolean[]>();
+    for(const word of text.textContent!.matchAll(/\S+/gu)){
+      const range=document.createRange();range.setStart(text.firstChild!,word.index!);range.setEnd(text.firstChild!,word.index!+word[0].length);
+      const metrics=context.measureText(word[0]);
+      for(const rect of range.getClientRects()){
+        // The far half reverses physical Y. Test actual glyph ink rather than
+        // Arabic's taller font-metric box, which overlaps adjacent line boxes.
+        const baseline=rect.bottom-metrics.fontBoundingBoxAscent,top=baseline-metrics.actualBoundingBoxDescent,bottom=baseline+metrics.actualBoundingBoxAscent,x=(rect.left+rect.right)/2;
+        const samples=lines.get(rect.bottom)??[];samples.push(...[top+.5,(top+bottom)/2,bottom-.5].map(y=>document.elementFromPoint(x,y)===text));lines.set(rect.bottom,samples);
+      }
+    }
+    return {rotation:getComputedStyle(element.closest('.speaker')!).transform,lines:[...lines.values()].map(samples=>({painted:samples.some(Boolean),complete:samples.every(Boolean)}))};
+  });
+  await page.screenshot({path:testInfo.outputPath(`recovery-${language}-${viewport.width}.png`)});
+  await testInfo.attach('recovery-line-geometry',{body:JSON.stringify(geometry),contentType:'application/json'});
+  expect(geometry.rotation).toBe('matrix(-1, 0, 0, -1, 0, 0)');
+  expect(geometry.lines.some(line=>line.complete&&line.painted)).toBe(true);
+  expect(geometry.lines.filter(line=>!line.complete&&line.painted)).toEqual([]);expect(blockedNetwork).toEqual([]);
+});
+
+for(const viewport of [{width:320,height:568},{width:375,height:812},{width:844,height:390},{width:1280,height:800}])for(const locale of ['ar','en'] as const)test(`upright history paints complete lines in the scroll event ${locale} ${viewport.width}`,async({page,blockedNetwork},testInfo)=>{
+  await page.setViewportSize(viewport);await page.emulateMedia({reducedMotion:'reduce'});
+  // The full matrix advances and resumes the clock before visiting history.
+  // Native scroll must not wait for the next synthetic animation-frame tick.
+  await page.clock.install();await page.clock.fastForward(673002);await page.clock.setSystemTime(Date.now());await page.clock.resume();
+  await page.addInitScript(locale=>{
+    localStorage.setItem('alo.locale',locale);localStorage.setItem('alo.consent.v1','yes');
+    localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'}));
+  },locale);
+  const fixture=await installFixture(page);await page.goto('/');await page.locator('.home-start').click();await ready(page);
+  for(const [side,source,target] of [['a',longArabic,longEnglish],['b',longEnglish,longArabic],['a','أين المدخل؟',Array(32).fill(longEnglish).join(' ')]] as const){
+    const before=fixture.nonzeroCount();await hold(page,page.getByTestId(`speaker-${side}`).locator('button'));await expect.poll(fixture.nonzeroCount).toBeGreaterThan(before+2);
+    await fixture.voice(false);await page.keyboard.up('Space');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
+    fixture.translate(side==='a'?'en':'ar',source,target,side==='a'?'ar':'en',.3);await ready(page);
+    await expect(page.locator('.listener-view')).toBeVisible();await page.locator('.listener-text-box').focus();await page.keyboard.press('Escape');await expect(page.locator('.listener-view')).toHaveCount(0);
+  }
+  // A short source must not stretch to its adjacent long translation's grid
+  // height, which would leave a colored rule through otherwise empty space.
+  const shortSource=await page.getByTestId('source-a').evaluate(element=>({height:(element as HTMLElement).offsetHeight,line:parseFloat(getComputedStyle(element).lineHeight)}));
+  expect(shortSource.height).toBeLessThanOrEqual(shortSource.line+1);
+  const observations=[];
+  for(const position of ['top','middle','bottom','top'] as const){
+    const observation=await page.locator('.conversation-thread').evaluate((element,position)=>new Promise<{position:string;paragraphs:{hidden:boolean;clip:string;top:number;bottom:number;line:number;clipTop:number}[]}>(resolve=>{
+      // Registered after the app's listener: capture this event's result before
+      // any later RAF can conceal a stale-clip failure from the assertion.
+      element.addEventListener('scroll',()=>resolve({position,paragraphs:Array.from(element.querySelectorAll<HTMLElement>('.caption-main,.caption-source')).map(text=>{
+        const style=getComputedStyle(text),line=parseFloat(style.lineHeight),top=text.offsetTop-element.scrollTop,height=text.offsetHeight;
+        const start=Math.max(0,Math.ceil(-top/line)*line),end=Math.min(height,Math.floor((element.clientHeight-top+.5)/line)*line);
+        const inset=style.clipPath.replace(/^inset\(|\)$/g,'').split(/\s+/).map(parseFloat),clipTop=inset[0],clipBottom=inset[2]??inset[0];
+        return{hidden:end<=start,clip:style.clipPath,top:top+clipTop,bottom:top+height-clipBottom-element.clientHeight,line,clipTop};
+      })}),{once:true});
+      const max=element.scrollHeight-element.clientHeight;element.scrollTop=position==='top'?0:position==='middle'?max/2:max;
+    }),position);
+    observations.push(observation);expect(observation.paragraphs.some(paragraph=>!paragraph.hidden)).toBe(true);
+    for(const paragraph of observation.paragraphs){
+      if(paragraph.hidden)expect(paragraph.clip).toBe('inset(50%)');
+      else{expect(paragraph.top).toBeGreaterThanOrEqual(-.5);expect(paragraph.bottom).toBeLessThanOrEqual(.6);expect(Math.abs(paragraph.clipTop/paragraph.line-Math.round(paragraph.clipTop/paragraph.line))).toBeLessThan(.03);}
+    }
+    await page.screenshot({path:testInfo.outputPath(`history-${position}.png`),animations:'disabled'});
+  }
+  await testInfo.attach('history-scroll-geometry',{body:JSON.stringify(observations),contentType:'application/json'});expect(blockedNetwork).toEqual([]);
+});
+
 for(const layout of ['upright','face-to-face'] as const)test(`Hold interrupts playback in ${layout} and renews only a reused direction`,async({page,blockedNetwork})=>{
   await page.addInitScript(layout=>{
     localStorage.setItem('alo.conversation-layout',layout);

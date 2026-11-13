@@ -18,14 +18,20 @@ function measureCaptionOverflow(scroll:HTMLElement){
   // scroll position after the temporary smaller layout, including at the end.
   const position=scroll.scrollTop;
   scroll.dataset.overflow='false';
-  scroll.dataset.overflow=String(scroll.scrollHeight>scroll.clientHeight+1);
+  const captions=scroll.classList.contains('captions')?Array.from(scroll.querySelectorAll<HTMLElement>(':scope > .caption-main,:scope > .caption-source')):[];
+  // Arabic font ink can extend scrollHeight beyond fitting line boxes. Only
+  // the facing caption paragraphs use their local layout extent here.
+  const height=captions.length?Math.max(...captions.map(text=>text.offsetTop+text.offsetHeight)):scroll.scrollHeight;
+  scroll.dataset.overflow=String(height>scroll.clientHeight+1);
   scroll.scrollTop=position;
 }
 function clipCaptions(scroll:HTMLElement){
   scroll.querySelectorAll<HTMLElement>('.caption-main,.caption-source').forEach(text=>{
     const top=text.offsetTop-scroll.scrollTop,height=text.offsetHeight,line=parseFloat(getComputedStyle(text).lineHeight);
     const start=Math.max(0,Math.ceil(-top/line)*line),end=Math.min(height,Math.floor((scroll.clientHeight-top+.5)/line)*line);
-    text.style.clipPath=`inset(${Math.min(height,start)}px 0 ${Math.max(0,height-Math.max(start,end))}px 0)`;
+    // A paragraph with no complete visible line must also hide its side rule.
+    // A nearly empty inset can leave a fractional border strip at an edge.
+    text.style.clipPath=end<=start?'inset(50%)':`inset(${start}px 0 ${Math.max(0,height-end)}px 0)`;
   });
 }
 function rotation(element:HTMLElement){
@@ -83,16 +89,32 @@ function ListenerTranslation({text,language,onDismiss}:{text:string;language:typ
   useLayoutEffect(()=>{
     const fit=()=>{
       if(!box.current||!words.current)return;
+      const position=box.current.scrollTop;
       box.current.dataset.overflow='false';
+      // Fit whole words first. Emergency breaks are only for a token that
+      // cannot fit even at the readable floor, not a way to enlarge prose.
+      words.current.style.overflowWrap='normal';
       let low=24,high=parseFloat(getComputedStyle(box.current).getPropertyValue('--text-show'))||96;
       while(high-low>1){const size=Math.floor((low+high)/2);words.current.style.fontSize=`${size}px`;if(words.current.scrollHeight<=box.current.clientHeight&&words.current.scrollWidth<=box.current.clientWidth)low=size;else high=size;}
-      words.current.style.fontSize=`${low}px`;box.current.dataset.overflow=String(words.current.scrollHeight>box.current.clientHeight);
+      words.current.style.fontSize=`${low}px`;
+      if(words.current.scrollWidth>box.current.clientWidth)words.current.style.overflowWrap='anywhere';
+      box.current.dataset.overflow=String(words.current.scrollHeight>box.current.clientHeight);
+      box.current.scrollTop=position;
+      clipCaptions(box.current);
     };
     fit();const observer=new ResizeObserver(fit);if(box.current)observer.observe(box.current);
     void document.fonts.ready.then(fit);return()=>observer.disconnect();
   },[text]);
   return <div className="listener-view" lang={language.code} dir={language.rtl?'rtl':'ltr'} onClick={()=>{if(window.getSelection()?.isCollapsed!==false)onDismiss();}} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onDismiss();}}}>
-    <div className="listener-text-box caption-scroll" ref={box} tabIndex={0} role="region" aria-label={language.native} aria-live="polite" aria-keyshortcuts="Escape"><p className="caption-main" ref={words} data-testid="listener-translation">{text}</p></div>
+    <div className="listener-text-box caption-scroll" ref={box} tabIndex={0} role="region" aria-label={language.native} aria-live="polite" aria-keyshortcuts="Escape" onKeyDown={event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey||(event.shiftKey&&event.key!==' ')||window.getSelection()?.isCollapsed===false)return;
+      const reading=event.currentTarget,line=parseFloat(getComputedStyle(words.current!).lineHeight),page=Math.max(line,Math.floor(reading.clientHeight/line)*line);
+      const change=event.key==='ArrowDown'?line:event.key==='ArrowUp'?-line:event.key==='PageDown'?page:event.key==='PageUp'?-page:event.key===' '?page*(event.shiftKey?-1:1):event.key==='Home'?-reading.scrollHeight:event.key==='End'?reading.scrollHeight:null;
+      if(change===null)return;
+      // Keep focused keyboard paging and clipping in one paint. The browser's
+      // smooth PageDown can otherwise keep scrolling after a new position is set.
+      event.preventDefault();event.stopPropagation();reading.scrollTop+=change;clipCaptions(reading);
+    }}><p className="caption-main" ref={words} data-testid="listener-translation">{text}</p></div>
   </div>;
 }
 function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: Pick<Props,'snapshot'|'settings'|'controller'|'layout'> & {side:Side;meter:RefObject<HTMLSpanElement|null>;onPress:()=>void}) {
@@ -130,7 +152,9 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
     const bounds=heldBounds.current??event.currentTarget.getBoundingClientRect();
     if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)endPointer(event);
   };
-  useEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;heldBounds.current=null;}},[listening]);
+  // Clear the previous gesture during commit, before another press can arrive.
+  // A deferred ready-state effect could otherwise erase that new press's owner.
+  useLayoutEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;heldBounds.current=null;}},[listening]);
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} data-waiting={waiting} data-translated={!!(snapshot.captions.a.translation||snapshot.captions.b.translation)} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
     <span className="voice-field" aria-hidden="true"/>
     <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role={singleAuto?undefined:'status'} aria-hidden={singleAuto||undefined} aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
@@ -188,15 +212,17 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     // Clip at full line-box boundaries, not at arbitrary scroll pixels. Text
     // stays real/selectable; scrolling reveals the next complete line.
     const scrollers=Array.from(root.querySelectorAll<HTMLElement>('.caption-scroll'));
-    let frame=0,measure=true;
     // Local coordinates stay correct through the far half's rotation and FLIP.
-    const paint=()=>{if(measure){scrollers.forEach(measureCaptionOverflow);measure=false;}scrollers.forEach(clipCaptions);};
-    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(paint);};
-    const resize=()=>{measure=true;schedule();};
-    const observer=new ResizeObserver(resize);scrollers.forEach(scroll=>{scroll.addEventListener('scroll',schedule,{passive:true});observer.observe(scroll);});
-    schedule();void document.fonts.ready.then(resize);
-    return()=>{cancelAnimationFrame(frame);observer.disconnect();scrollers.forEach(scroll=>scroll.removeEventListener('scroll',schedule));};
-  },[layout,snapshot.captions,snapshot.history,showListener]);
+    const paint=()=>{scrollers.forEach(measureCaptionOverflow);scrollers.forEach(clipCaptions);};
+    // Scroll events already run before paint. Deferring them another frame
+    // briefly applies the previous viewport's clipping to the new text range.
+    const clip=()=>scrollers.forEach(clipCaptions);
+    // ResizeObserver also runs before paint; another RAF would leave the old
+    // clipping on a newly shortened recovery viewport for an entire frame.
+    const observer=new ResizeObserver(paint);scrollers.forEach(scroll=>{scroll.addEventListener('scroll',clip,{passive:true});observer.observe(scroll);});
+    paint();void document.fonts.ready.then(paint);
+    return()=>{observer.disconnect();scrollers.forEach(scroll=>scroll.removeEventListener('scroll',clip));};
+  },[layout,snapshot.captions,snapshot.history,showListener,phase,snapshot.error,snapshot.fallback]);
   function switchLayout(){
     const root=surface.current;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -297,7 +323,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const namedAction=recovery&&phase!=='paused';
   const primaryAction=phase==='paused'?onResume:()=>controller.pause();
   const primaryLabel=phase==='paused'?labels.resume:labels.pause;
-  return <main ref={surface} className="conversation" data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
+  return <main ref={surface} className="conversation" data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-inline-notice={!!messageCode&&!namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
     <span className="voice-transfer" aria-hidden="true"/>
     {layout==='upright'&&<div ref={thread} className="conversation-thread caption-scroll" tabIndex={0} role="log" inert={showListener} aria-hidden={showListener||undefined} aria-label={ar?'المحادثة':'Conversation'} onScroll={event=>{const node=event.currentTarget;nearBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<48;}}>
       <div className="exchange-history">{snapshot.history.map(exchange=><ExchangeText key={exchange.id} {...exchange} settings={settings}/>)}</div>

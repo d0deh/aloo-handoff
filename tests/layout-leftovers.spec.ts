@@ -33,6 +33,42 @@ async function completeCaptions(page:Page){
   }
 }
 
+for(const layout of ['upright','face-to-face'] as const)for(const mode of ['hold','auto'] as const)for(const viewport of [{width:320,height:568},{width:844,height:390}]){
+  test(`nonblocking notice leaves captions readable ${layout} ${mode} ${viewport.width}`,async({page,blockedNetwork})=>{
+    await page.setViewportSize(viewport);const fixture=await prepare(page,'ar','dark',layout,mode);
+    await page.locator('.home-start').click();
+    const phase=(value:string)=>expect(page.locator('.conversation')).toHaveAttribute('data-phase',value);
+    await phase('ready');await page.clock.install();
+    if(mode==='hold')await hold(page,page.getByTestId('speaker-a').locator('.hold-button'));else await fixture.voice(true);
+    await expect.poll(fixture.nonzeroCount).toBeGreaterThan(2);
+    fixture.source('en','أين المدخل؟','ar');await expect(page.getByTestId('source-a')).toHaveText('أين المدخل؟');
+    await page.clock.fastForward(60001);await fixture.voice(false);if(mode==='hold')await page.keyboard.up('Space');
+    await phase('translating');await expect(page.locator('.recovery-sheet')).toBeVisible();
+    const inspect=async(state:string)=>{
+      await page.clock.runFor(48);
+      const intersections=await page.evaluate(()=>{
+        const notice=document.querySelector('.recovery-sheet')!.getBoundingClientRect();
+        return Array.from(document.querySelectorAll<HTMLElement>('.caption-scroll,.listener-overlay')).filter(node=>getComputedStyle(node).visibility!=='hidden'&&!node.hasAttribute('inert')).filter(node=>{
+          const rect=node.getBoundingClientRect();return Math.min(rect.right,notice.right)-Math.max(rect.left,notice.left)>1&&Math.min(rect.bottom,notice.bottom)-Math.max(rect.top,notice.top)>1;
+        }).map(node=>node.className);
+      });
+      expect(intersections).toEqual([]);await completeCaptions(page);
+      if(layout==='upright'&&mode==='auto'){
+        const talk=(await page.locator('.speaker-a').boundingBox())!,bar=(await page.locator('.conversation-center').boundingBox())!;
+        expect(Math.abs(talk.width-bar.width)).toBeLessThan(1);
+      }
+      await page.screenshot({path:`test-results/layout-notices/${layout}-${mode}-${viewport.width}-${state}.png`,animations:'disabled'});
+    };
+    await inspect('limit');
+    if(mode==='hold'){
+      await page.clock.fastForward(13000);await phase('ready');await expect(page.locator('.recovery-sheet')).toContainText('No translated audio');await inspect('empty');
+    }else{
+      fixture.translate('en','','The entrance is on the left.','ar',8);await phase('speaking');await inspect('playing');
+    }
+    await page.locator('.end-button').click();await expect(page.locator('.home-start')).toBeVisible();expect(blockedNetwork).toEqual([]);
+  });
+}
+
 for(const locale of ['ar','en'] as const)for(const theme of ['dark','light'] as const){
   for(const layout of ['upright','face-to-face'] as const)for(const viewport of layout==='face-to-face'&&theme==='light'?[{width:320,height:568},{width:844,height:390},{width:1280,height:800}]:[{width:320,height:568}])test(`paused Auto short caption ${layout} ${locale} ${theme} ${viewport.width}`,async({page,blockedNetwork})=>{
     await page.setViewportSize(viewport);const fixture=await prepare(page,locale,theme,layout);

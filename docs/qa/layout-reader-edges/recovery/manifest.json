@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "scope": "local fixture development; no provider calls; not final deployed or real-phone acceptance",
+  "runtimeChanges": [
+    "Synchronous local-coordinate clipping after recovery layout/ResizeObserver changes",
+    "Immediate focused keyboard page/line navigation and clipping, preserving native modifier/selection/wheel/touch behavior",
+    "Clip after reader fitting and preserve its scroll position",
+    "Visually hide the inert aria-hidden history under the reader"
+  ],
+  "checks": [
+    {
+      "name": "rotated recovery red, frozen animation clock, actual glyph-ink hit testing",
+      "passed": 1,
+      "failed": 3,
+      "rawLogSaved": false
+    },
+    {
+      "name": "focused conversation regression suite",
+      "passed": 17,
+      "failed": 0,
+      "durationSecondsApprox": 78,
+      "rawLogSaved": false,
+      "command": "npx playwright test --config 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-modal-fix/playwright.dev.config.mjs' tests/layout-conversation.spec.ts --grep 'rotated recovery|upright history paints|rotated far-half|oversized listener' --output 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-clipping-final/focused-green'"
+    },
+    {
+      "name": "final recovery after selection-key guard",
+      "passed": 4,
+      "failed": 0,
+      "durationSecondsApprox": 13.4,
+      "rawLogSaved": false,
+      "command": "npx playwright test --config 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-modal-fix/playwright.dev.config.mjs' tests/layout-conversation.spec.ts --grep 'rotated recovery' --output 'C:/Users/Admin/Documents/ChatGPT/ALO OPS/work/layout-clipping-final/final-recovery'"
+    },
+    {
+      "name": "two repeated observational geometry probes",
+      "passed": 2,
+      "failed": 0,
+      "note": "observations, not standalone visual assertions"
+    },
+    {
+      "name": "scoped ESLint and git diff --check",
+      "passed": true
+    },
+    {
+      "name": "Impeccable source layout detector",
+      "findings": [],
+      "telemetry": false,
+      "processCache": ".impeccable/runtime",
+      "command": "impeccable.cmd detect --json --scope layout src/app/conversation-view.tsx src/app/conversation.css"
+    }
+  ],
+  "captureProvenance": {
+    "before": "Original local pre-repair PNG/geometry files; exact two runtime source snapshots preserved.",
+    "after-diagnostic": "Repeated local probes after the clipping batch but before the final modifier/active-selection key guard. No separate exact source snapshot was captured for this intermediate stage; do not attribute the final source hashes to it.",
+    "final-recovery": "Four new PNGs from the final recovery rerun after the selection-key guard; exact final runtime and recovery-test snapshots verified against current frozen files.",
+    "timeFields": "Source file mtimes are filesystem observations, not per-image capture-time receipts."
+  },
+  "visualReview": {
+    "reviewer": "fix_rate",
+    "completed": true,
+    "files": [
+      "before/no-signal-before-frame.png",
+      "before/no-signal-after-frame.png",
+      "before/reader-page-reset.png",
+      "before/reader-arbitrary-offset.png",
+      "after-diagnostic/no-signal-before-frame.png",
+      "after-diagnostic/no-signal-after-frame.png",
+      "after-diagnostic/reader-page-reset.png",
+      "after-diagnostic/reader-arbitrary-offset.png",
+      "final/recovery-en-844.png",
+      "final/recovery-en-320.png",
+      "final/recovery-ar-844.png",
+      "final/recovery-ar-320.png"
+    ],
+    "observations": "Before PageDown-reset and no-signal-before-frame show real sliced text. Ticked pre-repair no-signal and arbitrary-offset controls illustrate timing dependence, not additional failures. The four final recovery originals and repeated post-batch diagnostics show complete visible lines with no observed overlap. Native dev indicators remain visible in some images."
+  },
+  "sourceSnapshots": {
+    "before": [
+      {
+        "archive": "source/before/src_app_conversation-view.tsx.txt",
+        "sha256": "ec055340cca157b5ff8e8e7357f8de475c7cfc69708fcd5cef5179f7f054630c",
+        "source": "src/app/conversation-view.tsx"
+      },
+      {
+        "archive": "source/before/src_app_conversation.css.txt",
+        "sha256": "151b9f8db04b4c3509b9877a1b8210dd43e8360a6e1a50e72d234e581559814f",
+        "source": "src/app/conversation.css"
+      }
+    ],
+    "final": [
+      {
+        "source": "src/app/conversation-view.tsx",
+        "archive": "source/final/final_src_app_conversation-view.tsx.txt",
+        "sha256": "f79fa3456bbe640edd100baf7890dccd4d80fc03d3718c6cdb7ec4f183c187fb"
+      },
+      {
+        "source": "src/app/conversation.css",
+        "archive": "source/final/final_src_app_conversation.css.txt",
+        "sha256": "6ca6b865ca938a153febb44e14428c5128e514b2152c654d19fb003875a02243"
+      },
+      {
+        "source": "tests/layout-conversation.spec.ts",
+        "archive": "source/final/final_tests_layout-conversation.spec.ts.txt",
+        "sha256": "821828b91c486793317bb53e12256c787a29cbe82343d05ff273187c57787910"
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "before/no-signal-before-frame.png",
+      "sha256": "0553fb0a80e88b51b363fbeec9020e8bd4f3a39947ea4073d77967721779c404",
+      "bytes": 35841,
+      "scratchSource": "before-no-signal.png",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:30:51.211414+00:00"
+    },
+    {
+      "path": "before/no-signal-after-frame.png",
+      "sha256": "fe037022571f9e9e05824e9215abfc6d77cdfec7dc82e53b198ce0dc941f2bbe",
+      "bytes": 33633,
+      "scratchSource": "ticked-no-signal.png",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:30:51.244509+00:00"
+    },
+    {
+      "path": "before/reader-page-reset.png",
+      "sha256": "bc03325080f95a24375c2307e3db338c6f84758e2c883ad9b1a4c88cebd72313",
+      "bytes": 57231,
+      "scratchSource": "reader-before.png",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:32:56.330122+00:00"
+    },
+    {
+      "path": "before/reader-arbitrary-offset.png",
+      "sha256": "752df6ffbe5f4946bcb1870a8dc73f6b3a39896cae77c3619ec89a1daf5e4028",
+      "bytes": 57122,
+      "scratchSource": "reader-arbitrary.png",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:32:56.360670+00:00"
+    },
+    {
+      "path": "before/no-signal-geometry.json",
+      "sha256": "4ff2f4f27731054cbe8dd528f0a77c6fbb0529c4e9a63debad6362bf21320e86",
+      "bytes": 3246,
+      "scratchSource": "face-before.json",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:30:51.244509+00:00"
+    },
+    {
+      "path": "before/reader-timing-geometry.json",
+      "sha256": "6703c962a0975e10e9e43a89e321aa8ac033531c69ce5d67981005d1eeac6af5",
+      "bytes": 8303,
+      "scratchSource": "reader-before.json",
+      "stage": "before",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:32:56.365180+00:00"
+    },
+    {
+      "path": "after-diagnostic/no-signal-before-frame.png",
+      "sha256": "fe037022571f9e9e05824e9215abfc6d77cdfec7dc82e53b198ce0dc941f2bbe",
+      "bytes": 33633,
+      "scratchSource": "after/before-no-signal.png",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:26.113309+00:00"
+    },
+    {
+      "path": "after-diagnostic/no-signal-after-frame.png",
+      "sha256": "fe037022571f9e9e05824e9215abfc6d77cdfec7dc82e53b198ce0dc941f2bbe",
+      "bytes": 33633,
+      "scratchSource": "after/ticked-no-signal.png",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:26.145284+00:00"
+    },
+    {
+      "path": "after-diagnostic/reader-page-reset.png",
+      "sha256": "320bf3da876818d545d84afb459d082cee31b52d7df37a3e47588e4fd8cf85f8",
+      "bytes": 59490,
+      "scratchSource": "after/reader-before.png",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:22.920169+00:00"
+    },
+    {
+      "path": "after-diagnostic/reader-arbitrary-offset.png",
+      "sha256": "752df6ffbe5f4946bcb1870a8dc73f6b3a39896cae77c3619ec89a1daf5e4028",
+      "bytes": 57122,
+      "scratchSource": "after/reader-arbitrary.png",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:22.952693+00:00"
+    },
+    {
+      "path": "after-diagnostic/no-signal-geometry.json",
+      "sha256": "c0e9a90da6a7be6b9ca3a35411c3e3f5c337b2f333d7114e8727d053f412c485",
+      "bytes": 3246,
+      "scratchSource": "after/face-before.json",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:26.146286+00:00"
+    },
+    {
+      "path": "after-diagnostic/reader-timing-geometry.json",
+      "sha256": "59a311988dd875dbc3f84f2a20a018db23be9e6fea730061e39b0a2198014cdd",
+      "bytes": 8309,
+      "scratchSource": "after/reader-before.json",
+      "stage": "after-diagnostic",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:37:22.958214+00:00"
+    },
+    {
+      "path": "final/recovery-en-844.png",
+      "sha256": "0f4360b8789c96003f82caeb802ca26ed692c9593a043360d4bcd56d56f875a7",
+      "bytes": 34581,
+      "scratchSource": "final-recovery/layout-conversation-rotate-260f9-ther-animation-frame-en-844/recovery-en-844.png",
+      "stage": "final-recovery",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:39:22.027526+00:00"
+    },
+    {
+      "path": "final/recovery-en-320.png",
+      "sha256": "08d50e3282a31f2e8959b68612c3bc110643e53fe99d37e7d8dcbb0cacc8823b",
+      "bytes": 29979,
+      "scratchSource": "final-recovery/layout-conversation-rotate-80bfd-ther-animation-frame-en-320/recovery-en-320.png",
+      "stage": "final-recovery",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:39:15.726343+00:00"
+    },
+    {
+      "path": "final/recovery-ar-844.png",
+      "sha256": "c7b1ca1630868729384455605bafbc6cd09ceb097485ba80cfa3130393de1077",
+      "bytes": 41727,
+      "scratchSource": "final-recovery/layout-conversation-rotate-902c5-ther-animation-frame-ar-844/recovery-ar-844.png",
+      "stage": "final-recovery",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:39:18.878131+00:00"
+    },
+    {
+      "path": "final/recovery-ar-320.png",
+      "sha256": "ad2b8de3fbae8ea77c22d50c25ccb6c519a5334d7be06ac67464d8b8b9154715",
+      "bytes": 33339,
+      "scratchSource": "final-recovery/layout-conversation-rotate-ed9fe-ther-animation-frame-ar-320/recovery-ar-320.png",
+      "stage": "final-recovery",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:39:12.526655+00:00"
+    },
+    {
+      "path": "source/before/src_app_conversation-view.tsx.txt",
+      "sha256": "ec055340cca157b5ff8e8e7357f8de475c7cfc69708fcd5cef5179f7f054630c",
+      "bytes": 33651,
+      "scratchSource": "src_app_conversation-view.tsx.txt",
+      "stage": "before-source",
+      "observedSourceFileMtimeUtc": "2026-11-13T17:53:38.190177+00:00"
+    },
+    {
+      "path": "source/before/src_app_conversation.css.txt",
+      "sha256": "151b9f8db04b4c3509b9877a1b8210dd43e8360a6e1a50e72d234e581559814f",
+      "bytes": 19412,
+      "scratchSource": "src_app_conversation.css.txt",
+      "stage": "before-source",
+      "observedSourceFileMtimeUtc": "2026-11-13T17:56:31.788250+00:00"
+    },
+    {
+      "path": "source/final/final_src_app_conversation-view.tsx.txt",
+      "sha256": "f79fa3456bbe640edd100baf7890dccd4d80fc03d3718c6cdb7ec4f183c187fb",
+      "bytes": 34629,
+      "scratchSource": "final_src_app_conversation-view.tsx.txt",
+      "stage": "final-source",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:38:01.569358+00:00"
+    },
+    {
+      "path": "source/final/final_src_app_conversation.css.txt",
+      "sha256": "6ca6b865ca938a153febb44e14428c5128e514b2152c654d19fb003875a02243",
+      "bytes": 19475,
+      "scratchSource": "final_src_app_conversation.css.txt",
+      "stage": "final-source",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:36:23.122425+00:00"
+    },
+    {
+      "path": "source/final/final_tests_layout-conversation.spec.ts.txt",
+      "sha256": "821828b91c486793317bb53e12256c787a29cbe82343d05ff273187c57787910",
+      "bytes": 40828,
+      "scratchSource": "final_tests_layout-conversation.spec.ts.txt",
+      "stage": "final-source",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:35:03.096721+00:00"
+    },
+    {
+      "path": "detector.json",
+      "sha256": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+      "bytes": 4,
+      "scratchSource": "detector.json",
+      "stage": "source-detector",
+      "observedSourceFileMtimeUtc": "2026-11-13T18:38:02.421138+00:00"
+    }
+  ]
+}

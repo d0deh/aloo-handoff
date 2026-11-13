@@ -1,0 +1,19 @@
+{
+  "command": "npx vitest run tests/browser-fixtures.test.ts",
+  "result": "3 passed",
+  "duration_ms": 211,
+  "reported_local_time": "2026-11-13 18:53:31 Asia/Riyadh",
+  "evidence": "Observed tool result reported by agent root/fix_rate; no standalone unit log was saved.",
+  "tests": [
+    "limits the native connection-reset retry to already-allowed public GET/HEAD reads",
+    "never fetches or retries API, mutating, foreign-origin or provider requests",
+    "keeps redirects blocked and does not add an HTTP-error retry loop"
+  ],
+  "additional_checks": [
+    "scoped ESLint passed",
+    "git diff --check passed"
+  ],
+  "guard_sha256": "c5540eddadbe1c714a3aaea047673c77131ed1fc5fcb390c725506c5de3bfccb",
+  "test_sha256": "766248746e9f92705cd4b60fff924c002e39a539732e68f89d282974d927d0b6",
+  "scope": "Native Playwright maxRetries: 1 only in the existing allowlisted same-origin non-API public GET/HEAD path; maxRedirects: 0 retained. Installed code retries ECONNRESET once after 250 ms; no HTTP-status retry."
+}

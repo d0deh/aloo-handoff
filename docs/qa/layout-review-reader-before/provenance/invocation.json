@@ -1,0 +1,67 @@
+{
+  "runId": "layout-review-after-20261113T181102Z",
+  "phase": "after",
+  "head": "98bac3ae74e4c7d93603b526e924eb7309a2951b",
+  "orchestratorSha256": "4080f422d8c03da9f7334f0bf6c32372e5d0cc2264054de4f65311f8b221794d",
+  "origin": "https://alo-next.d0deh7.workers.dev",
+  "workerVersion": "0e66dcd2-6682-4319-a313-aac8f4c65a50",
+  "providerTraffic": false,
+  "captureStart": "2026-11-13T18:11:02.344862+00:00",
+  "status": "complete",
+  "commands": [
+    {
+      "part": "base",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-base"
+      ],
+      "startedAt": "2026-11-13T18:11:02.345859+00:00",
+      "exitCode": 0,
+      "durationSeconds": 366.516,
+      "endedAt": "2026-11-13T18:17:08.859281+00:00"
+    },
+    {
+      "part": "auto",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-auto"
+      ],
+      "startedAt": "2026-11-13T18:17:08.859781+00:00",
+      "exitCode": 0,
+      "durationSeconds": 278.797,
+      "endedAt": "2026-11-13T18:21:47.669686+00:00"
+    },
+    {
+      "part": "journeys",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/self-review-actions.spec.ts",
+        "tests/layout-interruptions.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-journeys"
+      ],
+      "startedAt": "2026-11-13T18:21:47.670187+00:00",
+      "exitCode": 0,
+      "durationSeconds": 65.015,
+      "endedAt": "2026-11-13T18:22:52.682117+00:00"
+    }
+  ],
+  "captureEnd": "2026-11-13T18:22:52.692149+00:00",
+  "runtimeSourceUnchanged": true
+}

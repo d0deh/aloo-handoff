@@ -57,8 +57,22 @@ export async function runConversationMatrix(harness:MatrixHarness):Promise<void>
   await fixture.voice(false);await page.keyboard.up('Space');await phase('translating');
   fixture.translate(pair.a,'',fixtureText[pair.a]!.repeat(18),pair.b,1);
   await expect(page.getByTestId('translation-a')).toBeVisible();await phase('ready');
-  const caption=page.getByTestId('translation-a');
-  expect(await caption.evaluate(element=>element.parentElement!.scrollHeight>element.parentElement!.clientHeight)).toBe(true);
+  const caption=options.layout==='upright'?page.locator('.listener-text-box'):page.getByTestId('translation-a').locator('..');
+  if(options.layout==='upright'){
+    await expect(page.getByTestId('listener-translation')).toHaveText(fixtureText[pair.a]!.repeat(18));
+    await expect(caption).toHaveAttribute('role','region');await expect(caption).toHaveAttribute('tabindex','0');
+    const fitted=await caption.evaluate(element=>{
+      const text=element.querySelector('p')!,box=element.getBoundingClientRect(),bounds=text.getBoundingClientRect();
+      return {fontSize:parseFloat(getComputedStyle(text).fontSize),scrolls:element.scrollHeight>element.clientHeight,overflow:getComputedStyle(element).overflowY,
+        contained:bounds.top>=box.top-.5&&bounds.bottom<=box.bottom+.5&&bounds.left>=box.left-.5&&bounds.right<=box.right+.5};
+    });
+    expect(fitted.fontSize).toBeGreaterThanOrEqual(24);
+    if(fitted.scrolls){
+      expect(fitted.overflow).toBe('auto');await caption.focus();await expect(caption).toBeFocused();
+      await page.keyboard.press('PageDown');await expect.poll(()=>caption.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+      await caption.evaluate(element=>{element.scrollTop=0;});
+    }else expect(fitted.contained,'fitted listener text remains wholly inside its reading area').toBe(true);
+  }else expect(await caption.evaluate(element=>element.scrollHeight>element.clientHeight)).toBe(true);
   await shot('long-captions');
 
   // Browser timers run normally except bounded skips for existing 60 s/3 min

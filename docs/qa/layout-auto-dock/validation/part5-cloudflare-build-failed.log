@@ -1,0 +1,88 @@
+
+> alo@0.1.0 build:cloudflare
+> npm run assets && node scripts/cloudflare-build.mjs build --target alo-next
+
+
+> alo@0.1.0 assets
+> node scripts/build-icons.mjs && node scripts/build-offline.mjs
+
+
+┌─────────────────────────────┐
+│ OpenNext — Cloudflare build │
+└─────────────────────────────┘
+
+WARN OpenNext is not fully compatible with Windows.
+WARN For optimal performance, it is recommended to use Windows Subsystem for Linux (WSL).
+WARN While OpenNext may function on Windows, it could encounter unpredictable failures during runtime.
+App directory: C:\Users\Admin\Desktop\tarjimak
+Next.js version : 16.4.6
+@opennextjs/cloudflare version: 1.20.17
+@opennextjs/aws version: 4.1.16
+workerd compatibility_date: 2026-11-12
+
+┌─────────────────────────────────┐
+│ OpenNext — Building Next.js app │
+└─────────────────────────────────┘
+
+
+> alo@0.1.0 prebuild
+> npm run assets
+
+
+> alo@0.1.0 assets
+> node scripts/build-icons.mjs && node scripts/build-offline.mjs
+
+
+> alo@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.ts took 34ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1634ms
+  Running TypeScript ...
+docs/qa/layout-auto-dock/source/after/src/app/conversation-view.tsx(10,22): error TS2307: Cannot find module './ui' or its corresponding type declarations.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(1,37): error TS2307: Cannot find module './browser-fixtures' or its corresponding type declarations.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(2,30): error TS2307: Cannot find module './conversation-fixture' or its corresponding type declarations.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(25,109): error TS7031: Binding element 'page' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(25,114): error TS7031: Binding element 'blockedNetwork' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(28,32): error TS7031: Binding element 'a' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(28,34): error TS7031: Binding element 'b' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(28,36): error TS7031: Binding element 'locale' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(30,31): error TS7006: Parameter 'right' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/after/tests/auto-dock.spec.ts(32,45): error TS7006: Parameter 'route' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(1,37): error TS2307: Cannot find module './browser-fixtures' or its corresponding type declarations.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(2,30): error TS2307: Cannot find module './conversation-fixture' or its corresponding type declarations.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(24,109): error TS7031: Binding element 'page' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(24,114): error TS7031: Binding element 'blockedNetwork' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(27,32): error TS7031: Binding element 'a' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(27,34): error TS7031: Binding element 'b' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(27,36): error TS7031: Binding element 'locale' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(29,31): error TS7006: Parameter 'right' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/error-header/auto-dock.spec.ts(31,45): error TS7006: Parameter 'route' implicitly has an 'any' type.
+docs/qa/layout-auto-dock/source/before/initial/conversation-view.tsx(10,22): error TS2307: Cannot find module './ui' or its corresponding type declarations.
+Failed to type check.
+
+node:internal/errors:985
+  const err = new Error(message);
+              ^
+
+Error: Command failed: npm run build
+    at genericNodeError (node:internal/errors:985:15)
+    at wrappedFn (node:internal/errors:539:14)
+    at checkExecSyncError (node:child_process:925:11)
+    at Object.execSync (node:child_process:997:15)
+    at buildNextjsApp (file:///C:/Users/Admin/Desktop/tarjimak/node_modules/@opennextjs/aws/dist/build/buildNextApp.js:15:8)
+    at build (file:///C:/Users/Admin/Desktop/tarjimak/node_modules/@opennextjs/cloudflare/dist/cli/build/build.js:65:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async buildCommand (file:///C:/Users/Admin/Desktop/tarjimak/node_modules/@opennextjs/cloudflare/dist/cli/commands/build.js:40:5) {
+  status: 1,
+  signal: null,
+  output: [ null, null, null ],
+  pid: 24208,
+  stdout: null,
+  stderr: null
+}
+
+Node.js v24.12.0

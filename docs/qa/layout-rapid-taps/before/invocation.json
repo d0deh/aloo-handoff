@@ -1,0 +1,68 @@
+{
+  "runId": "layout-review-after-20261113T185426Z",
+  "phase": "after",
+  "head": "98bac3ae74e4c7d93603b526e924eb7309a2951b",
+  "orchestratorSha256": "4080f422d8c03da9f7334f0bf6c32372e5d0cc2264054de4f65311f8b221794d",
+  "origin": "https://alo-next.d0deh7.workers.dev",
+  "workerVersion": "5885b071-e2f2-437f-9973-79b087d0ed10",
+  "providerTraffic": false,
+  "captureStart": "2026-11-13T18:54:26.604194+00:00",
+  "status": "failed",
+  "commands": [
+    {
+      "part": "base",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-base"
+      ],
+      "startedAt": "2026-11-13T18:54:26.605694+00:00",
+      "exitCode": 0,
+      "durationSeconds": 368.688,
+      "endedAt": "2026-11-13T19:00:35.301472+00:00"
+    },
+    {
+      "part": "auto",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/redesign-matrix.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-auto"
+      ],
+      "startedAt": "2026-11-13T19:00:35.301975+00:00",
+      "exitCode": 0,
+      "durationSeconds": 278.75,
+      "endedAt": "2026-11-13T19:05:14.058431+00:00"
+    },
+    {
+      "part": "journeys",
+      "args": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.layout-review.config.ts",
+        "tests/self-review-actions.spec.ts",
+        "tests/layout-interruptions.spec.ts",
+        "--output",
+        ".live-results/layout-review-after-journeys"
+      ],
+      "startedAt": "2026-11-13T19:05:14.058931+00:00",
+      "exitCode": 1,
+      "durationSeconds": 96.453,
+      "endedAt": "2026-11-13T19:06:50.508984+00:00"
+    }
+  ],
+  "failureCode": "capture_failed_journeys",
+  "captureEnd": "2026-11-13T19:06:50.520003+00:00",
+  "runtimeSourceUnchanged": true
+}

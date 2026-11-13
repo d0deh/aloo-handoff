@@ -8,7 +8,7 @@
 4. لو وضعت الهاتف على الطاولة بينكما، اضغط رمز «وجهاً لوجه» في الشريط. يُحفظ اختيار العرض على جهازك. في الوضع التلقائي تظهر مساحة استماع واحدة وتُعرض اللغة عند التعرّف عليها.
 5. يمكنك الرجوع إلى العبارات السابقة بالتمرير. تُحذف المحادثة عند الضغط على «إنهاء»؛ لا تُحفظ عباراتها على الجهاز.
 
-إذا توقف الصوت: تأكد أن صوت الترجمة غير مكتوم، ثم اضغط «إيقاف مؤقت» و«متابعة». إذا ظهر حد المحاولات، انتظر المدة المعروضة. اضغط «إنهاء» عند الانتهاء.
+إذا لم يتعرّف الوضع التلقائي على المتحدث، اضغط «استخدم الضغط للتحدث». إذا توقف الصوت: تأكد أن صوت الترجمة غير مكتوم، ثم اضغط «إيقاف مؤقت» و«متابعة». إذا ظهر حد المحاولات، انتظر المدة المعروضة. اضغط «إنهاء» عند الانتهاء.
 
 # Try Alo
 
@@ -18,4 +18,4 @@
 4. For a phone on the table between you, tap Face to face in the toolbar. The device remembers your view. Auto uses one listening surface and shows the language when detected.
 5. Scroll back through earlier exchanges. End clears the conversation; its words are never saved on the device.
 
-If it goes quiet, check that translated audio is unmuted, then tap Pause and Resume. If a limit appears, wait for the time shown. Tap End when finished.
+If Auto cannot identify the speaker, tap Use hold to talk. If it goes quiet, check that translated audio is unmuted, then tap Pause and Resume. If a limit appears, wait for the time shown. Tap End when finished.

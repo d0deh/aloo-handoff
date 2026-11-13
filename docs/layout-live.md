@@ -155,6 +155,37 @@ English Hold and Arabic Hold each closed all three sockets, their one app track 
 
 Auto still waited 3018–3337 ms after playback across these same-language native cells. Successful Arabic Auto cold/warm recognition does not resolve the earlier alternating-language `fi`/`ar` conflict. That failure remains open; no further alternating Auto retry was made.
 
-### Current spend and reserved final check
+### Spend at the end of Part 3
 
 LAYOUT has now consumed **24 credential units**, including the two-unit failed setup attempt: ledger **134/150**, **16 remaining**, with no reserved entries or active lease. Historical entries and receipts remain preserved. The final ten-turn alternating interruption check remains reserved for the last application deployment after Part 5, under a new explicit execution GO. If it consumes its ten-unit ceiling, the full 34-unit plan ends at **144/150**, leaving six units. No further live call followed this native sequence.
+
+## Final ten-turn interruption check — 13 November 2026
+
+The one explicitly authorized final run completed at **19:48:06 UTC** on `https://alo-next.d0deh7.workers.dev`, Worker `669625c2-749d-42da-93a9-6fd465c1dfcc`. Execution followed the final build/lint/typecheck/unit/browser gate and the accepted `layout-review-after-20261113T192845Z` visual coverage. The application source stayed frozen, and no competing builds, tests or captures ran during the live check. [Safe final receipt](live-browser/layout-final-layout-ten-interrupt-1794599286361.json)
+
+Command: `node scripts/live-browser.mjs --live --case layout-ten-interrupt --url https://alo-next.d0deh7.workers.dev --evidence layout-final`. It ran once, exited successfully and made nine credential requests: the initial pair plus eight singleton replacements, **ten charged units**. No retries, extra provider preflights or counter resets occurred.
+
+All ten alternating English/Arabic turns returned current source and translated captions with non-silent playback. Each used its own input/source socket, numbered 1–10; the probe recorded no foreign caption socket IDs. All nine deliberate presses occurred while 3–4 old playback nodes were active, accepted capture in **0.8–1.7 ms** and stopped old playback in **0.6–0.8 ms**. Every press observed an empty output queue before capture, cleared current captions and a hidden previous reader. These dispatch/queue timestamps meet the 150ms software target; they are not measurements of physical sound cessation or microphone onset.
+
+| Turn / direction | Current source, translation, non-silent playback | Next interruption: stop / capture dispatch | First 300ms versus processed reference | Known source first word |
+| --- | --- | --- | --- | --- |
+| 1 English → Arabic | All observed | 0.7 / 1.7 ms | No detected clipping; head correlation 1 | Exact match |
+| 2 Arabic → English | All observed | 0.8 / 1.1 ms | No detected clipping; 0.9938 | Exact match |
+| 3 English → Arabic | All observed | 0.8 / 1.0 ms | No detected clipping; 0.9949 | Exact match |
+| 4 Arabic → English | All observed | 0.6 / 0.8 ms | No detected clipping; 1 | Exact match |
+| 5 English → Arabic | All observed | 0.6 / 0.9 ms | No detected clipping; 0.9949 | Exact match |
+| 6 Arabic → English | All observed | 0.7 / 0.8 ms | No detected clipping; 0.9938 | Exact match |
+| 7 English → Arabic | All observed | 0.7 / 0.9 ms | No detected clipping; 1 | Exact match |
+| 8 Arabic → English | All observed | 0.6 / 0.8 ms | No detected clipping; 0.9938 | Exact match |
+| 9 English → Arabic | All observed | 0.7 / 1.0 ms | No detected clipping; 0.9949 | Exact match |
+| 10 Arabic → English | All observed | Natural drain: ready after 610 ms | **Inconclusive**; head correlation 0.2701 | Exact match |
+
+The first nine outputs were deliberately interrupted after captions and playback began. They do not establish complete spoken responses, and their natural drain-to-ready times are intentionally absent. Turn ten drained naturally and returned ready **610 ms after playback ended**, **4590 ms after input ended**, meeting the one-second readiness target in this observation. No provider completion flag was observed. The quiet/late-output safeguards remain in place.
+
+The controlled input plays each committed synthetic fixture once through a generated MediaStream returned by normal acquisition, followed by the real application capture gate, worklet, 16kHz resampler and Gemini transport. It bypasses browser microphone DSP and is distinct from the native matrix above. The generated sample begins only after the accepted press and interruption checks, with a 30ms generator lead. This proves the observed controlled interruption path, not speech arriving before a press, acoustic echo, immediate cold physical capture or native iOS/Android behavior.
+
+Processed-reference comparison found zero detected missing prefix for turns 1–9. Turn ten's alignment anchor remained strong (0.9943) but its first-300ms head differed (0.2701), so the recorded verdict is **inconclusive**, despite a numerical missing-prefix estimate of zero and an exact returned first word. Original-source waveform comparison was inconclusive for turns 8–10; original-source head energy coverage was 1 for all ten. These metrics do not establish the cause of the difference or prove universal absence of clipping. The exact known-word checks also do not establish complete translation correctness. The separately recorded eight native onset cells retain their narrower evidence; this final controlled run is not a replacement for them.
+
+End closed **10/10 provider sockets**, ended the app microphone track and reference clone, and reported **zero pending microphone acquisitions**. The generated input track ended, its AudioContext closed and active sources fell to zero. Bounded in-page comparison buffers were cleared; no raw PCM, ordinary captions, keys, screenshots or traces were saved. The receipt contains only fixed-fixture classifications, timings, metadata and cleanup counts.
+
+Final LAYOUT spend is **34 credential units**, including the earlier failed cases. The ledger is **144/150**, with **six remaining**, **144 entries**, zero reserved entries and no lease lock. All **134 previously committed ledger entries were compared and remained unchanged**. No further live calls are planned or were made after this run. Alternating Auto's earlier language-recognition conflict, its roughly three-second natural wait and real-phone verification remain unresolved.

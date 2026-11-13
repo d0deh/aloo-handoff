@@ -27,8 +27,10 @@ test('tester passcode UI obtains a secure cookie before sessions can be minted',
   expect((await denied).status()).toBe(401);
   await expect(page.locator('form [role="alert"]')).toHaveText('Incorrect passcode.');
   await page.getByLabel('Passcode', { exact: true }).fill('local-e2e-passcode');
+  const accepted = page.waitForResponse(response => response.url().endsWith('/api/access') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  expect((await accepted).status()).toBe(200);
+  await expect(page.getByRole('dialog', { name: 'Before you start', exact: true })).toBeVisible();
   const cookie = (await context.cookies()).find(cookie => cookie.name === '__Host-alo-access');
   expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict' });
 });

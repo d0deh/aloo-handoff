@@ -1,0 +1,99 @@
+
+Running 14 tests using 2 workers
+
+(node:41192) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:43112) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  2 tests\self-review-actions.spec.ts:42:1 › hostile upright › self review: double Start, competing pointers, outside release, rotation, locale and System theme (3.7s)
+  ok  3 tests\self-review-actions.spec.ts:68:1 › hostile upright › self review: offline and background interrupt capture, with explicit recovery (2.6s)
+  ok  1 tests\layout-interruptions.spec.ts:12:57 › layout interruptions: six alternating playback takeovers, stale output, view changes and replay in upright (8.0s)
+  ok  4 tests\self-review-actions.spec.ts:84:1 › hostile upright › self review: microphone denial can be allowed on a fresh explicit reconnect (1.7s)
+  ok  5 tests\layout-interruptions.spec.ts:12:57 › layout interruptions: six alternating playback takeovers, stale output, view changes and replay in face-to-face (8.0s)
+  x   6 tests\self-review-actions.spec.ts:92:1 › hostile upright › self review: ten taps, sixty-second Hold, mute replay and End during playback (11.4s)
+(node:7756) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  7 tests\self-review-actions.spec.ts:109:1 › hostile upright › self review: selecting the other language swaps the pair; route reload and browser Back remain usable (11.2s)
+  ok  8 tests\self-review-actions.spec.ts:121:1 › hostile upright › self review: reload and browser Back close transient dialogs and stop conversations (21.1s)
+  ok  9 tests\self-review-actions.spec.ts:42:1 › hostile face-to-face › self review: double Start, competing pointers, outside release, rotation, locale and System theme (2.9s)
+  ok 10 tests\self-review-actions.spec.ts:68:1 › hostile face-to-face › self review: offline and background interrupt capture, with explicit recovery (2.2s)
+  ok 11 tests\self-review-actions.spec.ts:84:1 › hostile face-to-face › self review: microphone denial can be allowed on a fresh explicit reconnect (1.7s)
+  x  12 tests\self-review-actions.spec.ts:92:1 › hostile face-to-face › self review: ten taps, sixty-second Hold, mute replay and End during playback (11.3s)
+(node:32512) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 13 tests\self-review-actions.spec.ts:109:1 › hostile face-to-face › self review: selecting the other language swaps the pair; route reload and browser Back remain usable (11.5s)
+  ok 14 tests\self-review-actions.spec.ts:121:1 › hostile face-to-face › self review: reload and browser Back close transient dialogs and stop conversations (13.3s)
+
+
+  1) tests\self-review-actions.spec.ts:92:1 › hostile upright › self review: ten taps, sixty-second Hold, mute replay and End during playback
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('.conversation')
+    Expected: "ready"
+    Received: "listening"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('.conversation') with timeout 10000ms
+      - waiting for locator('.conversation')
+        23 × locator resolved to <main dir="ltr" data-mode="hold" class="conversation" data-active-side="a" data-waiting="false" data-layout="upright" data-recovery="false" data-transfer-from="" data-phase="listening" data-fields-off="false" data-inline-notice="false" data-screen="conversation" data-transfer-active="false">…</main>
+           - unexpected value "listening"
+
+
+       at conversation-fixture.ts:139
+
+      137 |
+      138 | export async function ready(page: Page) {
+    > 139 |   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
+          |                                               ^
+      140 |   await expect(page.getByTestId('speaker-a').getByRole('button')).toBeEnabled();
+      141 |   await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
+      142 | }
+        at ready (C:\Users\Admin\Desktop\tarjimak\tests\conversation-fixture.ts:139:47)
+        at C:\Users\Admin\Desktop\tarjimak\tests\self-review-actions.spec.ts:96:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .live-results\layout-review-after-journeys\self-review-actions-hostil-d9208-lay-and-End-during-playback\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .live-results\layout-review-after-journeys\self-review-actions-hostil-d9208-lay-and-End-during-playback\error-context.md
+
+  2) tests\self-review-actions.spec.ts:92:1 › hostile face-to-face › self review: ten taps, sixty-second Hold, mute replay and End during playback
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  locator('.conversation')
+    Expected: "ready"
+    Received: "listening"
+    Timeout:  10000ms
+
+    Call log:
+      - Expect "toHaveAttribute" locator('.conversation') with timeout 10000ms
+      - waiting for locator('.conversation')
+        23 × locator resolved to <main dir="ltr" data-mode="hold" class="conversation" data-active-side="a" data-waiting="false" data-recovery="false" data-transfer-from="" data-phase="listening" data-fields-off="false" data-layout="face-to-face" data-inline-notice="false" data-screen="conversation" data-transfer-active="false">…</main>
+           - unexpected value "listening"
+
+
+       at conversation-fixture.ts:139
+
+      137 |
+      138 | export async function ready(page: Page) {
+    > 139 |   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
+          |                                               ^
+      140 |   await expect(page.getByTestId('speaker-a').getByRole('button')).toBeEnabled();
+      141 |   await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
+      142 | }
+        at ready (C:\Users\Admin\Desktop\tarjimak\tests\conversation-fixture.ts:139:47)
+        at C:\Users\Admin\Desktop\tarjimak\tests\self-review-actions.spec.ts:96:9
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    .live-results\layout-review-after-journeys\self-review-actions-hostil-c5161-lay-and-End-during-playback\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: .live-results\layout-review-after-journeys\self-review-actions-hostil-c5161-lay-and-End-during-playback\error-context.md
+
+  2 failed
+    tests\self-review-actions.spec.ts:92:1 › hostile upright › self review: ten taps, sixty-second Hold, mute replay and End during playback
+    tests\self-review-actions.spec.ts:92:1 › hostile face-to-face › self review: ten taps, sixty-second Hold, mute replay and End during playback
+  12 passed (1.6m)

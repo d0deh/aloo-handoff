@@ -1,0 +1,43 @@
+
+> alo@0.1.0 prebuild
+> npm run assets
+
+
+> alo@0.1.0 assets
+> node scripts/build-icons.mjs && node scripts/build-offline.mjs
+
+
+> alo@0.1.0 build
+> next build
+
+▲ Next.js 16.4.6 (Turbopack)
+- Environments: .env.local
+✓ Running next.config.ts took 37ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1335ms
+  Running TypeScript ...
+  Finished TypeScript in 3.7s ...
+  Collecting page data using 12 workers ...
+  Generating static pages using 12 workers (0/9) ...
+  Generating static pages using 12 workers (2/9)
+  Generating static pages using 12 workers (4/9)
+  Generating static pages using 12 workers (6/9)
+✓ Generating static pages using 12 workers (9/9) in 1041ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/access
+├ ƒ /api/session
+├ ○ /debug
+├ ○ /manifest.webmanifest
+├ ○ /privacy
+├ ○ /robots.txt
+├ ○ /sitemap.xml
+└ ○ /terms
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

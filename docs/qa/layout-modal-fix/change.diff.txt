@@ -1,0 +1,63 @@
+diff --git a/src/app/shell.css b/src/app/shell.css
+index 4959250..07fd41c 100644
+--- a/src/app/shell.css
++++ b/src/app/shell.css
+@@ -138,6 +138,7 @@
+   .consent-backdrop,.install-instructions {
+     inset-block-start:auto;
+     inline-size:100%;
++    max-inline-size:100%;
+     max-block-size:calc(100dvh - max(var(--s4),var(--safe-top)));
+     margin:0;
+     border-inline:0;
+diff --git a/tests/fix-ui.spec.ts b/tests/fix-ui.spec.ts
+index ccb8325..30ffcf0 100644
+--- a/tests/fix-ui.spec.ts
++++ b/tests/fix-ui.spec.ts
+@@ -79,3 +79,46 @@ test('light and dark Start share bright endpoints and dark text',async({page})=>
+   expect(light).toEqual(dark);expect(light.text).toBe('rgb(5, 6, 7)');
+   await page.screenshot({path:'test-results/fix-home-light.png',animations:'disabled'});
+ });
++
++for(const locale of ['ar','en'] as const)for(const viewport of [{width:320,height:568},{width:375,height:812}])test(`portrait access, consent and install sheets align to both edges (${locale} ${viewport.width})`,async({page,blockedNetwork},testInfo)=>{
++  await page.setViewportSize(viewport);
++  await installFixture(page);
++  await page.route('**/api/access',route=>route.fulfill({json:{access:route.request().method()==='POST',providers:{openai:true,gemini:true}}}));
++  await page.addInitScript(locale=>{
++    localStorage.setItem('alo.locale',locale);
++    Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});
++  },locale);
++  await page.goto('/');await page.locator('.home-start').click();
++  const dialog=page.getByRole('dialog');
++  const measurements=[];
++  for(const state of ['access','consent','install']){
++    if(state==='install'){
++      await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
++      await page.locator('.install-control').click();
++      await expect(dialog).toHaveClass('install-instructions');
++    }else await expect(dialog).toHaveAttribute('data-screen',state);
++    await dialog.evaluate(async element=>{await document.fonts.ready;await Promise.allSettled(element.getAnimations({subtree:true}).map(animation=>animation.finished));});
++    measurements.push({state,...await dialog.evaluate(element=>{
++      const box=element.getBoundingClientRect(),style=getComputedStyle(element);
++      return {left:box.left,right:box.right,bottom:box.bottom,maxWidth:style.maxWidth,documentOverflow:document.documentElement.scrollWidth-innerWidth,buttons:Array.from(element.querySelectorAll('button')).map(button=>{
++        const b=button.getBoundingClientRect();return {height:b.height,inside:b.left>=box.left&&b.right<=box.right&&b.top>=box.top&&b.bottom<=box.bottom};
++      })};
++    })});
++    await page.screenshot({path:testInfo.outputPath(`${state}-${locale}-${viewport.width}.png`),animations:'disabled'});
++    if(state==='access'){
++      await page.locator('input[type=password]').fill('fixture-only');await dialog.locator('.start-button').click();
++    }
++  }
++  await testInfo.attach('modal geometry',{body:JSON.stringify(measurements,null,2),contentType:'application/json'});
++  for(const result of measurements){
++    expect(result.left,result.state).toBeCloseTo(0,0);
++    expect(result.right,result.state).toBeCloseTo(viewport.width,0);
++    expect(result.bottom,result.state).toBeCloseTo(viewport.height,0);
++    expect(result.documentOverflow,result.state).toBe(0);
++    expect(result.buttons.length,result.state).toBeGreaterThanOrEqual(2);
++    expect(result.buttons.every(button=>button.inside&&button.height>=48),result.state).toBe(true);
++  }
++  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
++  await expect(page.locator('.install-control')).toBeFocused();
++  expect(blockedNetwork).toEqual([]);
++});
