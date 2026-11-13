@@ -16,7 +16,7 @@ export function parseArguments(args){
     seen.add(flag);options[flag.slice(2)]=args[++i];
   }
   if(options.url!==AUTHORIZED_ORIGIN&&options.url!==AUTHORIZED_ORIGIN+'/')throw Error('unauthorized_origin');
-  if(!['before-design','after-design'].includes(options.phase))throw Error('invalid_phase');
+  if(!['before-design','after-design','after-polish'].includes(options.phase))throw Error('invalid_phase');
   options.url=AUTHORIZED_ORIGIN;return options;
 }
 

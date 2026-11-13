@@ -3,6 +3,7 @@ export const messages = {
   mic_denied: { en:'Allow microphone access in your browser settings, then try again.', ar:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.' },
   session_expired: { en:'The session timed out. Tap Resume.', ar:'انتهت مهلة الجلسة. اضغط متابعة.' },
   audio_interrupted: { en:'Audio was interrupted. Tap Resume.', ar:'انقطع الصوت. اضغط متابعة.' },
+  offline: { en:'Connection lost. Tap Resume to continue.', ar:'انقطع الاتصال. اضغط متابعة.' },
   long_utterance: { en:'Speaking limit reached. Continue in a new turn.', ar:'بلغت الحد الأقصى للتحدث. أكمل في دور جديد.' },
   output_too_long: { en:'The translation exceeded the audio limit. Reconnect and use shorter turns.', ar:'تجاوزت الترجمة الحد الصوتي. أعد الاتصال وتحدث بجمل أقصر.' },
   no_translation: { en:'No translated audio arrived. Try speaking again.', ar:'لم يصل صوت مترجم. حاول التحدث مجددًا.' },

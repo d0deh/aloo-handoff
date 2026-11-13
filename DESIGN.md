@@ -27,7 +27,7 @@ Conversation has no logo; captions, speaker state and controls have priority.
 
 ## Layout and motion
 Home has one purpose: pick two languages and begin. Blue and sand participant surfaces carry each label and native select together, connected by Swap. No tagline or secondary pitch.
-Conversation gives Pause/Resume a named central anchor, separates End from replay/audio tools, and keeps the translated line largest. Active participant cues remain static except the existing real-sample meter.
+Conversation gives Pause/Resume a named central anchor, separates End from replay/audio tools, and keeps the translated line largest. The real-sample meter follows listening and playback. Both talk slots show a localized wait state with two strokes using the existing motion tokens while translation is pending. Reduced motion keeps the strokes stationary.
 Installation opens a bounded native dialog with keyboard focus, Escape/Close and remembered Not now. Access/consent/recovery use one task column. Debug keeps the summary visible and puts per-turn detail behind native disclosure.
 Preserve joined RTL text, rotated-panel safe areas, focus visibility and native task labels.
 Motion tokens are 90ms press, 220ms state and 640ms launch, with greeting and settling curves.

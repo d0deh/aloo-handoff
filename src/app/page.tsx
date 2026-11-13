@@ -48,6 +48,8 @@ export default function Home(){
   const gate=useRef<HTMLDialogElement>(null);
   const returnFocus=useRef<HTMLElement|null>(null);
   const gateWasOpen=useRef(false);
+  const startButton=useRef<HTMLButtonElement>(null);
+  const focusAfterEnd=useRef(false);
   const controller=useRef<ConversationController|null>(null);
   const audioRef=useRef<BrowserAudio|null>(null);
   const readAudioLevels=useCallback(()=>audioRef.current?.readLevels()??zeroLevels,[]);
@@ -71,18 +73,35 @@ export default function Home(){
       returnFocus.current=null;
     }
   },[gateOpen,accessForm,active]);
+  useLayoutEffect(()=>{
+    if(!active&&focusAfterEnd.current&&startButton.current){
+      focusAfterEnd.current=false;
+      startButton.current.focus({preventScroll:true});
+    }
+  },[active]);
   useEffect(()=>{
-    const abort=new AbortController();
-    let mounted=true;
-    const timeout=setTimeout(()=>abort.abort(),15000);
-    fetch('/api/access',{signal:abort.signal}).then(async response=>{
-      const data=await response.json();
-      if(!mounted)return;
-      setAccess(response.ok&&data.access?'allowed':'required');
-      if(response.ok&&typeof data.providers?.openai==='boolean'&&typeof data.providers?.gemini==='boolean')setProviders({openai:data.providers.openai,gemini:data.providers.gemini});
-      else setHomeError(data.error??'connection_failed');
-    }).catch(()=>{if(mounted){setAccess('required');setHomeError('connection_failed');}}).finally(()=>clearTimeout(timeout));
-    return()=>{mounted=false;clearTimeout(timeout);abort.abort();};
+    let mounted=true,loaded=false;
+    let request:AbortController|undefined;
+    const load=()=>{
+      if(loaded||request||!mounted)return;
+      const abort=new AbortController();request=abort;
+      const timeout=setTimeout(()=>abort.abort(),15000);
+      fetch('/api/access',{signal:abort.signal}).then(async response=>{
+        const data=await response.json();
+        if(!mounted||request!==abort)return;
+        setAccess(response.ok&&data.access?'allowed':'required');
+        if(response.ok&&typeof data.providers?.openai==='boolean'&&typeof data.providers?.gemini==='boolean'){
+          loaded=true;setHomeError(undefined);setProviders({openai:data.providers.openai,gemini:data.providers.gemini});
+        }
+        else setHomeError(data.error??'connection_failed');
+      }).catch(()=>{if(mounted&&request===abort){setAccess('required');setHomeError('connection_failed');}}).finally(()=>{
+        clearTimeout(timeout);if(request===abort)request=undefined;
+      });
+    };
+    const cancel=()=>{const active=request;request=undefined;active?.abort();};
+    window.addEventListener('offline',cancel);
+    window.addEventListener('online',load);if(navigator.onLine)load();
+    return()=>{mounted=false;window.removeEventListener('online',load);window.removeEventListener('offline',cancel);cancel();};
   },[]);
   useEffect(()=>{if(snapshot?.phase==='paused'||snapshot?.phase==='error'){void wake.current?.release();wake.current=null;}},[snapshot?.phase]);
   useEffect(()=>{
@@ -94,7 +113,11 @@ export default function Home(){
       setSettingsLoaded(true);
     }catch{}
     const hidden=()=>{if(document.hidden)controller.current?.pause();};
-    const offline=()=>controller.current?.pause();
+    const offline=()=>{
+      gate.current?.close();setAccessForm(false);setConsent(false);
+      const current=controller.current;
+      if(current&&current.getSnapshot().phase!=='error')current.pause('offline');
+    };
     const pagehide=()=>controller.current?.end();
     document.addEventListener('visibilitychange',hidden);window.addEventListener('offline',offline);window.addEventListener('pagehide',pagehide);
     return()=>{controller.current?.end();void wake.current?.release();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pagehide);};
@@ -145,7 +168,7 @@ export default function Home(){
     if(openingScreen)return;
     gate.current?.close();setAccessForm(false);setConsent(false);
   }
-  function end(){++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
+  function end(){focusAfterEnd.current=true;++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
   function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
   if(active)return <ConversationView snapshot={snapshot} settings={settings} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/>;
   return <main className="home" data-screen="home" inert={openingScreen} dir={locale==='ar'?'rtl':'ltr'}>
@@ -162,12 +185,12 @@ export default function Home(){
       <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(mode=><button key={mode} type="button" aria-pressed={settings.mode===mode} onClick={()=>setSettings({...settings,mode})}>{mode==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':'Gemini')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
-      <button className="start-button" disabled={access==='loading'||openingScreen||!providerAvailable} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{access==='loading'||openingScreen?t.connecting:t.start}<Icon name="play"/></button>
+      <button ref={startButton} className="start-button" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
     </div>
     {!gateOpen&&<InstallControl locale={locale}/>}
     <footer inert={gateOpen}><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
     {gateOpen&&<dialog ref={gate} className="consent-backdrop" data-screen={accessForm?'access':'consent'} aria-labelledby={accessForm?'access-title':'consent-title'} onCancel={event=>{event.preventDefault();closeGate();}}>
-      {accessForm?<AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={closeGate}/>:<section className="consent task-panel"><div className="task-heading"><Brand locale={locale}/><h2 id="consent-title">{t.consentTitle}</h2></div><div className="consent-facts">{t.consent.map(fact=><p key={fact}>{fact}</p>)}</div><button className="start-button" autoFocus disabled={openingScreen} onClick={()=>{safeWrite(CONSENT_STORAGE_KEY,'yes');void begin();}}>{openingScreen?t.connecting:t.agree}</button><button className="text-button" disabled={openingScreen} onClick={closeGate}>{t.cancel}</button></section>}
+      {accessForm?<AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={closeGate}/>:<section className="consent task-panel"><div className="task-heading"><Brand locale={locale}/><h2 id="consent-title">{t.consentTitle}</h2></div><div className="consent-facts">{t.consent.map(fact=><p key={fact}>{fact.split(/(OpenAI|Google)/).map(part=>part==='OpenAI'||part==='Google'?<bdi key={part} dir="ltr">{part}</bdi>:part)}</p>)}</div><button className="start-button" autoFocus disabled={openingScreen} onClick={()=>{safeWrite(CONSENT_STORAGE_KEY,'yes');void begin();}}>{openingScreen?t.connecting:t.agree}</button><button className="text-button" disabled={openingScreen} onClick={closeGate}>{t.cancel}</button></section>}
     </dialog>}
   </main>;
 }

@@ -24,7 +24,7 @@ Follow `POLISH_PROMPT.md`. Extend the existing ledger from 50 to 90 units and pr
 
 ## 4. Finish pass
 
-- [ ] Use Impeccable and inspect the deployed phone flow in both locales. Write critique under 50 lines before editing.
-- [ ] Address reproducible finish issues and record before/after evidence, including waiting and recovery.
-- [ ] Final five checks, redeploy, public checks and one live conversation in each direction.
-- [ ] Current README, AGENTS, acceptance and dated report under 50 lines. Commit, push and confirm remote.
+- [x] Use Impeccable and inspect the deployed phone flow in both locales. Write critique under 50 lines before editing.
+- [x] Address reproducible finish issues and record before/after evidence, including waiting and recovery.
+- [x] Final five checks, redeploy, public checks and one live conversation in each direction.
+- [x] Current README, AGENTS, acceptance and dated report under 50 lines. Commit, push and confirm remote.

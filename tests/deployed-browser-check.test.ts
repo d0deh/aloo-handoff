@@ -24,6 +24,7 @@ describe('credential-free deployed Chromium check',()=>{
   it('requires the exact authorized HTTPS origin and an explicit fixed evidence phase',()=>{
     expect(AUTHORIZED_ORIGIN).toBe(options.url);
     expect(parseArguments(['--url',options.url,'--phase','before-design'])).toEqual(options);
+    expect(parseArguments(['--url',options.url,'--phase','after-polish'])).toEqual({...options,phase:'after-polish'});
     for(const url of ['http://alo-test.d0deh7.workers.dev','https://other.d0deh7.workers.dev',options.url+'/path',options.url+'/?key=secret','https://user:secret@alo-test.d0deh7.workers.dev',options.url+':8443'])expect(()=>parseArguments(['--url',url,'--phase','before-design'])).toThrow();
     for(const args of [[],['--url',options.url],['--url',options.url,'--phase','../elsewhere'],['--url',options.url,'--phase','before-design','--phase','after-design'],['--url',options.url,'--phase','before-design','--live']])expect(()=>parseArguments(args)).toThrow();
   });

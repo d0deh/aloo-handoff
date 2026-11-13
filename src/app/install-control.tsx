@@ -16,6 +16,7 @@ export function InstallControl({locale}:{locale:'ar'|'en'}) {
   const [dismissed,setDismissed]=useState(false);const [open,setOpen]=useState(false);
   const [prompt,setPrompt]=useState<InstallEvent|null>(null);const [pending,setPending]=useState(false);const [error,setError]=useState(false);
   const trigger=useRef<HTMLButtonElement>(null);const dialog=useRef<HTMLDialogElement>(null);const heading=useRef<HTMLHeadingElement>(null);
+  const promptAttempt=useRef(0);
   useEffect(()=>{
     const media=matchMedia('(display-mode: standalone)');
     const sync=()=>{
@@ -28,8 +29,10 @@ export function InstallControl({locale}:{locale:'ar'|'en'}) {
     sync();try{setDismissed(readStoredValue(INSTALL_STORAGE_KEY)==='yes');}catch{}
     const before=(event:Event)=>{event.preventDefault();setPrompt(event as InstallEvent);};
     const installed=()=>{dialog.current?.close();focusHome(trigger.current);setPlatform(value=>({...value,standalone:true}));setOpen(false);setPrompt(null);};
-    window.addEventListener('beforeinstallprompt',before);window.addEventListener('appinstalled',installed);media.addEventListener('change',sync);
-    return()=>{window.removeEventListener('beforeinstallprompt',before);window.removeEventListener('appinstalled',installed);media.removeEventListener('change',sync);};
+    const invalidatePrompt=()=>{promptAttempt.current++;};
+    const offline=()=>{invalidatePrompt();dialog.current?.close();setOpen(false);setPending(false);};
+    window.addEventListener('beforeinstallprompt',before);window.addEventListener('appinstalled',installed);window.addEventListener('offline',offline);media.addEventListener('change',sync);
+    return()=>{invalidatePrompt();window.removeEventListener('beforeinstallprompt',before);window.removeEventListener('appinstalled',installed);window.removeEventListener('offline',offline);media.removeEventListener('change',sync);};
   },[]);
   useLayoutEffect(()=>{
     if(!open||!dialog.current)return;
@@ -46,10 +49,14 @@ export function InstallControl({locale}:{locale:'ar'|'en'}) {
     if(pending)return;
     setError(false);
     if(platform.ios||!prompt){setOpen(true);return;}
-    const event=prompt;setPrompt(null);setPending(true);
+    const event=prompt;const attempt=++promptAttempt.current;setPrompt(null);setPending(true);
     // The native prompt remains in the original user gesture, before any rendering wait.
-    try{await event.prompt();const choice=await event.userChoice;if(choice.outcome==='dismissed')dismiss();else{focusHome(trigger.current);setPlatform(value=>({...value,standalone:true}));}}
-    catch{setError(true);setOpen(true);}finally{setPending(false);}
+    try{
+      await event.prompt();const choice=await event.userChoice;
+      if(attempt!==promptAttempt.current)return;
+      if(choice.outcome==='dismissed')dismiss();else{focusHome(trigger.current);setPlatform(value=>({...value,standalone:true}));}
+    }catch{if(attempt===promptAttempt.current){setError(true);setOpen(true);}}
+    finally{if(attempt===promptAttempt.current)setPending(false);}
   }
   if(!platform.mobile||platform.standalone||dismissed)return null;
   return <>

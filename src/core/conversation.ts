@@ -201,7 +201,8 @@ export class ConversationController {
   private beginTurn(side: Side | null) {
     const now = this.now();
     this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false} };
-    this.update({phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null});
+    this.update({phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
+      ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
       if (this.turn?.end === null) {
         this.endInput(this.now());

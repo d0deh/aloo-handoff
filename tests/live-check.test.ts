@@ -234,6 +234,7 @@ describe('credential-free live harness', () => {
 
   it('records ordered server kinds, numeric usage and sanitized closure without any content', async () => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-13T00:00:00Z'));
     const socketFactory: CheckOptions['socketFactory'] = (_context, diagnostic) => {
       let handlers: Parameters<SocketTransport['connect']>[1] | undefined;
       let emitted = false;

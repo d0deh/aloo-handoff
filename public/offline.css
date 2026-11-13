@@ -39,8 +39,8 @@ button,a,.language-field,.consent label { position:relative; }
 :is(button,a,.language-field,.consent label)::before { inset-inline-start:var(--s1); transform:translateX(calc(-1 * var(--motion-direction) * var(--s1))); }
 :is(button,a,.language-field,.consent label)::after { inset-inline-end:var(--s1); transform:translateX(calc(var(--motion-direction) * var(--s1))); }
 :is(.language-field,.consent label)::before,:is(.language-field,.consent label)::after { inset-block-start:auto; inset-block-end:calc(var(--talk) / 2 - 3px); }
-:is(button:not(:disabled),a,input,select):active { transform:scale(.98); }
-:is(button:not(:disabled),a):active::before,:is(button:not(:disabled),a):active::after,
+:is(button:not(:disabled,[aria-disabled=true]),a,input,select):active { transform:scale(.98); }
+:is(button:not(:disabled,[aria-disabled=true]),a):active::before,:is(button:not(:disabled,[aria-disabled=true]),a):active::after,
 .language-field:has(select:active)::before,.language-field:has(select:active)::after,
 .consent label:has(input:active)::before,.consent label:has(input:active)::after { opacity:1; transform:translateX(0); }
 button.hold-button::before,button.hold-button::after { inline-size:14px; block-size:10px; inset-block-start:calc(50% - 5px); }

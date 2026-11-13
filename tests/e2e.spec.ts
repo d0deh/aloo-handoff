@@ -476,11 +476,12 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
   };
 
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Connecting…', exact: true })).toBeDisabled();
+  const start = page.getByRole('button', { name: 'Start conversation', exact: true });
+  await expect(start).toBeDisabled();
+  await expect(start).toHaveAttribute('aria-busy','true');
   await shot('home-pending');
   pendingAccess = false;
   releaseAccess();
-  const start = page.getByRole('button', { name: 'Start conversation', exact: true });
   await expect(start).toBeEnabled();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'العربية', exact: true })).toBeFocused();
@@ -586,4 +587,46 @@ test('OpenAI processing notices omit Google in each participant language',async(
   await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('OpenAI 将在沙特阿拉伯境外处理您的语音。');
   await expect(page.locator('.processing-notice')).not.toContainText(['Google','Google']);
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
+});
+
+test('both facing panels show waiting feedback and an empty Hold turn can be tried again without minting',async({page,blockedNetwork})=>{
+  await page.clock.install();const fixture=await installFixture(page);await startEnglish(page);
+  const conversation=page.locator('.conversation');const button=page.getByTestId('speaker-a').getByRole('button');
+  await hold(page,button);await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
+  await page.keyboard.up('Space');await fixture.voice(false);await expect(conversation).toHaveAttribute('data-phase','translating');
+  const waiting=page.locator('.speaker[data-waiting=true] .hold-button');
+  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Wait for translation','انتظر الترجمة']);
+  await expect(page.locator('.processing-notice')).toHaveCount(0);
+  expect(await waiting.evaluateAll(buttons=>buttons.map(button=>getComputedStyle(button,'::before').animationName))).toEqual(['translation-wait','translation-wait']);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await waiting.evaluateAll(buttons=>buttons.map(button=>getComputedStyle(button,'::before').animationName))).toEqual(['none','none']);
+  await page.clock.fastForward(13000);
+  const notice=page.locator('.session-message');await expect(notice).toHaveText('No translated audio arrived. Try speaking again.');
+  await expect(notice.getByRole('button')).toHaveCount(0);await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeEnabled();
+  await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);
+  await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Start conversation',exact:true})).toBeFocused();expect(blockedNetwork).toEqual([]);
+});
+
+test('speaking limit preserves pending translation and lets Hold start its next turn',async({page,blockedNetwork})=>{
+  await page.clock.install();const fixture=await installFixture(page);await startEnglish(page);
+  const button=page.getByTestId('speaker-a').getByRole('button');await hold(page,button);
+  await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
+  await page.clock.fastForward(60001);await fixture.voice(false);await page.keyboard.up('Space');
+  const notice=page.locator('.session-message');await expect(notice).toHaveText('Speaking limit reached. Continue in a new turn.');
+  await expect(notice.getByRole('button')).toHaveCount(0);
+  fixture.translate('en','مرحبا','Hello','ar',0.3);await expect(page.getByTestId('translation-b')).toHaveText('Hello');
+  await ready(page);await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);
+  await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
+});
+
+test('first Home paint keeps the Start label and Terms gives privacy a full touch target',async({page,blockedNetwork})=>{
+  let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/access',async route=>{await wait;await route.fulfill({json:{access:false,providers:{openai:true,gemini:true}}});});
+  await page.goto('/');const start=page.getByRole('button',{name:'ابدأ المحادثة',exact:true});
+  await expect(start).toHaveAttribute('aria-busy','true');await expect(start).toBeDisabled();release();await expect(start).toBeEnabled();
+  await start.click();await page.getByLabel('رمز الدخول',{exact:true}).fill('fixture-only');await page.getByRole('button',{name:'دخول',exact:true}).click();
+  await expect(page.locator('.consent-facts bdi')).toHaveText(['OpenAI','Google']);
+  await page.goto('/terms');const privacy=page.locator('article a[href="/privacy"]');await expect(privacy).toBeVisible();
+  expect((await privacy.boundingBox())!.height).toBeGreaterThanOrEqual(48);expect(blockedNetwork).toEqual([]);
 });
