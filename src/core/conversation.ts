@@ -38,7 +38,7 @@ type Options = {
   settings: ConversationSettings;
   audio: ConversationAudio;
   createProvider: (side: Side) => TranslationProvider;
-  getCredentials: () => Promise<Record<Side, SessionCredential>>;
+  getCredentials: (side?: Side) => Promise<Partial<Record<Side, SessionCredential>>>;
   initialHistory?: Exchange[];
   onMetric?: (metric: UtteranceMetric) => void;
   now?: () => number;
@@ -50,6 +50,7 @@ type Turn = {
   start: number;
   wallStart: string;
   end: number | null;
+  responseStart: number | null;
   firstSource: Record<Side, number | null>;
   firstTranslation: Record<Side, number | null>;
   firstReceived: Record<Side, number | null>;
@@ -68,6 +69,9 @@ type Turn = {
   playing: boolean;
   lastDrainAt: number | null;
   finished: Record<Side, boolean>;
+  input: AudioFrame[];
+  bufferedSeconds: number;
+  connecting: boolean;
 };
 const sides: Side[] = ['a', 'b'];
 const opposite = (side: Side): Side => side === 'a' ? 'b' : 'a';
@@ -83,12 +87,17 @@ const MAX_HOLD_TURN_MS = 60000;
 const NO_INTERACTION_MS = 10 * 60 * 1000;
 const IDLE_MS = {hold:10 * 60 * 1000,auto:3 * 60 * 1000};
 const MAX_EMPTY_AUTO_TURNS = 5;
+const HOLD_ECHO_MS = 350;
+const HOLD_SETUP_MS = 10000;
+const HOLD_BUFFER_SECONDS = 10.5;
+const HOLD_PREROLL_SECONDS = .3;
 
 /** No network, storage, DOM or React dependency: deterministic turn/audio state machine. */
 export class ConversationController {
   private state: ConversationState;
   private listeners = new Set<(state: ConversationState) => void>();
   private providers: Partial<Record<Side, TranslationProvider>> = {};
+  private used: Record<Side, boolean> = {a:false,b:false};
   private epoch = 0;
   private turnCount = 0;
   private turn: Turn | null = null;
@@ -99,6 +108,8 @@ export class ConversationController {
   private interactionTimer: ReturnType<typeof setTimeout> | null = null;
   private emptyAutoTurns = 0;
   private releaseTimer: ReturnType<typeof setTimeout> | null = null;
+  private readyTimer: ReturnType<typeof setTimeout> | null = null;
+  private setupTimer: ReturnType<typeof setTimeout> | null = null;
   private lastReplay: { frames: AudioFrame[]; side: Side } | null = null;
   private replaying = false;
   private readonly now: () => number;
@@ -129,7 +140,35 @@ export class ConversationController {
     for (const callback of this.listeners) callback(this.state);
   }
   private capture(enabled: boolean) { this.options.audio.setCapture(enabled); if (this.state.micLive !== enabled) this.update({micLive:enabled}); }
-  private clearTimers() { if (this.timer) clearTimeout(this.timer); if (this.safetyTimer) clearTimeout(this.safetyTimer); if (this.releaseTimer) clearTimeout(this.releaseTimer); this.timer = this.safetyTimer = this.releaseTimer = null; }
+  private clearTimers() {
+    for (const timer of [this.timer,this.safetyTimer,this.releaseTimer,this.readyTimer,this.setupTimer]) if (timer) clearTimeout(timer);
+    this.timer = this.safetyTimer = this.releaseTimer = this.readyTimer = this.setupTimer = null;
+  }
+  private createSession(side: Side, epoch: number) {
+    const session = this.options.createProvider(side);
+    this.providers[side] = session;
+    this.used[side] = false;
+    // Translation packets have no reliable utterance ID. Replaced connections,
+    // including callbacks already queued before close, must lose ownership.
+    const current = () => epoch === this.epoch && this.providers[side] === session;
+    const output = () => current() && !!this.turn && (this.turn.mode === 'auto' || this.turn.side === side);
+    session.onSourceText(event => { if (output()) this.sourceText(side,event); });
+    session.onTranslatedText(event => { if (output()) this.translatedText(side,event); });
+    session.onTranslatedAudio(frame => { if (output()) this.translatedAudio(side,frame); });
+    session.onError(code => { if (current()) { if (code === 'interrupted') this.rejectAmbiguous(); else if (code === 'session_expired') this.pause(code); else this.fail(code); } });
+    session.onTurnEnd(() => { if (output() && this.turn?.hasVoice) { this.turn.finished[side] = true; this.scheduleFinish(); } });
+    return session;
+  }
+  private closeSession(side: Side) {
+    const session = this.providers[side];
+    delete this.providers[side];
+    session?.stop();
+  }
+  private connectionFailed(error: unknown) {
+    const seconds = error && typeof error === 'object' && 'retryAfterSeconds' in error ? error.retryAfterSeconds : undefined;
+    const retryAt = typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 86400 ? Date.now() + seconds * 1000 : undefined;
+    this.fail(error instanceof Error ? error.message : 'connection_failed', retryAt);
+  }
 
   /** Called by the host only for screen interaction, never by VAD/provider events. */
   recordInteraction() {
@@ -155,26 +194,14 @@ export class ConversationController {
       if (epoch !== this.epoch) return;
       const credentials = await this.options.getCredentials();
       if (epoch !== this.epoch) return;
-      for (const side of sides) {
-        const session = this.options.createProvider(side);
-        this.providers[side] = session;
-        const current = () => epoch === this.epoch && this.state.phase !== 'ended' && this.state.phase !== 'paused';
-        session.onSourceText(event => { if (current()) this.sourceText(side,event); });
-        session.onTranslatedText(event => { if (current()) this.translatedText(side,event); });
-        session.onTranslatedAudio(frame => { if (current()) this.translatedAudio(side,frame); });
-        session.onError(code => { if (current()) { if (code === 'interrupted') this.rejectAmbiguous(); else if (code === 'session_expired') this.pause(code); else this.fail(code); } });
-        session.onTurnEnd(() => { if (current() && this.turn?.hasVoice) { this.turn.finished[side] = true; this.scheduleFinish(); } });
-      }
-      await Promise.all(sides.map(side => this.providers[side]!.start(credentials[side])));
+      if (!credentials.a || !credentials.b) throw new Error('connection_failed');
+      const aSession = this.createSession('a',epoch), bSession = this.createSession('b',epoch);
+      await Promise.all([aSession.start(credentials.a),bSession.start(credentials.b)]);
       if (epoch !== this.epoch) return;
       this.update({phase:'ready'});
       this.enableIdleCapture();
     } catch (error) {
-      if (epoch === this.epoch) {
-        const seconds = error && typeof error === 'object' && 'retryAfterSeconds' in error ? error.retryAfterSeconds : undefined;
-        const retryAt = typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 86400 ? Date.now() + seconds * 1000 : undefined;
-        this.fail(error instanceof Error ? error.message : 'connection_failed', retryAt);
-      }
+      if (epoch === this.epoch) this.connectionFailed(error);
     }
   }
 
@@ -190,7 +217,18 @@ export class ConversationController {
     } else this.capture(this.state.mode === 'auto' && !this.state.fallback && this.state.phase === 'ready');
   }
   hold(side: Side) {
-    if (this.state.mode !== 'hold' || this.state.phase !== 'ready' || this.turn || this.replaying) return;
+    if (this.state.mode !== 'hold' || !['ready','translating','speaking'].includes(this.state.phase)) return;
+    this.capture(false);
+    this.options.audio.stopPlayback();
+    this.replaying = false;
+    const previousSide = this.turn?.side;
+    const previousConnecting = this.turn?.connecting;
+    if (this.turn) this.complete(this.turn.replay.length && !this.turn.playing ? 'completed' : 'cancelled',false);
+    else this.clearTimers();
+    if (previousSide && previousConnecting) this.closeSession(previousSide);
+    // A quiet/completed turn may already be detached. Retire every used Hold
+    // stream, so its delayed errors cannot cancel an untouched opposite turn.
+    for (const usedSide of sides) if (this.used[usedSide]) this.closeSession(usedSide);
     this.beginTurn(side);
     this.capture(true);
   }
@@ -198,7 +236,6 @@ export class ConversationController {
     if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null) return;
     if (!this.turn.hasVoice) {
       this.capture(false);
-      this.providers[side]?.endInput();
       this.complete('cancelled');
       return;
     }
@@ -219,7 +256,7 @@ export class ConversationController {
     const history=previousSide&&this.state.turnId&&!this.state.history.some(value=>value.id===this.state.turnId)
       ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
       : this.state.history;
-    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false} };
+    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
     this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
@@ -248,7 +285,22 @@ export class ConversationController {
     const turn = this.turn;
     if (!turn || turn.end !== null) return;
     if (voiced) this.markVoice(frame,now);
-    this.sendFrame(frame);
+    if (turn.mode === 'hold') {
+      turn.input.push(frame);
+      turn.bufferedSeconds += frame.samples.length / frame.sampleRate;
+      if (!turn.hasVoice) {
+        // Hold captures immediately. Keep the quiet onset locally until speech,
+        // without paying for reconnects on silent taps or sending room silence.
+        while (turn.input.length > 1 && turn.bufferedSeconds - turn.input[0].samples.length / turn.input[0].sampleRate >= HOLD_PREROLL_SECONDS) {
+          const removed = turn.input.shift()!;
+          turn.bufferedSeconds -= removed.samples.length / removed.sampleRate;
+        }
+        return;
+      }
+      if (turn.bufferedSeconds > HOLD_BUFFER_SECONDS) { this.fail('connection_timeout'); return; }
+      if (!this.providers[turn.side!] && !turn.connecting) void this.prepareHold(turn);
+      if (!turn.connecting) this.flushInput(turn);
+    } else this.sendFrame(frame);
     if (this.turn === turn && this.state.mode === 'auto' && now - turn.lastVoice >= 600) this.endInput(turn.lastVoice);
   }
   private markVoice(frame: AudioFrame, now: number) {
@@ -262,25 +314,66 @@ export class ConversationController {
   }
   private sendFrame(frame: AudioFrame) {
     const turn = this.turn;
-    if (!turn || turn.end !== null) return;
+    if (!turn) return;
     const destinations = turn.mode === 'auto' ? sides : [turn.side!];
     for (const side of destinations) {
       // A streaming generation may finish before a held utterance does. New
       // input invalidates that earlier signal; wait for this segment instead.
       turn.finished[side] = false;
+      this.used[side] = true;
       this.providers[side]?.sendAudio(frame);
       if (this.turn !== turn) return; // A synchronous transport error may complete the turn.
       turn.seconds += frame.samples.length / frame.sampleRate;
+    }
+  }
+  private flushInput(turn: Turn) {
+    const input = turn.input;
+    turn.input = [];
+    turn.bufferedSeconds = 0;
+    for (const frame of input) {
+      if (this.turn !== turn) return;
+      this.sendFrame(frame);
+    }
+  }
+  private async prepareHold(turn: Turn) {
+    const side = turn.side!, epoch = this.epoch;
+    turn.connecting = true;
+    this.setupTimer = setTimeout(() => {
+      if (this.turn === turn && epoch === this.epoch) this.fail('connection_timeout');
+    }, HOLD_SETUP_MS);
+    try {
+      const credentials = await this.options.getCredentials(side);
+      if (this.turn !== turn || epoch !== this.epoch) return;
+      const credential = credentials[side];
+      if (!credential) throw new Error('connection_failed');
+      const session = this.createSession(side,epoch);
+      await session.start(credential);
+      if (this.turn !== turn || epoch !== this.epoch || this.providers[side] !== session) return;
+      if (this.setupTimer) clearTimeout(this.setupTimer);
+      this.setupTimer = null;
+      turn.connecting = false;
+      turn.inputSecondsAtStart[side] = session.getInputSecondsSent?.() ?? null;
+      this.flushInput(turn);
+      if (this.turn === turn && turn.end !== null) {
+        // Network setup time must not spend the response/quiet deadline before
+        // the buffered utterance and its provider tail have reached the wire.
+        turn.responseStart = this.now();
+        session.endInput();
+        this.scheduleFinish();
+      }
+    } catch (error) {
+      if (this.turn === turn && epoch === this.epoch) this.connectionFailed(error);
     }
   }
   private endInput(end: number) {
     const turn = this.turn;
     if (!turn || turn.end !== null) return;
     turn.end = end;
+    turn.responseStart = end;
     this.capture(false);
     if (this.safetyTimer) clearTimeout(this.safetyTimer);
     const destinations = turn.mode === 'auto' ? sides : [turn.side!];
-    for (const side of destinations) this.providers[side]?.endInput();
+    if (!turn.connecting) for (const side of destinations) this.providers[side]?.endInput();
     this.update({phase:'translating'});
     this.flushAudio();
     this.scheduleFinish();
@@ -363,6 +456,8 @@ export class ConversationController {
       }
       turn.playing = true;
       turn.lastDrainAt = null;
+      if (this.readyTimer) clearTimeout(this.readyTimer);
+      this.readyTimer = null;
       this.update({phase:'speaking',speakingSide:opposite(turn.side)});
       this.options.audio.play(playback, () => {
         if (this.turn === turn && turn.firstAudio === null) turn.firstAudio = this.now();
@@ -378,12 +473,25 @@ export class ConversationController {
     if (this.turn) {
       if (this.turn.playing) this.turn.lastDrainAt = this.now();
       this.turn.playing = false;
+      this.scheduleHoldReady(this.turn);
       this.scheduleFinish();
     }
   }
+  private scheduleHoldReady(turn: Turn) {
+    if (turn.mode !== 'hold' || !turn.replay.length || turn.playing) return;
+    if (this.readyTimer) clearTimeout(this.readyTimer);
+    this.readyTimer = setTimeout(() => {
+      this.readyTimer = null;
+      if (this.turn !== turn || turn.playing) return;
+      this.lastReplay = {side:turn.side!,frames:turn.replay};
+      // Readiness is permission to take over, not a claim that the continuous
+      // provider stream has completed. Late continuation still owns this turn.
+      this.update({phase:'ready',activeSide:null,speakingSide:null,canReplay:true});
+    }, Math.max(0,HOLD_ECHO_MS - (this.now() - (turn.lastDrainAt ?? this.now()))));
+  }
   private scheduleFinish() {
     const turn = this.turn;
-    if (!turn || turn.end === null) return;
+    if (!turn || turn.end === null || turn.connecting) return;
     if (this.timer) clearTimeout(this.timer);
     const hasOutput = turn.replay.length > 0;
     const completeSignal = this.options.settings.provider === 'gemini' && turn.side && turn.finished[turn.side];
@@ -393,7 +501,8 @@ export class ConversationController {
     // a separate 350 ms delay here used to charge that guard twice.
     // Without a signal, early streamed output cannot spend the quiet window
     // before the speaker's final voice and cut off the new input's response.
-    const wait = completeSignal ? 0 : hasOutput ? Math.max(0, quiet - (this.now() - Math.max(turn.lastEvent, turn.end))) : Math.max(1, NO_OUTPUT_MS - (this.now() - turn.end));
+    const responseStart = turn.responseStart ?? turn.end;
+    const wait = completeSignal ? (turn.mode === 'hold' ? Math.max(0,HOLD_ECHO_MS - (this.now() - (turn.lastDrainAt ?? this.now()))) : 0) : hasOutput ? Math.max(0, quiet - (this.now() - Math.max(turn.lastEvent, responseStart))) : Math.max(1, NO_OUTPUT_MS - (this.now() - responseStart));
     this.timer = setTimeout(() => {
       if (this.turn !== turn) return;
       if (turn.playing) return;
@@ -452,7 +561,7 @@ export class ConversationController {
       }
     }
     const ready = () => { this.update({phase:'ready',activeSide:null,speakingSide:null,canReplay:!!this.lastReplay}); if (allowCapture) this.enableIdleCapture(); };
-    if (outcome === 'completed' && allowCapture) {
+    if (outcome === 'completed' && allowCapture && turn?.mode === 'auto') {
       // Continuous provider streams do not carry our utterance IDs. Keep both
       // buttons/capture blocked while late output is discarded with no turn.
       this.update({phase:'translating',activeSide:null,speakingSide:null});
@@ -475,7 +584,14 @@ export class ConversationController {
   }
   async resume() { if (this.state.phase === 'paused') await this.connect(); }
   replay() {
-    if (!this.lastReplay || this.turn || this.state.phase !== 'ready') return;
+    if (!this.lastReplay || this.state.phase !== 'ready') return;
+    if (this.turn) {
+      if (this.turn.mode !== 'hold' || this.turn.playing) return;
+      const side = this.turn.side!;
+      this.complete('completed',false);
+      this.closeSession(side);
+    }
+    if (this.state.mode === 'hold') for (const side of sides) if (this.used[side]) this.closeSession(side);
     this.capture(false);
     this.replaying = true;
     this.update({phase:'speaking',speakingSide:opposite(this.lastReplay.side)});

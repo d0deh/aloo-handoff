@@ -274,7 +274,7 @@ describe('credential-free live harness', () => {
     vi.useFakeTimers();
     await expect(runLiveCheck(options({ fixture: false }))).rejects.toThrow('task_budget_required');
     const order: string[] = []; let used = 0;
-    const taskLease: TaskLease = { reserve: () => { order.push('reserve'); return ++used; }, finish: () => { order.push('finish'); },
+    const taskLease: TaskLease = { reserve: () => { order.push('reserve'); return ++used; }, reserveReplacement: () => { throw Error('fixture_unexpected_replacement'); }, finish: () => { order.push('finish'); },
       status: () => ({ scope: 'gemini-live-fix-2026-11-12', used, limit: LIVE_TASK_LIMIT, remaining: LIVE_TASK_LIMIT-used }), release: () => {} };
     await expect(runLiveCheck(options({ fixture: false, taskLease, directions: [{ provider: 'openai', source: 'en', target: 'zh' }] }))).rejects.toThrow('task_provider_not_authorized');
     expect(used).toBe(0);

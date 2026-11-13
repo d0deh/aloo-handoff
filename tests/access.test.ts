@@ -9,6 +9,29 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 const request = (path: string, body: unknown, cookie?: string) => new NextRequest(`https://test.example/api/${path}`, { method: 'POST', headers: { origin: 'https://test.example', 'content-type': 'application/json', ...(cookie ? { cookie: `${ACCESS_COOKIE}=${cookie}` } : {}) }, body: JSON.stringify(body) });
 const pair = { provider: 'gemini', a: 'ar', b: 'en' };
 describe('tester gate', () => {
+  it.each(['a','b'] as const)('mints exactly one opposite-target credential for replacement side %s',async side=>{
+    vi.stubEnv('TESTER_PASSCODE','fixture-pass');vi.stubEnv('GEMINI_API_KEY','fixture-key');
+    const fetcher=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({name:'auth_tokens/single'})));
+    vi.stubGlobal('fetch',fetcher);
+    const response=await session(request('session',{...pair,side},signAccess('fixture-pass')));
+    expect(response.status).toBe(200);expect(fetcher).toHaveBeenCalledOnce();
+    const body=await response.json();expect(Object.keys(body)).toEqual([side==='a'?'toB':'toA']);
+    expect(body[side==='a'?'toB':'toA']).toMatchObject({token:'auth_tokens/single',target:side==='a'?'en':'ar'});
+    const mint=JSON.parse(fetcher.mock.calls[0][1].body);expect(mint.uses).toBe(1);
+    expect(mint.bidiGenerateContentSetup.generationConfig.translationConfig.targetLanguageCode).toBe(side==='a'?'en':'ar');
+  });
+  it('charges singleton replacements one unit and refuses a pair when only one IP or daily unit remains',async()=>{
+    const req=request('session',pair),now=Date.now();let store=new MemoryRateLimitStore();
+    for(let index=0;index<29;index++)await limitMint(req,store,now,1);
+    await expect(limitMint(req,store,now,2)).rejects.toMatchObject({status:429});
+    await expect(limitMint(req,store,now,1)).resolves.toBeUndefined();
+    await expect(limitMint(req,store,now,1)).rejects.toMatchObject({status:429});
+    vi.stubEnv('DAILY_SESSION_BUDGET','3');store=new MemoryRateLimitStore();
+    await limitMint(req,store,now,2);
+    await expect(limitMint(req,store,now,2)).rejects.toMatchObject({code:'daily_budget_exhausted'});
+    await expect(limitMint(req,store,now,1)).resolves.toBeUndefined();
+    await expect(limitMint(req,store,now,1)).rejects.toMatchObject({code:'daily_budget_exhausted'});
+  });
   it.each([false,true])('reports only provider availability booleans before Start with access=%s',async signedIn=>{
     vi.stubEnv('TESTER_PASSCODE','fixture-pass');
     vi.stubEnv('OPENAI_API_KEY','');vi.stubEnv('GEMINI_API_KEY','fixture-secret-not-for-client');

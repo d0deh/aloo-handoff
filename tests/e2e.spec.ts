@@ -622,13 +622,14 @@ test('OpenAI setup failure keeps localized recovery without a stale speaking inv
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 
-test('both facing panels show waiting feedback and an empty Hold turn can be tried again without minting',async({page,blockedNetwork})=>{
+test('both facing panels retain waiting feedback and a new voiced Hold renews its direction',async({page,blockedNetwork})=>{
   await page.clock.install();const fixture=await installFixture(page);await startEnglish(page);
   const conversation=page.locator('.conversation');const button=page.getByTestId('speaker-a').getByRole('button');
   await hold(page,button);await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
   await page.keyboard.up('Space');await fixture.voice(false);await expect(conversation).toHaveAttribute('data-phase','translating');
   const waiting=page.locator('.speaker[data-waiting=true] .hold-button');
-  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Wait for translation','انتظر الترجمة']);
+  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Hold to talk','اضغط مطولًا للتحدث']);
+  for(const button of await waiting.all())await expect(button).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('.processing-notice')).toHaveCount(0);
   await expect(conversation).toHaveAttribute('data-transfer-active','true');
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -636,7 +637,8 @@ test('both facing panels show waiting feedback and an empty Hold turn can be tri
   await page.clock.fastForward(13000);
   const notice=page.locator('.session-message');await expect(notice.locator('[lang=en]')).toHaveText('No translated audio arrived. Try speaking again.');
   await expect(notice.getByRole('button')).toHaveCount(0);await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeEnabled();
-  await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);
+  const beforeRetry=fixture.nonzeroCount();await hold(page,button);await expect(notice).toHaveCount(0);
+  await expect.poll(fixture.nonzeroCount).toBeGreaterThan(beforeRetry);expect(fixture.requests).toBe(2);
   await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();
   await expect(page.getByRole('button',{name:'Start conversation',exact:true})).toBeFocused();expect(blockedNetwork).toEqual([]);
 });
@@ -649,7 +651,8 @@ test('speaking limit preserves pending translation and lets Hold start its next 
   const notice=page.locator('.session-message');await expect(notice.locator('[lang=en]')).toHaveText('Speaking limit reached. Continue in a new turn.');
   await expect(notice.getByRole('button')).toHaveCount(0);
   fixture.translate('en','مرحبا','Hello','ar',0.3);await expect(page.getByTestId('translation-b')).toHaveText('Hello');
-  await ready(page);await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);
+  await ready(page);const beforeRetry=fixture.nonzeroCount();await hold(page,button);await expect(notice).toHaveCount(0);
+  await expect.poll(fixture.nonzeroCount).toBeGreaterThan(beforeRetry);expect(fixture.requests).toBe(2);
   await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
 // Import-safe helpers shared by Playwright's CommonJS loader and the ESM CLI.
 // No import.meta, environment access, credential reads or execution on import.
 import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
-export const LAYOUT_LIVE_CASES=['layout-six-hold','layout-six-auto','layout-cold-ar-hold','layout-cold-ar-auto','layout-ten-interrupt'];
+export const LAYOUT_LIVE_CASES=['layout-six-hold','layout-six-auto','layout-cold-ar-hold','layout-cold-ar-auto','layout-six-pacing','layout-onset-en-hold','layout-onset-ar-hold','layout-onset-en-auto','layout-onset-ar-auto','layout-ten-interrupt'];
 export function liveBrowserOptions(args, ci) {
   if (ci) throw new Error('live_browser_forbidden_in_ci');
   if (!args.includes('--live')) throw new Error('live_browser_requires_explicit_live_flag');
@@ -30,6 +30,7 @@ export function liveBrowserOptions(args, ci) {
   if(options.evidence.startsWith('layout-')||LAYOUT_LIVE_CASES.includes(options.only)){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!options.evidence.startsWith('layout-')||!LAYOUT_LIVE_CASES.includes(options.only))throw Error('live_browser_layout_scope');
     if(options.only==='layout-ten-interrupt'&&options.evidence!=='layout-final')throw Error('live_browser_layout_scope');
+    if((options.only==='layout-six-pacing'||options.only.startsWith('layout-onset-'))&&options.evidence==='layout-before')throw Error('live_browser_layout_scope');
   }else if(options.evidence.startsWith('fix-')){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six'].includes(options.only))throw Error('live_browser_fix_scope');
   }else if(options.baseURL===DEPLOYMENT_TARGETS['alo-next'].origin||options.evidence==='redesign'){
@@ -42,6 +43,14 @@ export function liveSessionRequestAllowed(url,method,body,origin,source,target,m
   if(url!==origin+'/api/session'||method!=='POST'||!['http://localhost:3100',...DEPLOYMENT_ORIGINS].includes(origin))return false;
   try { const value=JSON.parse(body);return value?.provider==='gemini'&&value.a===source&&value.b===target&&['hold','auto'].includes(mode)&&value.mode===mode&&Object.keys(value).every(key=>['provider','a','b','mode'].includes(key)); }
   catch { return false; }
+}
+/** Explicit mint count: pairs at start, exactly the pressed direction on renewal.
+ * @param {string|null} replacementSide */
+export function layoutSessionRequestCost(url,method,body,origin,a,b,mode,replacementSide=null){
+  if(replacementSide===null)return liveSessionRequestAllowed(url,method,body,origin,a,b,mode)?2:0;
+  if(origin!==DEPLOYMENT_TARGETS['alo-next'].origin||url!==origin+'/api/session'||method!=='POST'||mode!=='hold'||!['a','b'].includes(replacementSide))return 0;
+  try{const value=JSON.parse(body);return value?.provider==='gemini'&&value.a===a&&value.b===b&&value.mode==='hold'&&value.side===replacementSide&&Object.keys(value).every(key=>['provider','a','b','mode','side'].includes(key))?1:0;}
+  catch{return 0;}
 }
 /** App HTTP stays on the selected origin, including POST redirect boundaries.
  * @param {import('@playwright/test').Route} route */

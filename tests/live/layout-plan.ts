@@ -1,0 +1,27 @@
+export type LayoutLanguage='en'|'ar';
+export type LayoutSide='a'|'b';
+export type LayoutPlan={name:string;mode:'hold'|'auto';first:LayoutLanguage;turns:number;controlled:boolean;sameDirection:boolean;nearOnset:boolean;interruptAfter:number[];unitLimit:number};
+
+export const layoutPlans:LayoutPlan[]=[
+ {name:'layout-six-hold',mode:'hold',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:6},
+ {name:'layout-six-auto',mode:'auto',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},
+ {name:'layout-cold-ar-hold',mode:'hold',first:'ar',turns:1,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},
+ {name:'layout-cold-ar-auto',mode:'auto',first:'ar',turns:1,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},
+ {name:'layout-six-pacing',mode:'hold',first:'en',turns:6,controlled:true,sameDirection:false,nearOnset:false,interruptAfter:[2,3],unitLimit:6},
+ ...(['en','ar'] as const).flatMap(first=>(['hold','auto'] as const).map(mode=>({name:`layout-onset-${first}-${mode}`,mode,first,turns:2,controlled:false,sameDirection:true,nearOnset:true,interruptAfter:[],unitLimit:mode==='hold'?3:2}))),
+ {name:'layout-ten-interrupt',mode:'hold',first:'en',turns:10,controlled:true,sameDirection:false,nearOnset:false,interruptAfter:[1,2,3,4,5,6,7,8,9],unitLimit:10},
+];
+
+export function plannedTurn(plan:LayoutPlan,index:number){
+ if(!Number.isInteger(index)||index<0||index>=plan.turns)throw Error('fixture_invalid_turn');
+ const side:LayoutSide=plan.sameDirection||index%2===0?'a':'b';
+ const language:LayoutLanguage=side==='a'?plan.first:plan.first==='en'?'ar':'en';
+ return {side,language,target:(language==='en'?'ar':'en') as LayoutLanguage,interrupt:plan.interruptAfter.includes(index+1)};
+}
+
+/** Preserve the waveform finding while refusing to blame a deliberately late press. */
+export function appClippingInterpretation(waveform:string,pressToReferenceSpeechMs:number|null,nearNativeHold:boolean,setupBeforeSource=true){
+ if(!setupBeforeSource)return {verdict:'inconclusive',reason:'late_fixture_setup'};
+ if(nearNativeHold&&(pressToReferenceSpeechMs===null||pressToReferenceSpeechMs<=0))return {verdict:'inconclusive',reason:pressToReferenceSpeechMs===null?'missing_press_timing':'late_fixture_press'};
+ return {verdict:waveform,reason:'same_processed_reference'};
+}

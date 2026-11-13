@@ -8,6 +8,10 @@ afterEach(()=>{
   vi.unstubAllGlobals();
 });
 describe('session boundary',()=>{
+  it('validates the optional replacement direction without forwarding unknown fields',()=>{
+    expect(parsePair({provider:'gemini',a:'ar',b:'en',side:'a',uses:99})).toEqual({provider:'gemini',a:'ar',b:'en',side:'a'});
+    for(const side of [null,'en','both',0,{},['a']])expect(()=>parsePair({provider:'gemini',a:'ar',b:'en',side})).toThrow('invalid_request');
+  });
   it('rejects impossible two-way OpenAI Arabic and identical pairs',()=>{
     expect(()=>parsePair({provider:'openai',a:'ar',b:'en'})).toThrow('unsupported_pair');
     expect(()=>parsePair({provider:'gemini',a:'ar',b:'ar'})).toThrow('unsupported_pair');

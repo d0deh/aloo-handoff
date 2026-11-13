@@ -203,7 +203,7 @@ export default function Home(){
       const current=new ConversationController({
         settings,audio,initialHistory,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
-        getCredentials:()=>requestCredentials(settings),
+        getCredentials:side=>requestCredentials(settings,side),
         onMetric:metric=>{try{const values=parseMetrics(readStoredValue(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
       });
       controller.current=current;

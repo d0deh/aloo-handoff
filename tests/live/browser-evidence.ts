@@ -68,6 +68,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   if(typeof AudioBufferSourceNode!=='undefined'){
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){
+      if(window.__aloEvidenceInputNodes?.has(this))return start.apply(this,args);
       const data=this.buffer?.getChannelData(0);
       if(probe.firstInput&&this.buffer){
         probe.playbackNodesStarted=(probe.playbackNodesStarted??0)+1;

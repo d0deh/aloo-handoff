@@ -68,7 +68,8 @@ function ListenerTranslation({text,language,onDismiss}:{text:string;language:typ
   const box=useRef<HTMLDivElement>(null),words=useRef<HTMLParagraphElement>(null);
   useLayoutEffect(()=>{
     const previous=document.activeElement,reading=box.current;
-    reading?.focus({preventScroll:true});
+    // This reader is non-modal: a late presentation must not take the next press.
+    if(!previous?.matches('button,a[href],input,select,textarea,[role="button"]'))reading?.focus({preventScroll:true});
     return()=>{if(document.activeElement===reading&&previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});};
   },[]);
   useLayoutEffect(()=>{
@@ -97,7 +98,7 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const listening=snapshot.micLive&&(snapshot.activeSide===side||snapshot.mode==='auto'&&(!snapshot.activeSide||layout==='upright'));
   const speaking=snapshot.phase==='speaking'&&snapshot.speakingSide===side;
   const waiting=isWaiting(snapshot);
-  const blocked=snapshot.phase!=='ready'&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
+  const blocked=snapshot.phase!=='ready'&&!(snapshot.mode==='hold'&&['translating','speaking'].includes(snapshot.phase))&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'?copy.paused:blocked?copy.wait:copy.ready;
   const label=listening?copy.listening:blocked?status:copy.hold;
   const singleAuto=layout==='upright'&&snapshot.mode==='auto';

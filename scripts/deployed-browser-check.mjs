@@ -18,8 +18,8 @@ export function parseArguments(args){
   }
   options.url=options.url.replace(/\/$/,'');
   if(!DEPLOYMENT_ORIGINS.includes(options.url))throw Error('unauthorized_origin');
-  if(!['before-design','after-design','after-polish','redesign','fix'].includes(options.phase))throw Error('invalid_phase');
-  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(['redesign','fix'].includes(options.phase)))throw Error('origin_phase_mismatch');
+  if(!['before-design','after-design','after-polish','redesign','fix','layout'].includes(options.phase))throw Error('invalid_phase');
+  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(['redesign','fix','layout'].includes(options.phase)))throw Error('origin_phase_mismatch');
   return options;
 }
 

@@ -8,12 +8,12 @@ import {PcmResampler} from '../src/providers/pcm';
 import {compareFirst300ms,compareFirstWord,compareSourceEnvelope} from './live/pcm-evidence';
 import {installLayoutCapture} from './live/layout-evidence';
 
-it('distinguishes intact and late-gated native PCM under production processing',async()=>{
+it('distinguishes 100 ms early and late native gates under production processing',async()=>{
  const directory=mkdtempSync(join(tmpdir(),'alo-native-onset-')),wav=join(directory,'input.wav');
  prepareMicrophone('tests/fixtures/speech/en.wav',wav,1);
  const fixture=readSpeechFixture('tests/fixtures/speech/en.wav'),reference=Array.from(new PcmResampler(16000).process({samples:Float32Array.from(fixture.samples),sampleRate:fixture.rate}));
  const results=[];
- try{for(const gateDelayMs of [0,1200]){
+ try{for(const gateDelayMs of [900,1200]){
    const browser=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${wav}%noloop`,'--autoplay-policy=no-user-gesture-required']});
    try{
      const context=await browser.newContext({permissions:['microphone']});

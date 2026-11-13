@@ -56,7 +56,7 @@ export async function installFixture(page: Page, options: { denied?: boolean } =
     };
   }, { denied: options.denied ?? false });
   await page.route('**/api/session', async route => {
-    const settings = route.request().postDataJSON() as { a: string; b: string; provider: string };
+    const settings = route.request().postDataJSON() as { a: string; b: string; provider: string; side?: 'a' | 'b' };
     requests++;
     const clientNow=await page.evaluate(()=>Date.now());
     const credential = (target: string) => {
@@ -64,7 +64,7 @@ export async function installFixture(page: Page, options: { denied?: boolean } =
       credentials.set(token, target);
       return { token, target, expiresAt: clientNow + 60_000 };
     };
-    await route.fulfill({ json: { toA: credential(settings.a), toB: credential(settings.b) } });
+    await route.fulfill({ json: settings.side === 'a' ? {toB:credential(settings.b)} : settings.side === 'b' ? {toA:credential(settings.a)} : {toA:credential(settings.a),toB:credential(settings.b)} });
   });
   await page.routeWebSocket(/wss:\/\/generativelanguage\.googleapis\.com\//, socket => {
     const token = new URL(socket.url()).searchParams.get('access_token') ?? '';
@@ -136,6 +136,7 @@ export async function hold(page: Page, button: Locator) {
 }
 
 export async function ready(page: Page) {
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
   await expect(page.getByTestId('speaker-a').getByRole('button')).toBeEnabled();
   await expect(page.getByTestId('speaker-b').getByRole('button')).toBeEnabled();
 }

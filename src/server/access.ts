@@ -96,13 +96,13 @@ export async function limitAccess(request: NextRequest, store = rateStore()) {
   if (!await store.take(`access:${clientKey(request)}`, 6, 600)) throw new SessionError('rate_limited', 429);
   if (!await store.take('access:global', 60, 3600)) throw new SessionError('global_access_rate_limited', 429);
 }
-export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now()) {
-  // Each conversation mints two provider credentials, so count two units.
-  const result = await store.takeWithRetry(`mint:${clientKey(request)}`, 30, 600, 2);
+export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now(), units: 1 | 2 = 2) {
+  // Charge the actual credentials: a new pair costs two; a Hold replacement one.
+  const result = await store.takeWithRetry(`mint:${clientKey(request)}`, 30, 600, units);
   if (!result.allowed) throw new SessionError('rate_limited', 429, result.retryAfterSeconds);
   const budget = Number(process.env.DAILY_SESSION_BUDGET ?? '300');
   if (!Number.isSafeInteger(budget) || budget < 0) throw new SessionError('budget_not_configured', 503);
   const day = new Date(now).toISOString().slice(0, 10);
   const seconds = Math.ceil((Date.parse(`${day}T00:00:00Z`) + 86400000 - now) / 1000);
-  if (!await store.take(`daily:${day}`, budget, seconds, 2)) throw new SessionError('daily_budget_exhausted', 503);
+  if (!await store.take(`daily:${day}`, budget, seconds, units)) throw new SessionError('daily_budget_exhausted', 503);
 }

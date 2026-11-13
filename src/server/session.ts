@@ -2,18 +2,19 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { outputLanguages, supportsPair } from '../providers/languages';
 import { geminiSetup } from '../providers/gemini-instruction';
-import type { Language, ProviderId, SessionCredential } from '../providers/types';
+import type { Language, ProviderId, SessionCredential, Side } from '../providers/types';
 
 export class SessionError extends Error {
   constructor(public code: string, public status: number, public retryAfterSeconds?: number) { super(code); }
 }
-export function parsePair(value: unknown): {provider: ProviderId; a: Language; b: Language} {
+export function parsePair(value: unknown): {provider: ProviderId; a: Language; b: Language; side?: Side} {
   if (!value || typeof value !== 'object') throw new SessionError('invalid_request', 400);
-  const {provider,a,b} = value as Record<string, unknown>;
+  const {provider,a,b,side} = value as Record<string, unknown>;
+  if (side !== undefined && side !== 'a' && side !== 'b') throw new SessionError('invalid_request',400);
   if (provider !== 'gemini' && provider !== 'openai') throw new SessionError('invalid_provider',400);
   if (typeof a !== 'string' || typeof b !== 'string' || !supportsPair(provider,a as Language,b as Language))
     throw new SessionError('unsupported_pair',400);
-  return {provider,a:a as Language,b:b as Language};
+  return {provider,a:a as Language,b:b as Language,...(side ? {side} : {})};
 }
 export async function mintCredentials(provider: ProviderId, targets: Language[], key: string, fetcher: typeof fetch = fetch): Promise<SessionCredential[]> {
   if (!targets.length || targets.length > 2 || targets.some(target => !outputLanguages[provider].includes(target))) {

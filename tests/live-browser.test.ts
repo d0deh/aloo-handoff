@@ -70,7 +70,7 @@ describe('explicit live browser boundary',()=>{
         expect(liveSessionRequestAllowed(new URL(String(url),origin).href,init?.method,init?.body,origin,a,b,mode)).toBe(true);
         return new Response(JSON.stringify({toA:{},toB:{}}),{status:200});
       });
-      await requestCredentials({provider:'gemini',a,b,mode},fetcher);expect(fetcher).toHaveBeenCalledOnce();
+      await requestCredentials({provider:'gemini',a,b,mode},undefined,fetcher);expect(fetcher).toHaveBeenCalledOnce();
     }
   });
   it('imports without execution and requires live consent outside CI',()=>{

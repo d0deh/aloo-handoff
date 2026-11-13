@@ -99,7 +99,7 @@ test('self review: ten taps, sixty-second Hold, mute replay and End during playb
   await hold(page,a);await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(beforeFinalTurn);await translated(page,fixture,8);
   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','speaking');await shot(page,'15-before-end-during-playback');
   await page.getByRole('button',{name:'End',exact:true}).click();await expect(page.getByRole('button',{name:'Start conversation',exact:true})).toBeFocused();await microphonesStopped(page);
-  const count=fixture.count();await page.clock.fastForward(10000);expect(fixture.count()).toBe(count);expect(fixture.requests).toBe(1);await shot(page,'16-ended-playback');expect(blockedNetwork).toEqual([]);
+  const count=fixture.count();await page.clock.fastForward(10000);expect(fixture.count()).toBe(count);expect(fixture.requests).toBe(2);await shot(page,'16-ended-playback');expect(blockedNetwork).toEqual([]);
 });
 
 test('self review: selecting the other language swaps the pair; route reload and browser Back remain usable',async({page,blockedNetwork})=>{

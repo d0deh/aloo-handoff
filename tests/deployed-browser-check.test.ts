@@ -24,6 +24,8 @@ describe('credential-free deployed Chromium check',()=>{
   it('pins redesign requests to the isolated target and cannot cross into the existing deployment',()=>{
     const preview='https://alo-next.d0deh7.workers.dev';
     expect(parseArguments(['--url',preview,'--phase','fix'])).toMatchObject({url:preview,phase:'fix'});
+    expect(parseArguments(['--url',preview,'--phase','layout'])).toMatchObject({url:preview,phase:'layout'});
+    expect(()=>parseArguments(['--url',options.url,'--phase','layout'])).toThrow('origin_phase_mismatch');
     expect(()=>parseArguments(['--url',options.url,'--phase','fix'])).toThrow('origin_phase_mismatch');
     expect(parseArguments(['--url',preview,'--phase','redesign'])).toEqual({url:preview,phase:'redesign'});
     expect(()=>parseArguments(['--url',preview,'--phase','after-polish'])).toThrow('origin_phase_mismatch');
