@@ -1,0 +1,6630 @@
+{
+  "runId": "redesign-1794557570140",
+  "status": "complete",
+  "options": {
+    "locale": "en",
+    "pair": {
+      "a": "en",
+      "b": "ar"
+    },
+    "viewport": {
+      "width": 375,
+      "height": 812
+    },
+    "theme": "dark",
+    "key": "en-en-ar-375x812-dark"
+  },
+  "sourceHashes": [
+    {
+      "path": "src/app/page.tsx",
+      "sha256": "a8fb1c3393a3dd9640b79afa03fd6569f69816bc2f7ed9a11b719e9045419777"
+    },
+    {
+      "path": "src/app/globals.css",
+      "sha256": "11d0a3fe4dd14c438295ab2bf9b29d343e5d212c56861423e524d23a7321b4b1"
+    },
+    {
+      "path": "src/app/shell.css",
+      "sha256": "0a3c0fa777af0e0b35a841839e34c51963422f92cb001e7181a4a0f3240dbf67"
+    },
+    {
+      "path": "src/app/conversation.css",
+      "sha256": "fabab1307c77c3c8a0b3ee3d8445124ecc2740340f6588d06c2cb8da8ad4a453"
+    },
+    {
+      "path": "src/app/conversation-view.tsx",
+      "sha256": "52e735d5c804b104f651a8484fd7cb3e671a887fff2c19bdc5895189dcbaa78d"
+    },
+    {
+      "path": "src/core/conversation-copy.ts",
+      "sha256": "09d27d27145f53b9a1471709f2e17d913249b8b2552a24675d4979330fc439c4"
+    },
+    {
+      "path": "src/app/locale.tsx",
+      "sha256": "5892f69ae83de93c71069ba60b6186645c466849ee5fce7c8708f0b7ec9bb21e"
+    },
+    {
+      "path": "src/app/language-picker.tsx",
+      "sha256": "cc37ad9bd8fa1cf380d27478d2ec5e7a9f11aa412dfa6afd918fb6b7da2326fe"
+    },
+    {
+      "path": "src/app/theme-control.tsx",
+      "sha256": "0de49cb52bfa8d0bf5f6cd62eee21b11c8be114f75b765ada9f1c1e1bbe2f5f1"
+    },
+    {
+      "path": "src/app/access-form.tsx",
+      "sha256": "978e215c795e0bf483dd6fd0a7aa688ff045feb7a8c5970934a02ed2f1d75856"
+    },
+    {
+      "path": "src/app/install-control.tsx",
+      "sha256": "3cdbc23aa4b2423d2d4ab7440bf49cbe9c33090116e9426e770aca46c48b4579"
+    },
+    {
+      "path": "public/offline.js",
+      "sha256": "ee411222028db21aa35b15685d5f8ce7ceade21f810cbcbf8226aacee7a29799"
+    },
+    {
+      "path": "public/offline.css",
+      "sha256": "0d2ec0a4af06a48deed20835a107a07d909a505b801a876253891f3308f8994c"
+    },
+    {
+      "path": "tests/redesign-matrix.spec.ts",
+      "sha256": "300c62cae8b6f78655345c13adb8ec5ceaf4e44cc7ea3a5f6ee43ac0fa1d0030"
+    },
+    {
+      "path": "tests/redesign-conversation-matrix.ts",
+      "sha256": "20d0deadaa4c165760737068e21250b1bfbfbef7c629852b33adb4e900f382cf"
+    }
+  ],
+  "entries": [
+    {
+      "file": "matrix/en-en-ar-375x812-dark/home-fresh-en.jpg",
+      "state": "home",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:05.590Z",
+      "sha256": "d334066ffdc6d6270b6cccfde1b3164402582eaef65e709c617758da0959bee6",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch square-control",
+            "x": 247,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 303,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 100.0625,
+            "width": 327,
+            "height": 221.21875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "swap-button",
+            "x": 163.5,
+            "y": 301.28125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 329.28125,
+            "width": 327,
+            "height": 221.21875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 603,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 603,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button home-start",
+            "x": 24,
+            "y": 676,
+            "width": 327,
+            "height": 64
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-control",
+            "x": 24,
+            "y": 756,
+            "width": 88.03125,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 234.234375,
+            "y": 756,
+            "width": 59.359375,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 297.59375,
+            "y": 756,
+            "width": 53.40625,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": {
+          "centerXError": 0,
+          "centerYError": 0,
+          "textOverlaps": false,
+          "centerHitsSwap": true
+        },
+        "modal": null,
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/home-switched-ar.jpg",
+      "state": "home",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:05.655Z",
+      "sha256": "c65d844b5c037c5f233dde200825d141cd8cd766fb31bc477c05cfbcbcc85430",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch square-control",
+            "x": 80,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 24,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 100.0625,
+            "width": 327,
+            "height": 219.921875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "swap-button",
+            "x": 163.5,
+            "y": 299.984375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 327.984375,
+            "width": 327,
+            "height": 219.921875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 603,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 603,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button home-start",
+            "x": 24,
+            "y": 676,
+            "width": 327,
+            "height": 64
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-control",
+            "x": 251,
+            "y": 756,
+            "width": 100,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 82.734375,
+            "y": 756,
+            "width": 72.140625,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 756,
+            "width": 54.734375,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": {
+          "centerXError": 0,
+          "centerYError": 0,
+          "textOverlaps": false,
+          "centerHitsSwap": true
+        },
+        "modal": null,
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/language-picker-a-fresh-en.jpg",
+      "state": "language-picker-a",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:05.840Z",
+      "sha256": "3b570986dcb6029fcec40d847968adc1875d4ecbb5a88624476daf4001bba54c",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 294,
+            "y": 92.8125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ar",
+            "className": "",
+            "x": 33,
+            "y": 152.8125,
+            "width": 309,
+            "height": 67.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-en",
+            "className": "",
+            "x": 33,
+            "y": 219.90625,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-zh",
+            "className": "",
+            "x": 33,
+            "y": 283.40625,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ur",
+            "className": "",
+            "x": 33,
+            "y": 346.90625,
+            "width": 309,
+            "height": 67.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-hi",
+            "className": "",
+            "x": 33,
+            "y": 414,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-id",
+            "className": "",
+            "x": 33,
+            "y": 477.5,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-tr",
+            "className": "",
+            "x": 33,
+            "y": 541,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-fr",
+            "className": "",
+            "x": 33,
+            "y": 604.5,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-es",
+            "className": "",
+            "x": 33,
+            "y": 668,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-bn",
+            "className": "",
+            "x": 33,
+            "y": 731.5,
+            "width": 309,
+            "height": 63.5
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 75.8125,
+          "width": 343,
+          "height": 736.1875
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/language-picker-a-switched-ar.jpg",
+      "state": "language-picker-a",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:05.906Z",
+      "sha256": "1369c56caf1e54e8207dc083881a1630584cd0da46267bbb13a706bd11340e7c",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 33,
+            "y": 66.875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ar",
+            "className": "",
+            "x": 33,
+            "y": 126.875,
+            "width": 309,
+            "height": 69.6875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-en",
+            "className": "",
+            "x": 33,
+            "y": 196.5625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-zh",
+            "className": "",
+            "x": 33,
+            "y": 262.65625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ur",
+            "className": "",
+            "x": 33,
+            "y": 328.75,
+            "width": 309,
+            "height": 69.6875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-hi",
+            "className": "",
+            "x": 33,
+            "y": 398.4375,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-id",
+            "className": "",
+            "x": 33,
+            "y": 464.53125,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-tr",
+            "className": "",
+            "x": 33,
+            "y": 530.625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-fr",
+            "className": "",
+            "x": 33,
+            "y": 596.71875,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-es",
+            "className": "",
+            "x": 33,
+            "y": 662.8125,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-bn",
+            "className": "",
+            "x": 33,
+            "y": 728.90625,
+            "width": 309,
+            "height": 66.09375
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 49.875,
+          "width": 343,
+          "height": 762.125
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/language-picker-b-fresh-en.jpg",
+      "state": "language-picker-b",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.106Z",
+      "sha256": "eb9b150d6a9cea2dc5eb0ed5c644bfc76479a3a26eecbb1b794a9afc41546e52",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 294,
+            "y": 92.8125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ar",
+            "className": "",
+            "x": 33,
+            "y": 152.8125,
+            "width": 309,
+            "height": 67.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-en",
+            "className": "",
+            "x": 33,
+            "y": 219.90625,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-zh",
+            "className": "",
+            "x": 33,
+            "y": 283.40625,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ur",
+            "className": "",
+            "x": 33,
+            "y": 346.90625,
+            "width": 309,
+            "height": 67.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-hi",
+            "className": "",
+            "x": 33,
+            "y": 414,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-id",
+            "className": "",
+            "x": 33,
+            "y": 477.5,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-tr",
+            "className": "",
+            "x": 33,
+            "y": 541,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-fr",
+            "className": "",
+            "x": 33,
+            "y": 604.5,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-es",
+            "className": "",
+            "x": 33,
+            "y": 668,
+            "width": 309,
+            "height": 63.5
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-bn",
+            "className": "",
+            "x": 33,
+            "y": 731.5,
+            "width": 309,
+            "height": 63.5
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 75.8125,
+          "width": 343,
+          "height": 736.1875
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/language-picker-b-switched-ar.jpg",
+      "state": "language-picker-b",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.171Z",
+      "sha256": "637420349727c2889686134fbddbd5ae1f36ff52d64471043681aa272314f307",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 33,
+            "y": 66.875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ar",
+            "className": "",
+            "x": 33,
+            "y": 126.875,
+            "width": 309,
+            "height": 69.6875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-en",
+            "className": "",
+            "x": 33,
+            "y": 196.5625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-zh",
+            "className": "",
+            "x": 33,
+            "y": 262.65625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-ur",
+            "className": "",
+            "x": 33,
+            "y": 328.75,
+            "width": 309,
+            "height": 69.6875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-hi",
+            "className": "",
+            "x": 33,
+            "y": 398.4375,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-id",
+            "className": "",
+            "x": 33,
+            "y": 464.53125,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-tr",
+            "className": "",
+            "x": 33,
+            "y": 530.625,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-fr",
+            "className": "",
+            "x": 33,
+            "y": 596.71875,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-es",
+            "className": "",
+            "x": 33,
+            "y": 662.8125,
+            "width": 309,
+            "height": 66.09375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "language-option-bn",
+            "className": "",
+            "x": 33,
+            "y": 728.90625,
+            "width": 309,
+            "height": 66.09375
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 49.875,
+          "width": 343,
+          "height": 762.125
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/theme-picker-fresh-en.jpg",
+      "state": "theme-picker",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.456Z",
+      "sha256": "8eb629107c289195fb9f5856eb6b2a99f050ebd96fbfc1dd1476d78384c83bda",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 294,
+            "y": 591,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 651,
+            "width": 309,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 699,
+            "width": 309,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 747,
+            "width": 309,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 574,
+          "width": 343,
+          "height": 238
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/theme-picker-switched-ar.jpg",
+      "state": "theme-picker",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.504Z",
+      "sha256": "36ad31d18cbd43aff61e71ff79d2891a3a13ea4bc766a0ef3af18e1d772bbc7f",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 33,
+            "y": 591,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 651,
+            "width": 309,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 699,
+            "width": 309,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 33,
+            "y": 747,
+            "width": 309,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 16,
+          "y": 574,
+          "width": 343,
+          "height": 238
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-idle-fresh-en.jpg",
+      "state": "conversation-idle",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.839Z",
+      "sha256": "fe8911b882d8b1d5cedf39ede01fa877d2734e9b8e7123636476a75a39fa61cc",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-idle-switched-ar.jpg",
+      "state": "conversation-idle",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:06.888Z",
+      "sha256": "972fd49d0805e5169b0c5f95cb6f364fa9a65e38791a3f3c0c80eeffedd0f265",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-listening-a-fresh-en.jpg",
+      "state": "conversation-listening-a",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:07.071Z",
+      "sha256": "2bf3ed0bd8a1bcaade6c7a65a01d0740ae748296bec5c4f03b9b4863447f8cd4",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 42,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-listening-a-switched-ar.jpg",
+      "state": "conversation-listening-a",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:07.121Z",
+      "sha256": "3df3bf8617ce5646755123d6d794809297b6fc3ea2d8315636d07ef0368ca8d0",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 42,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-waiting-fresh-en.jpg",
+      "state": "conversation-waiting",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:07.487Z",
+      "sha256": "4db9726de857d966809a342cde581601a97f93ad7c7530487c3ab1499defab0e",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 42,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-waiting-switched-ar.jpg",
+      "state": "conversation-waiting",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:07.536Z",
+      "sha256": "10be225fcb664085cf7a68c2e8f3f360edb90825dc97d7913bd620950b54cb52",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 42,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-playing-b-fresh-en.jpg",
+      "state": "conversation-playing-b",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.037Z",
+      "sha256": "4f9be4408b7d6c0c1da946a5a5dd4acd82a5a753cadf355e7392e64e43e7d481",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-playing-b-switched-ar.jpg",
+      "state": "conversation-playing-b",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.087Z",
+      "sha256": "85f8b9111fe60541acb0269c64f76c820b879b7621cd88630fd1349b3dcfa4fd",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-paused-fresh-en.jpg",
+      "state": "conversation-paused",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.186Z",
+      "sha256": "d056b61ccc69dac81980525a12a9721d7b9a11345e00ffe5bad6bcf8a3bebda2",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 377.046875,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 173.953125,
+            "clientHeight": 174,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 538.046875,
+            "width": 343,
+            "height": 173.953125,
+            "clientHeight": 174,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-paused-switched-ar.jpg",
+      "state": "conversation-paused",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.237Z",
+      "sha256": "f849e08727b4c517c495676c26af4880bfb5c9b1cf682177d9484c702dacd39f",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 377.046875,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 429.046875,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 173.953125,
+            "clientHeight": 174,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 538.046875,
+            "width": 343,
+            "height": 173.953125,
+            "clientHeight": 174,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-listening-b-fresh-en.jpg",
+      "state": "conversation-listening-b",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.739Z",
+      "sha256": "83cd6897f9526d550080d1650e5035423a8a602e72dfef86fb81ad53bfd07dd9",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 37.8,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-listening-b-switched-ar.jpg",
+      "state": "conversation-listening-b",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:08.788Z",
+      "sha256": "0daab828053f2efc2fafa1e92be74173e82332914d427dae30053cf6f2847336",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 37.8,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-long-captions-fresh-en.jpg",
+      "state": "conversation-long-captions",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:11.525Z",
+      "sha256": "f89357727de64334b9bc7219c3fd126a2b958fa92357418d683519ce726b57f1",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 30.6,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 51,
+            "scrollable": true
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-long-captions-switched-ar.jpg",
+      "state": "conversation-long-captions",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:11.570Z",
+      "sha256": "5fbd571f7604d49be28c16497aec66371a7b45b0f61f6267521f00e56a3b1c5a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 382,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 30.6,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 487,
+            "width": 343,
+            "height": 225,
+            "clientHeight": 225,
+            "minimumLineHeight": 51,
+            "scrollable": true
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-empty-turn-fresh-en.jpg",
+      "state": "conversation-empty-turn",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:12.070Z",
+      "sha256": "fab7375a73bfb31997e12d0d1ca151870942f9bf233adda587ff263295468f69",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 181.75,
+            "clientHeight": 182,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 530.25,
+            "width": 343,
+            "height": 181.75,
+            "clientHeight": 182,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-empty-turn-switched-ar.jpg",
+      "state": "conversation-empty-turn",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:12.122Z",
+      "sha256": "578405e99d9fcfe873452d32f679455685bdac55f59c495755ffd44ab9f5ecab",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 421.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 181.75,
+            "clientHeight": 182,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 530.25,
+            "width": 343,
+            "height": 181.75,
+            "clientHeight": 182,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-speaking-limit-fresh-en.jpg",
+      "state": "conversation-speaking-limit",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:12.337Z",
+      "sha256": "09eb62cc0d694aac24419cc25f3b3860d56da2e177d0ac0023862c7f6616f9ef",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 85.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 137.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 241.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 188.90625,
+            "clientHeight": 189,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 523.09375,
+            "width": 343,
+            "height": 188.90625,
+            "clientHeight": 189,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-speaking-limit-switched-ar.jpg",
+      "state": "conversation-speaking-limit",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:12.387Z",
+      "sha256": "e40ff6cd9b569ea50d1523267befa39b9b355ccbedf43de893577c0a3a3d295a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary",
+            "x": 241.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 189.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 137.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 85.5,
+            "y": 414.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 188.90625,
+            "clientHeight": 189,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 523.09375,
+            "width": 343,
+            "height": 188.90625,
+            "clientHeight": 189,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-idle-pause-fresh-en.jpg",
+      "state": "conversation-idle-pause",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.320Z",
+      "sha256": "4156e46b3eb2ad998c55efe05fe256ab1b7739da0d65d78e02cb24384a58de29",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 388.09375,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 162.90625,
+            "clientHeight": 163,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 549.09375,
+            "width": 343,
+            "height": 162.90625,
+            "clientHeight": 163,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-idle-pause-switched-ar.jpg",
+      "state": "conversation-idle-pause",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.370Z",
+      "sha256": "f3b1fb65dcc205bfa1f04882cb5ce36991e66e388533da98cd8eb3d8516af7b4",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 388.09375,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 440.09375,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 162.90625,
+            "clientHeight": 163,
+            "minimumLineHeight": 45.9,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 549.09375,
+            "width": 343,
+            "height": 162.90625,
+            "clientHeight": 163,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-no-signal-fresh-en.jpg",
+      "state": "conversation-no-signal",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.522Z",
+      "sha256": "d84fc8b2c6bb781d7f0271f54c271b7c07fa26d69e8bae833f7374416f1fa4e7",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 405,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 146,
+            "clientHeight": 146,
+            "minimumLineHeight": 45.9,
+            "scrollable": true
+          },
+          {
+            "x": 16,
+            "y": 566,
+            "width": 343,
+            "height": 146,
+            "clientHeight": 146,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-no-signal-switched-ar.jpg",
+      "state": "conversation-no-signal",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.570Z",
+      "sha256": "9d3d49416a374f27a07ad5aa35476cef6af1beedbc8564a572c4964130e80b6b",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 405,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 457,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 146,
+            "clientHeight": 146,
+            "minimumLineHeight": 45.9,
+            "scrollable": true
+          },
+          {
+            "x": 16,
+            "y": 566,
+            "width": 343,
+            "height": 146,
+            "clientHeight": 146,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-connection-error-fresh-en.jpg",
+      "state": "conversation-connection-error",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.703Z",
+      "sha256": "053a6784018982fd3475ab403737046264cc65ab500e42545c4e53240c73500f",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 395.25,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 45.9,
+            "scrollable": true
+          },
+          {
+            "x": 16,
+            "y": 556.25,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-connection-error-switched-ar.jpg",
+      "state": "conversation-connection-error",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.753Z",
+      "sha256": "998584edf0a29ad24cd406fca29ba7380115092d03a31d4755f1fdbfa13000fd",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 395.25,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 45.9,
+            "scrollable": true
+          },
+          {
+            "x": 16,
+            "y": 556.25,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 27,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-mic-denied-fresh-en.jpg",
+      "state": "conversation-mic-denied",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.921Z",
+      "sha256": "b248e2934d2bc6fa2484ca80492fb63caecb840b46a65e04afd96c6900715cd0",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 399.140625,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 151.859375,
+            "clientHeight": 152,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 560.140625,
+            "width": 343,
+            "height": 151.859375,
+            "clientHeight": 152,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-mic-denied-switched-ar.jpg",
+      "state": "conversation-mic-denied",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:14.970Z",
+      "sha256": "5402aee2938c1687fc0b075cca64831015a0b93d54bd7a270f20b73593e97fae",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 399.140625,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 451.140625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 151.859375,
+            "clientHeight": 152,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 560.140625,
+            "width": 343,
+            "height": 151.859375,
+            "clientHeight": 152,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-daily-limit-fresh-en.jpg",
+      "state": "conversation-daily-limit",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.154Z",
+      "sha256": "c7e2f6f5c2ad76dc61aa4a5e5908a30d2e51235d114ce0da6358e13fe2b4adb7",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 395.25,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 556.25,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-daily-limit-switched-ar.jpg",
+      "state": "conversation-daily-limit",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.203Z",
+      "sha256": "08fdd92658d1a45bc00b3305853493cf40f86f96f69308acc99c4f9537c7cbbb",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 395.25,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 447.25,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 556.25,
+            "width": 343,
+            "height": 155.75,
+            "clientHeight": 156,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-provider-error-fresh-en.jpg",
+      "state": "conversation-provider-error",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.388Z",
+      "sha256": "c945f365f770ec68c276b6b14263ff14473104d455f72681f5999dbbf29a8b33",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 385.5,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 111.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 215.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 165.5,
+            "clientHeight": 166,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 546.5,
+            "width": 343,
+            "height": 165.5,
+            "clientHeight": 166,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/conversation-provider-error-switched-ar.jpg",
+      "state": "conversation-provider-error",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.438Z",
+      "sha256": "c5d4f48cd529e62bc950d4047a509c33a8ee164be65f0e7c4bba18ce596890cc",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 16,
+            "width": 343,
+            "height": 72
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-primary recovery-action",
+            "x": 25,
+            "y": 385.5,
+            "width": 325,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "session-replay",
+            "x": 215.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 163.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "end-button",
+            "x": 111.5,
+            "y": 437.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "hold-button",
+            "x": 16,
+            "y": 724,
+            "width": 343,
+            "height": 72
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [
+          {
+            "x": 16,
+            "y": 100,
+            "width": 343,
+            "height": 165.5,
+            "clientHeight": 166,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          },
+          {
+            "x": 16,
+            "y": 546.5,
+            "width": 343,
+            "height": 165.5,
+            "clientHeight": 166,
+            "minimumLineHeight": 0,
+            "scrollable": false
+          }
+        ],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": [
+          {
+            "side": "speaker-b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "matrix(-1, 0, 0, -1, 0, 0)"
+          },
+          {
+            "side": "speaker-a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/passcode-fresh-en.jpg",
+      "state": "passcode",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.675Z",
+      "sha256": "d463100e89e62a2e8c5d7d98451ec978a4da0b9f2121528fb212d2c798256c35",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 596,
+            "width": 295,
+            "height": 56
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 0,
+          "y": 383.765625,
+          "width": 343,
+          "height": 428.234375
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/passcode-switched-ar.jpg",
+      "state": "passcode",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.742Z",
+      "sha256": "838efdc087a98364a774910f445fa2771596e6fdd21a258e7cd6170ec180633b",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 595.40625,
+            "width": 295,
+            "height": 56.59375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 56,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 32,
+          "y": 374.578125,
+          "width": 343,
+          "height": 437.421875
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/passcode-invalid-fresh-en.jpg",
+      "state": "passcode-invalid",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.893Z",
+      "sha256": "955352b2c5b6390295ba35f1c24a55c442821f3d78ecc389a7cbc3dd2c558296",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 560.5,
+            "width": 295,
+            "height": 56
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 0,
+          "y": 348.265625,
+          "width": 343,
+          "height": 463.734375
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/passcode-invalid-switched-ar.jpg",
+      "state": "passcode-invalid",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:15.959Z",
+      "sha256": "8c9baf315fd1cef8001b3f473aa167fd06081c945c759d14935f6cd651bcb39c",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 557.3125,
+            "width": 295,
+            "height": 56.59375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 56,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 32,
+          "y": 336.484375,
+          "width": 343,
+          "height": 475.515625
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/access-limit-fresh-en.jpg",
+      "state": "access-limit",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.075Z",
+      "sha256": "24552a8b9745d0b02cbb7f08d228040079bb0788e906b3998c3eba94f3130935",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 560.5,
+            "width": 295,
+            "height": 56
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 0,
+          "y": 348.265625,
+          "width": 343,
+          "height": 463.734375
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/access-limit-switched-ar.jpg",
+      "state": "access-limit",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.142Z",
+      "sha256": "f1abe8ff96c35748f5e28b90a870287f9ec5f7542417d17aaff32714933abe4f",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "INPUT",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 557.3125,
+            "width": 295,
+            "height": 56.59375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 56,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 56,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 32,
+          "y": 336.484375,
+          "width": 343,
+          "height": 475.515625
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/consent-fresh-en.jpg",
+      "state": "consent",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.337Z",
+      "sha256": "0fd46faca3c37fea2230412dc48b06e355d22f37588c45cc275a7d14be6e3313",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "text-button",
+            "x": 24,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 0,
+          "y": 307.265625,
+          "width": 343,
+          "height": 504.734375
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/consent-switched-ar.jpg",
+      "state": "consent",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.388Z",
+      "sha256": "02e3b5673ec15eb7022f4aa2d53ed4208c045f3ed10cb078acbdb3c4b3152c2c",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 56,
+            "y": 668,
+            "width": 295,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "text-button",
+            "x": 56,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 32,
+          "y": 307.390625,
+          "width": 343,
+          "height": 504.609375
+        },
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/install-fresh-en.jpg",
+      "state": "install",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.489Z",
+      "sha256": "6656969685fed6cbb5bcc7811d1ae999a3fe8564f7378ef03faf37550d40b039",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-close",
+            "x": 271,
+            "y": 458.5,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "text-button",
+            "x": 24,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 0,
+          "y": 433.5,
+          "width": 343,
+          "height": 378.5
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/install-switched-ar.jpg",
+      "state": "install",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.539Z",
+      "sha256": "7b624fe53b6edca490e394e6eea83737fc2f2dcc50bbf33035cac37150c781e3",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-close",
+            "x": 56,
+            "y": 421.8125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "text-button",
+            "x": 56,
+            "y": 740,
+            "width": 295,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": {
+          "x": 32,
+          "y": 396.8125,
+          "width": 343,
+          "height": 415.1875
+        },
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/provider-unavailable-fresh-en.jpg",
+      "state": "provider-unavailable",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.722Z",
+      "sha256": "fdee9cc7a876d3c0da2e9152dc9bb6d483dfccaf4ebbbfae807fe883bbe7fdbe",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch square-control",
+            "x": 247,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 303,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 100.0625,
+            "width": 327,
+            "height": 181.46875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "swap-button",
+            "x": 163.5,
+            "y": 261.53125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 289.53125,
+            "width": 327,
+            "height": 181.46875
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 523.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 523.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "recovery-action",
+            "x": 24,
+            "y": 624,
+            "width": 139.078125,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button home-start",
+            "x": 24,
+            "y": 692,
+            "width": 327,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-control",
+            "x": 24,
+            "y": 756,
+            "width": 88.03125,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 234.234375,
+            "y": 756,
+            "width": 59.359375,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 297.59375,
+            "y": 756,
+            "width": 53.40625,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": {
+          "centerXError": 0,
+          "centerYError": 0,
+          "textOverlaps": false,
+          "centerHitsSwap": true
+        },
+        "modal": null,
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/provider-unavailable-switched-ar.jpg",
+      "state": "provider-unavailable",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.805Z",
+      "sha256": "a9d31f2dcc668c4a2c71c7eec65a6019be7e333f278171c331437c137cde821a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch square-control",
+            "x": 80,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "square-control",
+            "x": 24,
+            "y": 30.03125,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 100.0625,
+            "width": 327,
+            "height": 178.578125
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "swap-button",
+            "x": 163.5,
+            "y": 258.640625,
+            "width": 48,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "language-tile",
+            "x": 24,
+            "y": 286.640625,
+            "width": 327,
+            "height": 178.578125
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 520.3125,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 520.3125,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "recovery-action",
+            "x": 249.46875,
+            "y": 623.40625,
+            "width": 101.53125,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button home-start",
+            "x": 24,
+            "y": 691.40625,
+            "width": 327,
+            "height": 48.59375
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "install-control",
+            "x": 251,
+            "y": 756,
+            "width": 100,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 82.734375,
+            "y": 756,
+            "width": 72.140625,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 756,
+            "width": 54.734375,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": {
+          "centerXError": 0,
+          "centerYError": 0,
+          "textOverlaps": false,
+          "centerHitsSwap": true
+        },
+        "modal": null,
+        "participants": [
+          {
+            "side": "a",
+            "lang": "en",
+            "dir": "ltr",
+            "computedDirection": "ltr",
+            "transform": "none"
+          },
+          {
+            "side": "b",
+            "lang": "ar",
+            "dir": "rtl",
+            "computedDirection": "rtl",
+            "transform": "none"
+          }
+        ]
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/debug-empty-fresh-en.jpg",
+      "state": "debug-empty",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.941Z",
+      "sha256": "c4a7a2c72a1d6aeeeb5003852d0376a486d8d8c531994977f9c5e4770b51a52b",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 24,
+            "y": 82,
+            "width": 58.671875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 194.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 194.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "debug-home recovery-action",
+            "x": 24,
+            "y": 372.5,
+            "width": 103.9375,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/debug-empty-switched-ar.jpg",
+      "state": "debug-empty",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:16.987Z",
+      "sha256": "f413d9ab7bdc7a092ec6cea2c11126634704ad9769e8f2f566daf040fc7bea8a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 280.765625,
+            "y": 87.59375,
+            "width": 70.234375,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 202.6875,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 202.6875,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "debug-home recovery-action",
+            "x": 239.265625,
+            "y": 361.1875,
+            "width": 111.734375,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/debug-populated-fresh-en.jpg",
+      "state": "debug-populated",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.124Z",
+      "sha256": "b8e4e8ebceb77e763f74af79e5a5c5b85b4826de749727091396e9f7dabc805b",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 1175,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 44,
+            "width": 95,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 292.328125,
+            "y": 44,
+            "width": 58.671875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 156.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 156.5,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 640,
+            "width": 100.5625,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 132.5625,
+            "y": 640,
+            "width": 65.578125,
+            "height": 48
+          },
+          {
+            "tag": "SUMMARY",
+            "testId": null,
+            "className": "utterance-heading",
+            "x": 24,
+            "y": 764,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/debug-populated-switched-ar.jpg",
+      "state": "debug-populated",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.207Z",
+      "sha256": "0559cd9813ed2c7faf1ae7f9433d62477b25cfdd269b4e8e232176f3b0f45eb7",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 1233,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 251.203125,
+            "y": 57.59375,
+            "width": 99.796875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 24,
+            "y": 57.59375,
+            "width": 70.234375,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 187.5,
+            "y": 172.6875,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 29,
+            "y": 172.6875,
+            "width": 158.5,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 258.28125,
+            "y": 684.75,
+            "width": 92.71875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 189.96875,
+            "y": 684.75,
+            "width": 60.3125,
+            "height": 48
+          },
+          {
+            "tag": "SUMMARY",
+            "testId": null,
+            "className": "utterance-heading",
+            "x": 24,
+            "y": 812.34375,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/privacy-fresh-en.jpg",
+      "state": "privacy",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.356Z",
+      "sha256": "829d18d53adb7f2cde8edabb2993deeed09d1d7ca613d85578be33684b76f5bb",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 1076,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 82,
+            "width": 95,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 292.328125,
+            "y": 82,
+            "width": 58.671875,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/privacy-switched-ar.jpg",
+      "state": "privacy",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.423Z",
+      "sha256": "ac0245fb7cf99198def2acc0d1b1cefdf48b6ae2207aa7cb818cbeed570cb34a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 1001,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 251.203125,
+            "y": 87.59375,
+            "width": 99.796875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 24,
+            "y": 87.59375,
+            "width": 70.234375,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/terms-fresh-en.jpg",
+      "state": "terms",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.555Z",
+      "sha256": "001abdfb423640dd89bd1c064d5b7b04611a1bf87b40fdb10a9fecd4a74f4f20",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 82,
+            "width": 95,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 292.328125,
+            "y": 82,
+            "width": 58.671875,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 622.5,
+            "width": 139.828125,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/terms-switched-ar.jpg",
+      "state": "terms",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.604Z",
+      "sha256": "428a0f461266fa3134edf59bf90e98accdaa507d772b613370894b9cc8da311c",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 251.203125,
+            "y": 87.59375,
+            "width": 99.796875,
+            "height": 48
+          },
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "locale-switch",
+            "x": 24,
+            "y": 87.59375,
+            "width": 70.234375,
+            "height": 48
+          },
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "",
+            "x": 235.984375,
+            "y": 595.375,
+            "width": 115.015625,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/not-found-fresh-en.jpg",
+      "state": "not-found",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.738Z",
+      "sha256": "71b568e87d0a85e93c6d3eea9d1f6bc4de7f8f0a4d6aff52e1ba20ff35697cfb",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "start-button recovery-action",
+            "x": 24,
+            "y": 442.5625,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/not-found-switched-ar.jpg",
+      "state": "not-found",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.788Z",
+      "sha256": "ea66016d362a2a44c8cb946e5d47b6c5003008bd17c18759a86a82f212258a7d",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "A",
+            "testId": null,
+            "className": "start-button recovery-action",
+            "x": 24,
+            "y": 438.40625,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/offline-app-fresh-en.jpg",
+      "state": "offline-app",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.938Z",
+      "sha256": "cc9285ff7d02bde44bffba3ac53209e2e03965057896100d789ab11bb5801506",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 530.859375,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/offline-app-switched-ar.jpg",
+      "state": "offline-app",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:17.987Z",
+      "sha256": "d87b05eb7c61ea96f64e7f8a7190b0b23c14fcbcd35466ea62aea389cb8d9f3f",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 523.90625,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/offline-static-fresh-en.jpg",
+      "state": "offline-static",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:18.110Z",
+      "sha256": "812e2efd67406ee46fd6cc9cf94c2b44f5667a9729fc8d44599110798589d06a",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "",
+            "x": 24,
+            "y": 486,
+            "width": 327,
+            "height": 48.5
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/in-app-browser-fresh-en.jpg",
+      "state": "in-app-browser",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:18.213Z",
+      "sha256": "bd3b46e084e9fc45ebb7dbebb008455631b29fff470c077916e7e1a556ca8b72",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 551.859375,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/in-app-browser-switched-ar.jpg",
+      "state": "in-app-browser",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:18.271Z",
+      "sha256": "36eb41752bfadc0157764072f4367c74ddf2cde8cf7a4c9f7883934109b3bdda",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button",
+            "x": 24,
+            "y": 523.90625,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/page-error-fresh-en.jpg",
+      "state": "page-error",
+      "path": "fresh",
+      "locale": "en",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:18.403Z",
+      "sha256": "9208ba84353aea8eb58dc48e416611e27eb3f77dd42beaaf0b2e3f42cd5bbdac",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button recovery-action",
+            "x": 24,
+            "y": 452.3125,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    },
+    {
+      "file": "matrix/en-en-ar-375x812-dark/page-error-switched-ar.jpg",
+      "state": "page-error",
+      "path": "switched",
+      "locale": "ar",
+      "theme": "dark",
+      "pair": {
+        "a": "en",
+        "b": "ar"
+      },
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "capturedAt": "2026-11-13T08:15:18.455Z",
+      "sha256": "afe07a08bf3ddd9cd64148e91103dbd6786b519fc03225f352c501bec4231b05",
+      "measurements": {
+        "documentWidth": 375,
+        "viewportWidth": 375,
+        "documentHeight": 812,
+        "viewportHeight": 812,
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "testId": null,
+            "className": "start-button recovery-action",
+            "x": 24,
+            "y": 438.40625,
+            "width": 327,
+            "height": 48
+          }
+        ],
+        "overlaps": [],
+        "clipped": [],
+        "captionAreas": [],
+        "captionOverlaps": [],
+        "seam": null,
+        "modal": null,
+        "participants": []
+      }
+    }
+  ]
+}
