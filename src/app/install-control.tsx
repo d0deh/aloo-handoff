@@ -61,12 +61,14 @@ export function InstallControl({locale}:{locale:'ar'|'en'}) {
   if(!platform.mobile||platform.standalone||dismissed)return null;
   return <>
     <button ref={trigger} className="install-control" disabled={pending} aria-haspopup="dialog" onClick={()=>void install()}><Icon name="add-home"/>{pending?(ar?'جارٍ الفتح…':'Opening…'):(ar?'تثبيت التطبيق':'Install app')}</button>
-    {open&&<dialog ref={dialog} className="install-instructions" aria-labelledby="install-title" dir={ar?'rtl':'ltr'} onCancel={event=>{event.preventDefault();close();}} onClose={()=>setOpen(false)}>
+    {open&&<dialog ref={dialog} className="install-instructions" aria-labelledby="install-title" lang={locale} dir={ar?'rtl':'ltr'} onCancel={event=>{event.preventDefault();close();}} onClose={()=>setOpen(false)}>
+      <div className="install-content">
       <div className="install-heading"><Brand kind="icon" locale={locale} decorative/><button className="install-close" aria-label={ar?'إغلاق':'Close'} onClick={close}><Icon name="close"/></button></div>
       <h2 id="install-title" ref={heading} tabIndex={-1}>{ar?'أضف إلى الشاشة الرئيسية':'Add to Home Screen'}</h2>
       {platform.ios?<ol><li><Icon name="share"/>{ar?'اضغط مشاركة في Safari.':'Tap Share in Safari.'}</li><li><Icon name="add-home"/>{ar?'اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة». أبقِ «فتح كتطبيق ويب» مفعّلًا.':'Choose Add to Home Screen, then Add. Keep Open as Web App enabled.'}</li></ol>:<p>{ar?'افتح قائمة Chrome واختر «إضافة إلى الشاشة الرئيسية» ثم «تثبيت».':'Open Chrome’s menu, choose Add to home screen, then Install.'}</p>}
       {error&&<p role="alert">{ar?'تعذّر فتح نافذة التثبيت. استخدم قائمة المتصفح.':'Could not open the install prompt. Use the browser menu.'}</p>}
       <button className="text-button" onClick={dismiss}>{ar?'ليس الآن':'Not now'}</button>
+      </div>
     </dialog>}
   </>;
 }

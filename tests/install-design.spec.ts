@@ -19,6 +19,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
     const dialog=page.getByRole('dialog',{name:locale==='ar'?'أضف إلى الشاشة الرئيسية':'Add to Home Screen',exact:true});
     const heading=dialog.getByRole('heading',{level:2});
     await expect(dialog).toBeVisible();await expect(heading).toBeFocused();
+    await dialog.evaluate(async element=>{await Promise.all(element.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{})));});
     expect(await dialog.evaluate(element=>element.matches(':modal'))).toBe(true);
     expect(await page.locator('body').evaluate(element=>element.scrollHeight)).toBe(originalHeight);
     const bounds=await dialog.boundingBox();expect(bounds).not.toBeNull();
