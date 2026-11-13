@@ -17,7 +17,7 @@ type MotionProbe = {
   rafIntervals: number[];
   suppressedRaf: number;
   transitions: number;
-  feedback: { pointer: string; opacity: number; scale: number; firstRafMs: number }[];
+  feedback: { pointer: string; fillChanged: boolean; scale: number; firstRafMs: number }[];
   pointerTargets: string[];
 };
 declare global { interface Window { __aloMotionProbe: MotionProbe } }
@@ -45,10 +45,10 @@ async function instrument(page: Page, suppressMeter = false) {
         const button = event.target.closest('button')!;
         const at = performance.now();
         // Resolve the active style in this event, then sample the first RAF.
-        void getComputedStyle(button, '::before').opacity;
+        const beforeFill=getComputedStyle(button).backgroundColor;
         requestAnimationFrame(() => {
           const transform = getComputedStyle(button).transform;
-          probe.feedback.push({ pointer: event.pointerType, opacity: Number(getComputedStyle(button, '::before').opacity), scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a, firstRafMs: performance.now() - at });
+          probe.feedback.push({ pointer: event.pointerType, fillChanged:getComputedStyle(button).backgroundColor!==beforeFill, scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a, firstRafMs: performance.now() - at });
         });
       }
     };
@@ -257,7 +257,7 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   await ready(page);
   const probe = await page.evaluate(() => window.__aloMotionProbe);
   expect(probe.feedback.map(feedback => feedback.pointer)).toEqual(['mouse', 'touch']);
-  for (const feedback of probe.feedback) expect(feedback.opacity > 0 || feedback.scale < 1).toBe(true);
+  for (const feedback of probe.feedback) expect(feedback.fillChanged || feedback.scale < 1).toBe(true);
   expect(probe.presses).toHaveLength(2);
   expect(probe.presses.every(press => press.sameEvent)).toBe(true);
   probe.presses.forEach((press, index) => expect(press.workletMs).toBeLessThanOrEqual(probe.feedback[index].firstRafMs));
@@ -278,6 +278,7 @@ test('real sample levels drive the correct panel and clear after mute or pause',
   const quiet = await level(page, 'a');
   await page.evaluate(() => { window.__aloFixtureAudio.microphoneGains.at(-1)!.gain.value = 0.2; });
   await expect.poll(() => level(page, 'a')).toBeGreaterThan(quiet + 0.2);
+  await expect.poll(()=>page.getByTestId('speaker-a').evaluate(element=>Number((element as HTMLElement).style.getPropertyValue('--voice-level')))).toBeGreaterThan(quiet + 0.2);
   await expect.poll(() => level(page, 'b')).toBe(0);
   await fixture.voice(false);
   await expect.poll(() => level(page, 'a')).toBe(0);
@@ -293,6 +294,30 @@ test('real sample levels drive the correct panel and clear after mute or pause',
   await expect(page.locator('.voice-meter[data-audio-source=none]')).toHaveCount(2);
   await expect.poll(() => level(page, 'a')).toBe(0);
   await expect.poll(() => level(page, 'b')).toBe(0);
+  for(const field of await page.locator('.voice-field').all())await expect(field).toHaveCSS('opacity','0');
+  expect(blockedNetwork).toEqual([]);
+});
+
+test('transfer stays pending through provider wait and scheduled silent output until actual playback',async({page,blockedNetwork})=>{
+  const fixture=await installFixture(page);await startEnglish(page);
+  const surface=page.locator('.conversation');
+  await hold(page,page.getByTestId('speaker-a').getByRole('button'));
+  await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
+  await fixture.voice(false);await page.keyboard.up('Space');
+  await expect(surface).toHaveAttribute('data-phase','translating');
+  await expect(surface).toHaveAttribute('data-transfer-active','true');
+  await expect(surface).toHaveAttribute('data-transfer-from','a');
+  await expect.poll(()=>surface.evaluate(element=>Number((element as HTMLElement).style.getPropertyValue('--transfer-progress')))).toBeGreaterThan(.65);
+  await expect(surface).toHaveAttribute('data-transfer-active','true');
+  // A scheduled buffer is not yet sound: the first 700 ms is exactly zero PCM.
+  const silenceThenVoice=Buffer.concat([Buffer.alloc(24_000*2*.7),Buffer.from(tone(1.5),'base64')]).toString('base64');
+  fixture.translate('en','مرحبا','Hello','ar',silenceThenVoice);
+  await expect(surface).toHaveAttribute('data-phase','speaking');
+  await expect(surface).toHaveAttribute('data-transfer-active','true');
+  await expect.poll(()=>level(page,'b')).toBeGreaterThan(0);
+  await expect(surface).toHaveAttribute('data-transfer-active','false');
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
+  await expect(surface).toHaveAttribute('data-transfer-active','false');
   expect(blockedNetwork).toEqual([]);
 });
 

@@ -110,8 +110,10 @@ export async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
   if(await page.getByRole('button', { name: 'English', exact: true }).isVisible())await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Person A’s language' }).selectOption(pair.a);
-  await page.getByRole('combobox', { name: 'Person B’s language' }).selectOption(pair.b);
+  for(const side of ['a','b'] as const){
+    await page.locator(`.language-tile[data-side=${side}]`).click();
+    await page.getByTestId(`language-option-${pair[side]}`).click();
+  }
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
 }
 

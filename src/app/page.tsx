@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { languages, outputLanguages } from '@/providers/languages';
 import type { Language, Mode, ProviderId, Side } from '@/providers/types';
 import { GeminiProvider } from '@/providers/gemini';
 import { OpenAIProvider } from '@/providers/openai';
@@ -19,6 +18,8 @@ import {Brand} from './brand';
 import { usePageMetadata } from './page-metadata';
 import { useLocale } from './locale';
 import { InstallControl } from './install-control';
+import { LanguagePicker,LanguageTile } from './language-picker';
+import { ThemeControl } from './theme-control';
 import { AccessForm } from './access-form';
 import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
@@ -39,7 +40,12 @@ export default function Home(){
   const [settingsLoaded,setSettingsLoaded]=useState(false);
   const [consent,setConsent]=useState(false);
   const [openingScreen,setOpeningScreen]=useState(false);
-  const [swapPhase,setSwapPhase]=useState(0);
+  const [picker,setPicker]=useState<Side|null>(null);
+  const pickerTrigger=useRef<HTMLButtonElement>(null);
+  const pair=useRef<HTMLDivElement>(null);
+  const animateSwap=useRef(false);
+  const tileOrigins=useRef<DOMRect[]>([]);
+  const screen=useRef<HTMLDivElement>(null);
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const [homeError,setHomeError]=useState<string>();
   const [access,setAccess]=useState<'loading'|'allowed'|'required'>('loading');
@@ -79,6 +85,51 @@ export default function Home(){
       startButton.current.focus({preventScroll:true});
     }
   },[active]);
+  useLayoutEffect(()=>{
+    if(!picker&&pickerTrigger.current?.isConnected){
+      pickerTrigger.current.focus({preventScroll:true});
+      pickerTrigger.current=null;
+    }
+  },[picker]);
+  useLayoutEffect(()=>{
+    if(!animateSwap.current||!pair.current)return;
+    animateSwap.current=false;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const tiles=Array.from(pair.current.querySelectorAll<HTMLElement>('.language-tile'));
+    if(tiles.length!==2||typeof tiles[0].animate!=='function')return;
+    const styles=getComputedStyle(pair.current);
+    const duration=parseFloat(styles.getPropertyValue('--motion-state'));
+    const easing=styles.getPropertyValue('--ease-greeting').trim();
+    const inline=tiles[1].offsetLeft-tiles[0].offsetLeft;
+    const block=tiles[1].offsetTop-tiles[0].offsetTop;
+    tiles.forEach((tile,index)=>{
+      tile.getAnimations().forEach(animation=>animation.cancel());
+      const sign=index===0?1:-1;
+      tile.animate([{transform:`translate(${sign*inline}px,${sign*block}px)`},{transform:'translate(0,0)'}],{duration,easing});
+    });
+  },[settings.a,settings.b]);
+  useLayoutEffect(()=>{
+    const origins=tileOrigins.current;
+    tileOrigins.current=[];
+    if(!active||origins.length!==2||!screen.current||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const fields=Array.from(screen.current.querySelectorAll<HTMLElement>('.voice-field'));
+    const root=getComputedStyle(document.documentElement);
+    const duration=parseFloat(root.getPropertyValue('--motion-state'));
+    const easing=root.getPropertyValue('--ease-greeting').trim();
+    const animations=fields.map(field=>{
+      const panel=field.closest<HTMLElement>('.speaker');
+      if(!panel||typeof field.animate!=='function')return;
+      const from=origins[panel.classList.contains('speaker-a')?0:1], to=field.getBoundingClientRect();
+      const sign=panel.classList.contains('speaker-b')?-1:1;
+      const inline=sign*(from.x+from.width/2-to.x-to.width/2);
+      const block=sign*(from.y+from.height/2-to.y-to.height/2);
+      return field.animate([
+        {transform:`translate(${inline}px,${block}px) scale(${from.width/to.width},${from.height/to.height})`},
+        {transform:getComputedStyle(field).transform},
+      ],{duration,easing});
+    });
+    return()=>animations.forEach(animation=>animation?.cancel());
+  },[active]);
   useEffect(()=>{
     let mounted=true,loaded=false;
     let request:AbortController|undefined;
@@ -114,7 +165,7 @@ export default function Home(){
     }catch{}
     const hidden=()=>{if(document.hidden)controller.current?.pause();};
     const offline=()=>{
-      gate.current?.close();setAccessForm(false);setConsent(false);
+      gate.current?.close();setAccessForm(false);setConsent(false);setPicker(null);
       const current=controller.current;
       if(current&&current.getSnapshot().phase!=='error')current.pause('offline');
     };
@@ -143,6 +194,7 @@ export default function Home(){
       controller.current=current;
       // start synchronously unlocks audio and requests the microphone in this tap.
       const started=current.start();
+      tileOrigins.current=Array.from(pair.current?.querySelectorAll('.language-tile')??[],tile=>tile.getBoundingClientRect());
       // Only rendering waits for the browser's snapshot. Provider/audio state
       // continues normally; read the latest snapshot when the screen appears.
       transitionView(()=>{
@@ -170,25 +222,40 @@ export default function Home(){
   }
   function end(){focusAfterEnd.current=true;++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
   function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
-  if(active)return <ConversationView snapshot={snapshot} settings={settings} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/>;
+  function selectLanguage(value:Language){
+    if(!picker)return;
+    const other=picker==='a'?'b':'a';
+    if(value!==settings[picker]){
+      animateSwap.current=value===settings[other];
+      setSettings({...settings,[picker]:value,...(value===settings[other]?{[other]:settings[picker]}:{})});
+    }
+    setHomeError(undefined);setPicker(null);
+  }
+  function swapLanguages(){
+    animateSwap.current=true;
+    setSettings(value=>({...value,a:value.b,b:value.a}));
+  }
+  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin()} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
   return <main className="home" data-screen="home" inert={openingScreen} dir={locale==='ar'?'rtl':'ltr'}>
-    <header className="home-header" inert={gateOpen}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1><button className="locale-switch" onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'}>{locale==='ar'?'English':'العربية'}</button></header>
+    <header className="home-header" inert={gateOpen}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1>
+      <div className="home-controls">
+        <button className="locale-switch square-control" aria-label={locale==='ar'?'English':'العربية'} onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'} dir={locale==='ar'?'ltr':'rtl'}>{locale==='ar'?'En':'ع'}</button>
+        <ThemeControl locale={locale}/>
+      </div>
+    </header>
     <div className="home-content" inert={gateOpen}>
-      <div className="language-pair" data-swap-phase={swapPhase}>
-        {(['a','b'] as Side[]).map((side,index)=><div className="language-row" data-side={side} key={side}>
-          {index===1&&<div className="swap-row"><button className="swap-button" aria-label={t.swap} onClick={()=>{setSettings(value=>({...value,a:value.b,b:value.a}));setSwapPhase(value=>value===1?2:1);}}><Icon name="swap"/></button></div>}
-          <label className="language-field"><span>{side==='a'?t.languageA:t.languageB}</span><select aria-label={side==='a'?t.languageA:t.languageB} value={settings[side]} onChange={event=>{const next=event.target.value as Language;const other=side==='a'?'b':'a';setSettings({...settings,[side]:next,...(next===settings[other]?{[other]:settings[side]}:{})});setHomeError(undefined);}}>
-            {languages.filter(language=>outputLanguages[settings.provider].includes(language.code)).map(language=><option key={language.code} value={language.code}>{language.native}</option>)}
-          </select><Icon name="chevron"/></label>
-        </div>)}
+      <div className="language-pair" ref={pair}>
+        <LanguageTile locale={locale} side="a" value={settings.a} label={t.languageA} onOpen={element=>{pickerTrigger.current=element;setPicker('a');}}/>
+        <button type="button" className="swap-button" aria-label={t.swap} onClick={swapLanguages}><Icon name="swap"/></button>
+        <LanguageTile locale={locale} side="b" value={settings.b} label={t.languageB} onOpen={element=>{pickerTrigger.current=element;setPicker('b');}}/>
       </div>
       <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(mode=><button key={mode} type="button" aria-pressed={settings.mode===mode} onClick={()=>setSettings({...settings,mode})}>{mode==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':'Gemini')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
-      <button ref={startButton} className="start-button" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
+      <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
     </div>
-    {!gateOpen&&<InstallControl locale={locale}/>}
-    <footer inert={gateOpen}><Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
+    <footer inert={gateOpen}>{!gateOpen&&<InstallControl locale={locale}/>}<Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
+    {picker&&<LanguagePicker locale={locale} side={picker} provider={settings.provider} value={settings[picker]} label={picker==='a'?t.languageA:t.languageB} onChange={selectLanguage} onClose={()=>setPicker(null)}/>}
     {gateOpen&&<dialog ref={gate} className="consent-backdrop" data-screen={accessForm?'access':'consent'} aria-labelledby={accessForm?'access-title':'consent-title'} onCancel={event=>{event.preventDefault();closeGate();}}>
       {accessForm?<AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={closeGate}/>:<section className="consent task-panel"><div className="task-heading"><Brand locale={locale}/><h2 id="consent-title">{t.consentTitle}</h2></div><div className="consent-facts">{t.consent.map(fact=><p key={fact}>{fact.split(/(OpenAI|Google)/).map(part=>part==='OpenAI'||part==='Google'?<bdi key={part} dir="ltr">{part}</bdi>:part)}</p>)}</div><button className="start-button" autoFocus disabled={openingScreen} onClick={()=>{safeWrite(CONSENT_STORAGE_KEY,'yes');void begin();}}>{openingScreen?t.connecting:t.agree}</button><button className="text-button" disabled={openingScreen} onClick={closeGate}>{t.cancel}</button></section>}
     </dialog>}

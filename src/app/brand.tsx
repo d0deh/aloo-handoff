@@ -8,7 +8,7 @@ export function Brand({locale='ar',kind='wordmark',decorative=false,className}:P
     role={decorative?undefined:'img'} aria-hidden={decorative?true:undefined} aria-label={decorative?undefined:locale==='ar'?APP_NAME_AR:APP_NAME_EN}>
     {kind==='icon'?<><rect className="brand-background" width="512" height="512"/>
       <g transform={`translate(256 256) scale(${iconScale}) translate(-256 -256)`}>
-        {markPaths.map((path,index)=><path key={index} d={path.d} transform={path.transform} className={index===0?'brand-voice-a':'brand-voice-b'}/>)}
+        {markPaths.map((path,index)=><path key={index} d={path.d} className={index===0?'brand-voice-a':'brand-voice-b'}/>)}
       </g></>:wordmarkPaths.map((path,index)=><path key={index} d={path.d} transform={path.transform}/>)}
   </svg>;
 }

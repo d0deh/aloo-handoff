@@ -23,7 +23,12 @@ function render(entries = new Map<string,string>(), failWrite = false) {
     getElementById:(id:string)=>nodes[id],
     querySelector:(selector:string)=>selector==='main'?main:meta,
   };
-  runInNewContext(script,{document,localStorage:storage});
+  const context={document,localStorage:storage,matchMedia:()=>({matches:false})};
+  const html=readFileSync('public/offline.html','utf8');
+  const bootstrap=html.match(/<script>(.*?)<\/script>/)?.[1];
+  if(!bootstrap)throw new Error('Offline theme bootstrap missing');
+  runInNewContext(bootstrap,context);
+  runInNewContext(script,context);
   return {storage,document,main};
 }
 
@@ -68,4 +73,9 @@ it('defaults invalid preferences to Arabic without replacing an existing new val
   const entries = new Map([['alo.locale','unknown'],[legacyKey,'en']]);
   expect(render(entries).document.documentElement.lang).toBe('ar');
   expect(entries.get('alo.locale')).toBe('unknown');
+});
+
+it('respects a saved offline theme and otherwise uses system appearance',()=>{
+  expect(render(new Map([['alo.theme','dark']])).document.documentElement.dataset).toMatchObject({theme:'dark'});
+  expect(render().document.documentElement.dataset).toMatchObject({theme:'light'});
 });

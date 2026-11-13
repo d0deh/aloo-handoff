@@ -20,33 +20,36 @@ await writeFile(join(root,'public/offline.html'),offlineHtml);
 const css = await readFile(join(root,'src/app/globals.css'),'utf8');
 const tokens = css.match(/:root\s*\{([^}]+)\}/)?.[1];
 if (!tokens) throw new Error('Missing design token block');
+const light = css.match(/:root\[data-theme=light\]\s*\{([^}]+)\}/)?.[1];
+if (!light) throw new Error('Missing light theme token block');
 const sharedMotion = ['press','reduced-motion'].map(name=>{
   const rules=css.match(new RegExp(`/\\* shared-${name}:start \\*/([\\s\\S]*?)/\\* shared-${name}:end \\*/`))?.[1];
   if(!rules)throw new Error(`Missing shared ${name} rules`);
   return rules;
 }).join('\n');
 const offlineCss = `/* Generated from globals.css by scripts/build-offline.mjs. */
-@font-face { font-family:OfflineLatin; src:url('/offline-fonts/latin.woff2') format('woff2'); font-weight:400; font-display:swap; }
-@font-face { font-family:OfflineArabic; src:url('/offline-fonts/arabic.woff2') format('woff2'); font-weight:400; font-display:swap; }
+@font-face { font-family:OfflineLatin; src:url('/offline-fonts/latin.woff2') format('woff2'); font-weight:400 600; font-display:swap; }
+@font-face { font-family:OfflineArabic; src:url('/offline-fonts/arabic.woff2') format('woff2'); font-weight:400 600; font-display:swap; }
 :root {${tokens} --font-latin:OfflineLatin; --font-arabic:OfflineArabic; }
 * { box-sizing:border-box; }
-html { color-scheme:light; background:var(--paper); }
-body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--font-latin),system-ui,sans-serif; font-size:var(--text-md); line-height:1.5; }
+:root[data-theme=light] {${light}}
+html { background:var(--bg); }
+body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-latin),system-ui,sans-serif; font-size:var(--text-md); line-height:1.5; }
 :lang(ar) { font-family:var(--font-arabic),system-ui,sans-serif; line-height:1.7; }
 .offline-page { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:var(--s6); max-inline-size:560px; min-block-size:100dvh; margin-inline:auto; padding-block:max(var(--s6),env(safe-area-inset-top)) max(var(--s6),env(safe-area-inset-bottom)); padding-inline:max(var(--s6),env(safe-area-inset-left)) max(var(--s6),env(safe-area-inset-right)); }
 .offline-page img { border-radius:var(--radius); }
 [dir=rtl] .offline-page { padding-inline:max(var(--s6),env(safe-area-inset-right)) max(var(--s6),env(safe-area-inset-left)); }
 h1,p { margin:0; } h1 { font-size:var(--text-xl); font-weight:600; }
-button { font:inherit; font-weight:600; min-block-size:var(--touch); min-inline-size:var(--touch); padding:var(--s3) var(--s4); color:var(--paper); background:var(--primary); border:0; border-radius:var(--radius); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+button { font:inherit; font-weight:600; min-block-size:var(--touch); min-inline-size:var(--touch); padding:var(--s3) var(--s4); color:var(--text); background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--pill); cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
 button:disabled { background:var(--muted); cursor:default; }
-button:focus-visible { outline:2px solid var(--primary); outline-offset:var(--s1); }
+button:focus-visible { outline:2px solid var(--voice-b); outline-offset:var(--s1); }
 [role=alert] { font-size:var(--text-sm); color:var(--danger); }
 ${sharedMotion}
 `;
 await writeFile(join(root,'public/offline.css'),offlineCss.trimEnd()+'\n');
 await mkdir(join(root,'public/offline-fonts'),{recursive:true});
-await copyFile(join(root,'src/app/fonts/IBMPlexSans-Regular.woff2'),join(root,'public/offline-fonts/latin.woff2'));
-await copyFile(join(root,'src/app/fonts/IBMPlexSansArabic-Regular.woff2'),join(root,'public/offline-fonts/arabic.woff2'));
+await copyFile(join(root,'src/app/fonts/NotoSans-Variable.woff2'),join(root,'public/offline-fonts/latin.woff2'));
+await copyFile(join(root,'src/app/fonts/NotoSansArabic-Variable.woff2'),join(root,'public/offline-fonts/arabic.woff2'));
 const files=['offline.html','offline.css','offline.js','icon.svg','offline-fonts/latin.woff2','offline-fonts/arabic.woff2'];
 const hash=createHash('sha256');
 for (const file of files) hash.update(await readFile(join(root,'public',file)));

@@ -1,4 +1,5 @@
 type LocalStorage = Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+export const THEME_STORAGE_KEY = 'alo.theme';
 export const LOCALE_STORAGE_KEY = 'alo.locale';
 export const CONSENT_STORAGE_KEY = 'alo.consent.v1';
 export const INSTALL_STORAGE_KEY = 'alo.install-dismissed';

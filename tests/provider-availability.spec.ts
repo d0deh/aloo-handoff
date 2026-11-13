@@ -16,7 +16,7 @@ for(const locale of ['ar','en'] as const)for(const provider of ['gemini','openai
   await expect(notice).toContainText(locale==='ar'?`خدمة ${name} غير مهيأة لهذا التطبيق.`:`${name} is not configured for this app.`);
   const start=page.getByRole('button',{name:locale==='ar'?'ابدأ المحادثة':'Start conversation',exact:true});
   await expect(start).toBeDisabled();await expect(start).toHaveAttribute('aria-describedby','provider-unavailable');
-  await expect(page.getByRole('combobox').first()).toHaveValue(provider==='gemini'?'ar':'en');
+  await expect(page.locator('.language-tile').first()).toHaveAttribute('data-language',provider==='gemini'?'ar':'en');
   await page.reload();await expect(notice).toBeVisible();await expect(start).toBeDisabled();
   const recovery=notice.getByRole('link');
   expect((await recovery.boundingBox())!.height).toBeGreaterThanOrEqual(48);

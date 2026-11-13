@@ -8,7 +8,7 @@ import {readPalette} from '../scripts/build-icons.mjs';
 
 it('provides the manifest fields and separate any/maskable icons required for installation',()=>{
   const value=manifest();
-  expect(value).toMatchObject({id:'/',name:APP_NAME_AR,short_name:APP_NAME_EN,start_url:'/',scope:'/',display:'standalone',orientation:'portrait',lang:'ar',dir:'rtl',theme_color:theme.paper,background_color:theme.paper});
+  expect(value).toMatchObject({id:'/',name:APP_NAME_AR,short_name:APP_NAME_EN,start_url:'/',scope:'/',display:'standalone',orientation:'portrait',lang:'ar',dir:'rtl',theme_color:theme.bg,background_color:theme.bg});
   expect(value.icons).toEqual(expect.arrayContaining([
     {src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
     {src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},
@@ -20,7 +20,7 @@ it('exports correctly sized PNGs, keeps maskable artwork inside its safe circle 
     const metadata=await sharp(`public/${file}`).metadata();expect(metadata).toMatchObject({width,height,format:'png'});
   }
   const {data,info}=await sharp('public/icon-maskable-512.png').ensureAlpha().raw().toBuffer({resolveWithObject:true});
-  const background=[parseInt(theme.primary.slice(1,3),16),parseInt(theme.primary.slice(3,5),16),parseInt(theme.primary.slice(5,7),16)];
+  const background=[parseInt(theme.bg.slice(1,3),16),parseInt(theme.bg.slice(3,5),16),parseInt(theme.bg.slice(5,7),16)];
   let artwork=0;
   for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++){
     const offset=(y*info.width+x)*4;expect(data[offset+3]).toBe(255);

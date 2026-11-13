@@ -35,8 +35,8 @@ description: Audit Alo screens after language, typography, layout, caption or th
 
 6. Run the matrix with fixture-only traffic and inspect its outputs:
    - Current regression entry points: `npm run build`, then `npm run test:e2e -- tests/e2e.spec.ts tests/design-pass.spec.ts`; focused copy coverage: `npm test -- tests/localization.test.ts`.
-   - `tests/redesign-matrix.spec.ts` is the planned canonical matrix, not implemented at Step 0. Register it in `playwright.config.ts` before claiming it ran; verify selection with `npm run test:e2e -- tests/redesign-matrix.spec.ts --list`.
-   - Once implemented, build then run `npm run test:e2e -- tests/redesign-matrix.spec.ts`, using that file's documented capture switch. Existing `UPDATE_QA` refreshes overhaul captures and `UPDATE_DESIGN` refreshes design-pass captures; neither proves redesign coverage.
+   - The registered `tests/redesign-matrix.spec.ts` runs four representative combinations by default. Use `--list` to verify selection before starting.
+   - Build then set `UPDATE_REDESIGN=1` and run `npm run test:e2e -- tests/redesign-matrix.spec.ts --workers=4`. Unset the flag afterward. Validate the current-run manifest and 64 case receipts. Keep historical UPDATE_QA and UPDATE_DESIGN captures separate.
    - Cover every screen/state × interface `ar/en` × pair `ar/en`, `en/ar`, `ur/en`, `zh/ar` × 320×568, 375×812, 844×390, 1280×800 × dark/light. Include fresh and no-reload switch paths; record any non-applicable dimension explicitly.
    - Include Home/pickers, passcode/consent/install, conversation idle/listening/waiting/playing/paused, empty/long/error/limit/no-signal/mic-denied states, debug, privacy/terms, in-app-browser, offline and 404/error shells.
    - Assert computed per-element direction, no document overflow, no clipped essential text and no overlapping controls. Compare bounding boxes before/after switching; a correct `html[dir]` alone is insufficient.
@@ -49,6 +49,8 @@ description: Audit Alo screens after language, typography, layout, caption or th
    - Saved English can initially show Arabic SSR before hydration: `docs/qa/finish-pass/after-review.md` links the captured case. A correct stable screenshot does not establish flash-free startup.
    - Arabic consent previously mixed unisolated OpenAI/Google names; POLISH added `<bdi dir="ltr">`. Keep punctuation/order checks when rewriting that copy.
    - Terms' privacy target measured 24px in English and 27.19px in Arabic before its 48px fix. The wrapped English provider-change link also once had a parent intercept its click. Measure and click the target; do not force-click through a failure.
+   - The seam Swap covered Urdu/English in short landscape and the Mandarin subtitle at 320 px. Check actual text ranges, not only tile bounds. Leave space for the seam on both axes.
+   - A short landscape recovery dock once left less than one Arabic line visible. Measure the caption viewport against the largest populated line-height and inspect the scrolled caption.
    - Talk names once stayed “Hold” while visibly waiting/paused, and End lost focus. Keep the state-name and focus checks from `tests/access-modal.spec.ts`, `tests/design-pass.spec.ts` and the finish-pass receipts.
 
 8. Report the exact failing combination, observed rendering/interaction, fix and evidence path. State what remains weak. Chromium emulation does not verify physical iOS Safari/Android Chrome shaping, safe areas, native sheets or acoustics; real-phone rotated Arabic remains pending until actually observed. Add newly demonstrated RTL failures here without expanding the skill beyond 80 lines.

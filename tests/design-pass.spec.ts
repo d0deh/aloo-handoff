@@ -29,8 +29,8 @@ test('two participants retain distinct surfaces, caption hierarchy, microphone l
   let locked=true;
   await page.route('**/api/access',route=>{if(route.request().method()==='POST')locked=false;return route.fulfill({json:{access:!locked,providers:{openai:true,gemini:true}}});});
   await page.goto('/');const start=page.getByRole('button',{name:'ابدأ المحادثة',exact:true});await expect(start).toBeEnabled();
-  const surfaces=await page.locator('.language-row').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).backgroundColor));
-  expect(new Set(surfaces).size).toBe(2);expect(surfaces).not.toContain('rgba(0, 0, 0, 0)');
+  const surfaces=await page.locator('.language-tile').evaluateAll(elements=>elements.map(element=>getComputedStyle(element,'::before').backgroundImage));
+  expect(new Set(surfaces).size).toBe(2);expect(surfaces).not.toContain('none');
   expect((await start.boundingBox())!.y+(await start.boundingBox())!.height).toBeLessThanOrEqual(812);
   await shot(page,'home-ar','Arabic Home with two structural participant surfaces and custom identity');
   await start.click();await expect(page.locator('input[type=password]')).toBeVisible();await shot(page,'passcode-ar','Empty tester access field; no passcode shown');
@@ -60,7 +60,7 @@ test('two participants retain distinct surfaces, caption hierarchy, microphone l
 });
 test('idle pause keeps each participant notice and a visible named Resume',async({page,blockedNetwork})=>{
   await page.clock.install();await installFixture(page);await startEnglish(page);await page.clock.fastForward(180000);
-  await expect(page.getByTestId('speaker-a').locator('.idle-notice')).toHaveText(panelCopy.ar.idle);await expect(page.getByTestId('speaker-b').locator('.idle-notice')).toHaveText(panelCopy.en.idle);
+  await expect(page.locator('.idle-notice[data-message-side=a]')).toHaveText(panelCopy.ar.idle);await expect(page.locator('.idle-notice[data-message-side=b]')).toHaveText(panelCopy.en.idle);
   await expect(page.getByRole('button',{name:'Resume',exact:true})).toContainText('Resume');await shot(page,'conversation-idle-paused-en','Localized idle notice and named Resume',false);expect(blockedNetwork).toEqual([]);
 });
 test('install and recovery shells preserve visible primary actions',async({page,blockedNetwork})=>{

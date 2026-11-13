@@ -4,7 +4,7 @@ import { theme } from '../server/theme';
 export default function manifest(): MetadataRoute.Manifest { return {
   id:'/',name:APP_NAME_AR,short_name:APP_NAME_EN,description:'ترجمة صوتية بين شخصين. Two-way voice translation.',
   start_url:'/',scope:'/',display:'standalone',orientation:'portrait',lang:'ar',dir:'rtl',
-  theme_color:theme.paper,background_color:theme.paper,
+  theme_color:theme.bg,background_color:theme.bg,
   icons:[
     {src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},
     {src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},

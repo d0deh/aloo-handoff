@@ -18,7 +18,7 @@ test('preserves previous settings, locale, consent, install dismissal and measur
  await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'fixture_stop'}}));
  await page.goto('/');
  await expect(page.getByRole('heading',{name:'Alo',exact:true})).toBeVisible();
- await expect(page.getByLabel('Person A’s language')).toHaveValue('ar');await expect(page.getByLabel('Person B’s language')).toHaveValue('en');
+ await expect(page.getByLabel('Person A’s language')).toHaveAttribute('data-language','ar');await expect(page.getByLabel('Person B’s language')).toHaveAttribute('data-language','en');
  await expect(page.getByRole('button',{name:'Auto',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('button',{name:'Install app',exact:true})).toHaveCount(0);
  const request=page.waitForRequest('**/api/session');await page.getByRole('button',{name:'Start conversation',exact:true}).click();await request;

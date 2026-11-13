@@ -6,12 +6,18 @@ import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/s
 
 import { configureGemini, installFixture, startEnglish, hold, ready } from './conversation-fixture';
 
+async function pickLanguage(page:Page,side:'a'|'b',code:string){
+  await page.locator(`.language-tile[data-side=${side}]`).click();
+  await page.getByTestId(`language-option-${code}`).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 test('Home defaults to Gemini with Arabic and English and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'ألو', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('ar');
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('en');
+  await expect(page.getByRole('button', { name: 'لغة الشخص الأول' })).toHaveAttribute('data-language', 'ar');
+  await expect(page.getByRole('button', { name: 'لغة الشخص الثاني' })).toHaveAttribute('data-language', 'en');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await mkdir('test-results/legacy-qa', { recursive: true });
@@ -20,28 +26,53 @@ test('Home defaults to Gemini with Arabic and English and provider choice lives 
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Voice conversation · Alo');
-  const a = page.getByRole('combobox', { name: 'Person A’s language' });
-  const b = page.getByRole('combobox', { name: 'Person B’s language' });
-  await expect(a.locator('option')).toHaveCount(10);
-  await expect(a.locator('option[value="ar"]')).toHaveCount(1);
-  await a.selectOption('fr');
-  await b.selectOption('es');
+  const a = page.getByRole('button', { name: 'Person A’s language' });
+  const b = page.getByRole('button', { name: 'Person B’s language' });
+  await a.click();
+  const sheet=page.getByRole('dialog');
+  await expect(sheet.getByTestId(/language-option-/)).toHaveCount(10);
+  await expect(sheet.getByTestId('language-option-ar')).toHaveCount(1);
+  await sheet.getByTestId('language-option-fr').click();
+  await pickLanguage(page,'b','es');
   await page.reload();
-  await expect(a).toHaveValue('fr');
-  await expect(b).toHaveValue('es');
+  await expect(a).toHaveAttribute('data-language', 'fr');
+  await expect(b).toHaveAttribute('data-language', 'es');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
   await page.goto('/debug');
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await expect(a.locator('option')).toHaveCount(6);
-  await expect(a.locator('option[value="ar"]')).toHaveCount(0);
+  await a.click();
+  await expect(sheet.getByTestId(/language-option-/)).toHaveCount(6);
+  await expect(sheet.getByTestId('language-option-ar')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await page.reload();
-  await expect(a.locator('option')).toHaveCount(6);
+  await a.click();
+  await expect(sheet.getByTestId(/language-option-/)).toHaveCount(6);
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
+});
+
+test('theme follows system until a saved choice overrides first paint',async({page,blockedNetwork})=>{
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto('/');
+  const root=page.locator('html');
+  await expect(root).toHaveAttribute('data-theme','dark');
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(root).toHaveAttribute('data-theme','light');
+  const trigger=page.getByRole('button',{name:'المظهر',exact:true});
+  await trigger.click();
+  await page.getByRole('button',{name:'داكن',exact:true}).click();
+  await expect(trigger).toBeFocused();
+  await expect(root).toHaveAttribute('data-theme','dark');
+  await page.route('**/_next/static/chunks/*.js',route=>route.abort());
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme','dark');
+  await expect(root).toHaveCSS('background-color','rgb(10, 11, 13)');
+  expect(blockedNetwork).toEqual([]);
 });
 
 test('legacy saved OpenAI choice survives the Gemini default until changed in debug', async ({ page }) => {
@@ -49,13 +80,13 @@ test('legacy saved OpenAI choice survives the Gemini default until changed in de
     localStorage.setItem(key, JSON.stringify({ provider: 'openai', a: 'en', b: 'zh', mode: 'hold' }));
   }, LEGACY_SETTINGS_STORAGE_KEY);
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الأول' })).toHaveValue('en');
-  await expect(page.getByRole('combobox', { name: 'لغة الشخص الثاني' })).toHaveValue('zh');
+  await expect(page.getByRole('button', { name: 'لغة الشخص الأول' })).toHaveAttribute('data-language', 'en');
+  await expect(page.getByRole('button', { name: 'لغة الشخص الثاني' })).toHaveAttribute('data-language', 'zh');
   await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
   await configureGemini(page);
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Person A’s language' })).toHaveValue('ar');
-  await expect(page.getByRole('combobox', { name: 'Person B’s language' })).toHaveValue('en');
+  await expect(page.getByRole('button', { name: 'Person A’s language' })).toHaveAttribute('data-language', 'ar');
+  await expect(page.getByRole('button', { name: 'Person B’s language' })).toHaveAttribute('data-language', 'en');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
 });
 
@@ -234,11 +265,10 @@ async function assertLayout(page:Page, conversation=false){
   const viewport=page.viewportSize()!;
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
   if(conversation){
-    const recovering=await page.locator('.session-message').isVisible();
+    await page.locator('.conversation-center').evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished.catch(()=>{}))));
     const controls=page.locator('.session-controls button:visible');
-    await expect(controls).toHaveCount(recovering?2:4);
-    if(recovering)await expect(page.locator('.session-message .recovery-action')).toBeVisible();
-    else await expect(page.locator('.session-primary')).toHaveText(/^(Pause|Resume|إيقاف مؤقت|متابعة)$/);
+    await expect(controls).toHaveCount(4);
+    await expect(page.locator('.session-primary')).toHaveAccessibleName(/.+/);
     for(const control of await controls.all()){
       await expect(control).toHaveAttribute('aria-label',/.+/);
       if(!(await control.getAttribute('class'))?.includes('session-primary'))await expect(control).toHaveText('');
@@ -278,7 +308,7 @@ for(const locale of ['ar','en'] as const){
       const directory='docs/qa/overhaul';await mkdir(directory,{recursive:true});
       const shot=async(name:string,conversation=false)=>{
         await page.evaluate(async()=>{await Promise.all(Array.from(document.fonts,face=>face.load()));await document.fonts.ready;});await assertLayout(page,conversation);
-        expect(await page.evaluate(()=>Array.from(document.fonts).filter(font=>font.status==='loaded').length)).toBeGreaterThanOrEqual(4);
+        expect(await page.evaluate(()=>Array.from(document.fonts).filter(font=>font.status==='loaded').length)).toBeGreaterThanOrEqual(2);
         const path=`${directory}/${name}-${locale}-${viewport.width}x${viewport.height}.png`;
         if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:!conversation,animations:'disabled',caret:'hide'});
       };
@@ -297,7 +327,7 @@ for(const locale of ['ar','en'] as const){
       await expect(page.getByTestId('speaker-b')).toHaveAttribute('data-speaking','true');await shot('conversation-speaking',true);
       await ready(page);await shot('conversation-arabic-rotated',true);
       const caption=page.getByTestId('translation-b');await expect(caption).toHaveText('أين المدخل؟ السلام عليكم.');
-      expect(await caption.evaluate(element=>parseFloat(getComputedStyle(element).lineHeight)/parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(1.7);
+      expect(await caption.evaluate(element=>parseFloat(getComputedStyle(element).lineHeight)/parseFloat(getComputedStyle(element).fontSize))).toBeCloseTo(1.35);
       await expect(page.getByTestId('speaker-b')).toHaveCSS('transform','matrix(-1, 0, 0, -1, 0, 0)');
       fixture.disconnect('ar');await expect(page.locator('.session-message')).toBeVisible();await shot('conversation-error',true);
       await page.getByRole('button',{name:locale==='ar'?'إنهاء':'End',exact:true}).click();
@@ -334,10 +364,10 @@ test('idle pause shows each participant a native notice and resumes only on dema
   await page.clock.install();
   const fixture=await installFixture(page);await startEnglish(page);
   await page.clock.fastForward(180000);
-  await expect(page.getByTestId('speaker-a').locator('.idle-notice')).toHaveText('توقفت المحادثة لعدم النشاط. اضغط متابعة.');
-  await expect(page.getByTestId('speaker-b').locator('.idle-notice')).toHaveText('Paused due to inactivity. Tap Resume.');
+  await expect(page.locator('.idle-notice[data-message-side=a]')).toHaveText('توقفت المحادثة لعدم النشاط. اضغط متابعة.');
+  await expect(page.locator('.idle-notice[data-message-side=b]')).toHaveText('Paused due to inactivity. Tap Resume.');
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  await expect(page.locator('.session-message')).toHaveCount(0);
+  await expect(page.locator('.session-message .participant-message')).toHaveCount(2);
   await page.screenshot({path:'test-results/idle-notice.png'});
   await page.clock.fastForward(600000);expect(fixture.requests).toBe(1);
   await page.getByRole('button',{name:'Mute translated audio',exact:true}).click();
@@ -597,11 +627,11 @@ test('both facing panels show waiting feedback and an empty Hold turn can be tri
   const waiting=page.locator('.speaker[data-waiting=true] .hold-button');
   await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Wait for translation','انتظر الترجمة']);
   await expect(page.locator('.processing-notice')).toHaveCount(0);
-  expect(await waiting.evaluateAll(buttons=>buttons.map(button=>getComputedStyle(button,'::before').animationName))).toEqual(['translation-wait','translation-wait']);
+  await expect(conversation).toHaveAttribute('data-transfer-active','true');
   await page.emulateMedia({reducedMotion:'reduce'});
-  expect(await waiting.evaluateAll(buttons=>buttons.map(button=>getComputedStyle(button,'::before').animationName))).toEqual(['none','none']);
+  await expect(page.locator('.voice-transfer')).toHaveCSS('transform','none');
   await page.clock.fastForward(13000);
-  const notice=page.locator('.session-message');await expect(notice).toHaveText('No translated audio arrived. Try speaking again.');
+  const notice=page.locator('.session-message');await expect(notice.locator('[lang=en]')).toHaveText('No translated audio arrived. Try speaking again.');
   await expect(notice.getByRole('button')).toHaveCount(0);await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeEnabled();
   await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);
   await page.keyboard.up('Space');await page.getByRole('button',{name:'End',exact:true}).click();
@@ -613,7 +643,7 @@ test('speaking limit preserves pending translation and lets Hold start its next 
   const button=page.getByTestId('speaker-a').getByRole('button');await hold(page,button);
   await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
   await page.clock.fastForward(60001);await fixture.voice(false);await page.keyboard.up('Space');
-  const notice=page.locator('.session-message');await expect(notice).toHaveText('Speaking limit reached. Continue in a new turn.');
+  const notice=page.locator('.session-message');await expect(notice.locator('[lang=en]')).toHaveText('Speaking limit reached. Continue in a new turn.');
   await expect(notice.getByRole('button')).toHaveCount(0);
   fixture.translate('en','مرحبا','Hello','ar',0.3);await expect(page.getByTestId('translation-b')).toHaveText('Hello');
   await ready(page);await hold(page,button);await expect(notice).toHaveCount(0);expect(fixture.requests).toBe(1);

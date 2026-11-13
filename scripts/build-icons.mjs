@@ -7,7 +7,7 @@ import { iconScale, maskableScale, markPaths, markViewBox } from './brand-art.mj
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export function readPalette(css) {
   const result = {};
-  for (const name of ['paper', 'ink', 'primary', 'mint', 'blue']) {
+  for (const name of ['bg', 'text', 'voice-a', 'voice-b']) {
     const value = css.match(new RegExp(`--${name}\\s*:\\s*(#[a-fA-F0-9]{6})\\s*;`))?.[1];
     if (!value) throw new Error(`Missing CSS color token: ${name}`);
     result[name] = value;
@@ -15,12 +15,12 @@ export function readPalette(css) {
   return result;
 }
 
-// Opposing speech forms share the path source used by the app's brand component.
+// Overlapping light forms share the path source used by the app's brand component.
 // Maskable artwork stays within the centered 40%-radius safe circle.
 export function iconSvg(colors, maskable = false) {
   const scale = maskable ? maskableScale : iconScale;
-  const paths = markPaths.map((path,index) => `<path fill-rule="evenodd" d="${path.d}"${path.transform ? ` transform="${path.transform}"` : ''} fill="${index === 0 ? colors.paper : colors.blue}"/>`).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.primary}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${paths}</g></svg>`;
+  const paths = markPaths.map((path,index) => `<path fill-rule="evenodd" d="${path.d}" fill="${index === 0 ? colors['voice-a'] : colors['voice-b']}"${index ? ' fill-opacity=".88"' : ''}/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.bg}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${paths}</g></svg>`;
 }
 export function icoFromPngs(images) {
   const directory = Buffer.alloc(6 + images.length * 16);
@@ -48,7 +48,7 @@ export async function buildIcons() {
   const favicon = [];
   for(const size of [16,32]) favicon.push({size,buffer:await sharp(Buffer.from(svg)).resize(size,size).png().toBuffer()});
   await writeFile(join(publicDir,'favicon.ico'),icoFromPngs(favicon));
-  const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${colors.paper}"/><svg x="400" y="115" width="400" height="400" viewBox="0 0 512 512">${svg.match(/<rect[\s\S]*<\/svg>$/)[0].replace(/<\/svg>$/,'')}</svg></svg>`;
+  const og = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${colors.bg}"/><svg x="400" y="115" width="400" height="400" viewBox="0 0 512 512">${svg.match(/<rect[\s\S]*<\/svg>$/)[0].replace(/<\/svg>$/,'')}</svg></svg>`;
   await sharp(Buffer.from(og)).png().toFile(join(publicDir,'opengraph.png'));
   await writeFile(join(root,'src/server/theme.generated.json'),JSON.stringify(colors,null,2)+'\n');
 }

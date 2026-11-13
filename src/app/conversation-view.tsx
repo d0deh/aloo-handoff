@@ -5,12 +5,16 @@ import type { Settings } from '@/core/settings';
 import type { Side } from '@/providers/types';
 import { languages } from '@/providers/languages';
 import { panelCopy } from '@/core/panel-copy';
-import { messageFor } from '@/core/messages';
+import { participantRecovery, recoveryActions, type RecoveryAction } from '@/core/conversation-copy';
 import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+const isWaiting=(snapshot:Snapshot)=>snapshot.phase==='translating'&&(snapshot.activeSide!==null||!snapshot.captions.a.translation&&!snapshot.captions.b.translation);
+function TalkSignal({meter,side}:{meter:RefObject<HTMLSpanElement|null>;side:Side}) {
+  return <span className="talk-signal" aria-hidden="true"><Icon name="mic"/><span ref={meter} className="voice-meter" data-side={side}><i/><i/><i/><i/></span></span>;
+}
 function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'snapshot'|'settings'|'controller'> & {side:Side;meter:RefObject<HTMLSpanElement|null>}) {
   const heldPointer=useRef<number|null>(null),heldKey=useRef<string|null>(null);
   const language=languages.find(value=>value.code===settings[side])!;
@@ -20,7 +24,7 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
   const incoming=snapshot.captions[other].translation;
   const listening=snapshot.micLive&&(snapshot.activeSide===side||snapshot.mode==='auto'&&!snapshot.activeSide);
   const speaking=snapshot.phase==='speaking'&&snapshot.speakingSide===side;
-  const waiting=snapshot.phase==='translating'&&(snapshot.activeSide!==null||!snapshot.captions.a.translation&&!snapshot.captions.b.translation);
+  const waiting=isWaiting(snapshot);
   const blocked=snapshot.phase!=='ready'&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'?copy.paused:blocked?copy.wait:copy.ready;
   const label=listening?copy.listening:blocked?status:copy.hold;
@@ -38,13 +42,13 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
     if(heldPointer.current===event.pointerId)endHold(event.currentTarget);
   };
   useEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;}},[listening]);
-  return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} data-waiting={waiting} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
-    <div className="speaker-top"><span>{language.native}</span><span className={`speaker-status${waiting?' sr-only':''}`} role="status" aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
+  return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} data-waiting={waiting} data-translated={!!(snapshot.captions.a.translation||snapshot.captions.b.translation)} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
+    <span className="voice-field" aria-hidden="true"/>
+    <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role="status" aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
     <div className="captions" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
-      {snapshot.error==='idle'&&<p className="idle-notice" role="status">{copy.idle}</p>}
       {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}<span key={incoming} className="caption-arrival" aria-hidden="true"/></p>}
       {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}<span key={own} className="caption-arrival" aria-hidden="true"/></p>}
-      {!own&&!incoming&&!waiting&&snapshot.error!=='idle'&&<p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>}
+      {!own&&!incoming&&!waiting&&snapshot.phase!=='paused'&&<p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>}
     </div>
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={label}
       onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
@@ -52,19 +56,30 @@ function Speaker({ side, snapshot, settings, controller,meter }: Pick<Props,'sna
       onPointerLeave={endPointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
       onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;holdHaptic(!blocked);if(!blocked){heldKey.current=event.key;controller.hold(side);}}}}
       onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();endHold(event.currentTarget);}}} onBlur={event=>endHold(event.currentTarget)}>
-      {!blocked&&<Icon name="mic"/>}<span>{label}</span>
-    </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><span>{status}</span></div>}
-    <span ref={meter} className="voice-meter" data-side={side} aria-hidden="true"><i/><i/><i/><i/></span>
+      <TalkSignal meter={meter} side={side}/><span>{label}</span>
+    </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'}><TalkSignal meter={meter} side={side}/><span>{status}</span></div>}
   </section>;
 }
 export function ConversationView({snapshot,settings,locale,readLevels,controller,onEnd,onResume,onReconnect,onManual}:Props) {
   const meterA=useRef<HTMLSpanElement>(null),meterB=useRef<HTMLSpanElement>(null);
+  const surface=useRef<HTMLElement>(null);
+  const transfer=useRef<{source:Side;at:number;pending:boolean}|null>(null);
   const {micLive,activeSide,speakingSide,phase}=snapshot;
+  const waiting=isWaiting(snapshot);
+  const stopped=phase==='paused'||phase==='error'||phase==='ended';
   useEffect(()=>{
     const meters=[meterA.current,meterB.current];
-    const reset=()=>meters.forEach(meter=>{if(meter){meter.style.setProperty('--voice-level','0');meter.dataset.audioSource='none';}});
-    if(!micLive&&phase!=='speaking'){reset();return;}
+    const panels=meters.map(meter=>meter?.closest<HTMLElement>('.speaker'));
+    const root=surface.current;
+    const reset=()=>meters.forEach((meter,index)=>{if(meter){meter.style.setProperty('--voice-level','0');meter.dataset.audioSource='none';panels[index]?.style.setProperty('--voice-level','0');}});
+    if(waiting&&activeSide&&(!transfer.current?.pending||transfer.current.source!==activeSide))transfer.current={source:activeSide,at:performance.now(),pending:true};
+    if(!waiting&&phase!=='speaking')transfer.current=null;
+    if(root){root.dataset.transferActive=String(!!transfer.current?.pending);root.dataset.transferFrom=transfer.current?.source??'';}
+    if(!micLive&&phase!=='speaking'&&!transfer.current?.pending){reset();return;}
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    // These are the same surface-motion tokens used by the CSS, not audio timers.
+    const motion=root?getComputedStyle(root).getPropertyValue('--motion-launch').trim():'640ms';
+    const duration=(parseFloat(motion)||640)*(motion.endsWith('ms')?1:1000);
     let frame=0;
     const paint=()=>{
       const levels=readLevels();
@@ -78,30 +93,52 @@ export function ConversationView({snapshot,settings,locale,readLevels,controller
         const raw=microphone?levels.microphone:playback?levels.playback:0;
         const amplitude=Math.sqrt(Math.min(1,Math.max(0,raw)*8));
         const value=(reduced.matches?Math.ceil(amplitude*3)/3:amplitude).toFixed(3);
-        if(meter.style.getPropertyValue('--voice-level')!==value)meter.style.setProperty('--voice-level',value);
+        if(meter.style.getPropertyValue('--voice-level')!==value){meter.style.setProperty('--voice-level',value);panels[index]?.style.setProperty('--voice-level',value);}
         const source=microphone?'microphone':playback?'playback':'none';
         if(meter.dataset.audioSource!==source)meter.dataset.audioSource=source;
       });
+      const travelling=transfer.current;
+      if(root&&travelling?.pending){
+        // `speaking` means buffers were scheduled. Hand over on an observed
+        // post-gain playback sample; muted output has no audible onset to await.
+        if(phase==='speaking'&&(levels.playback>0||snapshot.muted)){
+          travelling.pending=false;root.dataset.transferActive='false';root.style.setProperty('--transfer-progress','1');
+        }else{
+          // Approach the listener while waiting; only playback or cancellation
+          // ends the state, regardless of how long the provider takes.
+          const progress=reduced.matches?1:Math.min(.9,1-Math.exp(-(performance.now()-travelling.at)/(duration*2)));
+          root.style.setProperty('--transfer-progress',progress.toFixed(3));
+        }
+      }
       frame=requestAnimationFrame(paint);
     };
     paint();
     return()=>{cancelAnimationFrame(frame);reset();};
-  },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode]);
+  },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode,snapshot.muted,waiting]);
   const ar=locale==='ar';
   const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use hold to talk',home:'Home',mic:'Microphone live',off:'Microphone off'};
   const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
+  const messageCode=snapshot.error==='idle'?'idle':issue??(phase==='paused'?'paused':null);
   const noticeOnly=(issue==='no_translation'&&snapshot.phase==='ready'&&snapshot.mode==='hold')||
     (issue==='long_utterance'&&(snapshot.mode==='hold'||snapshot.phase!=='ready')&&snapshot.phase!=='paused');
   const recovery=!!issue&&!noticeOnly;
   const needsHome=issue==='tester_access_required'||issue==='rate_limited'||issue==='daily_budget_exhausted';
   const action=needsHome?onEnd:snapshot.phase==='paused'?onResume:snapshot.phase==='error'?onReconnect:onManual;
   const actionLabel=needsHome?labels.home:snapshot.phase==='paused'?labels.resume:snapshot.phase==='error'?labels.reconnect:labels.manual;
-  return <main className="conversation" data-screen="conversation" data-phase={snapshot.phase} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
+  const actionKey:RecoveryAction=needsHome?'home':phase==='paused'?'resume':phase==='error'?'reconnect':'manual';
+  const namedAction=recovery||phase==='paused';
+  const primaryAction=recovery?action:phase==='paused'?onResume:()=>controller.pause();
+  const primaryLabel=recovery?actionLabel:phase==='paused'?labels.resume:labels.pause;
+  return <main ref={surface} className="conversation" data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
+    <span className="voice-transfer" aria-hidden="true"/>
     <Speaker side="b" snapshot={snapshot} settings={settings} controller={controller} meter={meterB}/>
-    <div className="conversation-center">
-      {issue&&<div className="session-message" data-notice-only={noticeOnly} role="status"><p>{messageFor(issue,locale)}</p>{recovery&&<button className="recovery-action" onClick={action}>{actionLabel}</button>}</div>}
-      <div className="session-controls" data-recovery={recovery}>
-        <button className="session-primary" disabled={snapshot.phase==='connecting'||snapshot.phase==='error'||recovery&&snapshot.phase==='paused'} aria-label={snapshot.phase==='paused'?labels.resume:labels.pause} onClick={()=>snapshot.phase==='paused'?onResume():controller.pause()}><Icon name={snapshot.phase==='paused'?'play':'pause'}/><span>{snapshot.phase==='paused'?labels.resume:labels.pause}</span></button>
+    <div className="conversation-center" data-expanded={!!messageCode}>
+      {messageCode&&<div className="session-message" data-notice-only={noticeOnly} role="status">{(['b','a'] as const).map(side=>{
+        const language=languages.find(value=>value.code===settings[side])!;
+        return <p key={side} className={`participant-message message-${side}${messageCode==='idle'?' idle-notice':''}`} data-message-side={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}>{participantRecovery(language.code,messageCode)}</p>;
+      })}</div>}
+      <div className="session-controls" data-recovery={namedAction}>
+        <button className={`session-primary${namedAction?' recovery-action':''}`} disabled={phase==='connecting'||phase==='error'&&!recovery} aria-label={primaryLabel} onClick={primaryAction}><Icon name={namedAction?(needsHome?'back':actionKey==='manual'?'mic':phase==='paused'?'play':'replay'):'pause'}/>{namedAction?<span className="recovery-labels">{(['b','a'] as const).map(side=>{const language=languages.find(value=>value.code===settings[side])!;return <span key={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}>{recoveryActions[language.code][phase==='paused'&&!recovery?'resume':actionKey]}</span>;})}<span className="sr-only">{primaryLabel}</span></span>:<span className="sr-only">{primaryLabel}</span>}</button>
         <button className="session-replay" aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>
         <button aria-label={snapshot.muted?labels.unmute:labels.mute} aria-pressed={snapshot.muted} onClick={()=>controller.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/></button>
         <button className="end-button" aria-label={labels.end} onClick={onEnd}><Icon name="close"/></button>

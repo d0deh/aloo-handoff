@@ -68,10 +68,10 @@ test('pending screen capture cannot change the running session language pair',as
   await page.getByRole('button',{name:'Start conversation',exact:true}).click();
   await expect.poll(()=>fixture.sessions.length).toBe(2);
   const swap=page.locator('.swap-button');
-  const picker=page.locator('select').first();
+  const picker=page.locator('.language-tile[data-side=a]');
   await expect(swap.click({timeout:300})).rejects.toThrow();
   await expect(picker.click({timeout:300})).rejects.toThrow();
-  await expect(picker).toHaveValue('ar');
+  await expect(picker).toHaveAttribute('data-language','ar');
   await page.evaluate(()=>window.__aloLifecycle.updates.shift()?.());
   await expect(page.locator('.conversation')).toBeVisible();
   await expect(page.getByTestId('speaker-a')).toHaveAttribute('aria-label','العربية');
