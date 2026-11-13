@@ -1,6 +1,21 @@
 import { expect, it, vi } from 'vitest';
 import { uploadSecrets } from '../scripts/cloudflare-secrets.mjs';
-const targetConfig=JSON.stringify({name:'alo-test',account_id:'65f183921d3ce9f940a1db870743a927'});
+import {readFileSync} from 'node:fs';
+const targetConfig=readFileSync('wrangler.jsonc','utf8');
+
+it('uploads the same two secrets only to an explicitly selected, already deployed preview',()=>{
+  const read=vi.fn().mockReturnValueOnce(readFileSync('wrangler.redesign.jsonc','utf8')).mockReturnValueOnce('GEMINI_API_KEY=fixture-key\nTESTER_PASSCODE=fixture-pass');
+  const run=vi.fn().mockReturnValueOnce({status:0,stdout:'[{}]'}).mockReturnValueOnce({status:0});
+  expect(uploadSecrets(['--upload','--target','alo-next'],{env:{NODE_ENV:'test'},read,run})).toBeNull();
+  expect(String(read.mock.calls[0][0])).toMatch(/wrangler\.redesign\.jsonc$/);
+  for(const [,args] of run.mock.calls){expect(args).toContain('alo-next');expect(args).not.toContain('alo-test');expect(args).toContain('--config');}
+  expect(JSON.parse(run.mock.calls[1][2].input)).toEqual({GEMINI_API_KEY:'fixture-key',TESTER_PASSCODE:'fixture-pass'});
+});
+it('rejects a preview config accidentally pointing to production before local secrets or network',()=>{
+  const read=vi.fn().mockReturnValue(targetConfig),run=vi.fn();
+  expect(uploadSecrets(['--upload','--target','alo-next'],{env:{NODE_ENV:'test'},read,run})).toContain('authorized target');
+  expect(read).toHaveBeenCalledOnce();expect(run).not.toHaveBeenCalled();
+});
 
 it('is inert without explicit upload and refuses CI before reads or subprocesses',()=>{
   const read=vi.fn(),run=vi.fn();
@@ -26,7 +41,7 @@ it('sends exactly two secrets through stdin, never argv or child environment',()
   const run=vi.fn().mockImplementationOnce((_command,_args,options)=>({status:0,stdout:options.env.WRANGLER_LOG==='log'?'[{"id":"fixture-deployment"}]':''})).mockReturnValueOnce({status:0,stdout:'must not be returned',stderr:'must not be returned'});
   expect(uploadSecrets(['--upload'],{env:{NODE_ENV:'test',GEMINI_API_KEY:'fixture-parent-key',TESTER_PASSCODE:'fixture-parent-pass'},read,run})).toBeNull();
   const [,args,options]=run.mock.calls[1];
-  expect(args.slice(1)).toEqual(['secret','bulk','--name','alo-test']);
+  expect(args.slice(1)).toEqual(['secret','bulk','--config',expect.stringMatching(/wrangler\.jsonc$/),'--name','alo-test']);
   expect(JSON.parse(options.input)).toEqual({GEMINI_API_KEY:'fixture-key',TESTER_PASSCODE:'fixture four word pass'});
   expect(JSON.stringify(args)).not.toMatch(/fixture-key|fixture four/);
   expect(options.env.GEMINI_API_KEY).toBe('');expect(options.env.TESTER_PASSCODE).toBe('');

@@ -3,6 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {acquireTaskLease} from '../../scripts/live-budget';
 import {prepareMicrophone} from '../../scripts/live-browser-input.mjs';
+import {liveSessionRequestAllowed,liveAppRequest} from '../../scripts/live-browser.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
 
 const cases=[
@@ -42,18 +43,25 @@ for(const item of cases)test(item.name,async({},info)=>{
     const directory=resolve('test-results/live-private');mkdirSync(directory,{recursive:true});
     const wav=resolve(directory,`${item.name}.wav`);prepareMicrophone(resolve('tests/fixtures/speech',item.file),wav);
     browser=await chromium.launch({args:['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${wav}%noloop`,'--autoplay-policy=no-user-gesture-required']});
-    context=await browser.newContext({baseURL:process.env.ALO_LIVE_URL??'http://localhost:3100',permissions:['microphone'],
+    const origin=process.env.ALO_LIVE_URL??'http://localhost:3100';
+    context=await browser.newContext({baseURL:origin,permissions:['microphone'],
       ...(phone?{viewport,userAgent:phone.userAgent,deviceScaleFactor:phone.deviceScaleFactor,isMobile:true,hasTouch:true}:{})});
+    // Keep passcodes and redirected requests on the explicitly selected app.
+    await context.route('**/*',route=>liveAppRequest(route,origin));
     page=await context.newPage();await page.addInitScript(installLiveProbe,{manualInstall:!!item.device});
     await page.route('**/api/session',async route=>{
+      if(!liveSessionRequestAllowed(route.request().url(),route.request().method(),route.request().postData(),origin,item.source,item.target)){await route.abort();throw new Error('live_browser_unexpected_session');}
       if(reservation!==undefined||mints>=permittedMints){await route.abort();throw new Error('live_browser_unexpected_mint');}
-      try{reservation=lease.reserve(`browser-${item.name}-${mints+1}`,2);mints++;await route.continue();}
+      try{reservation=lease.reserve(`browser-${item.name}-${mints+1}`,2);mints++;await liveAppRequest(route,origin);}
       catch{await route.abort().catch(()=>{});throw new Error('live_browser_reservation_failed');}
     });
     step='home';await page.goto('/');
     if(!item.device)await page.getByRole('button',{name:'English',exact:true}).click();
     await expect(page.getByRole('button',{name:labels.start,exact:true})).toBeEnabled();await shot('01-open');
-    await page.getByLabel(labels.a).selectOption(item.source);await page.getByLabel(labels.b).selectOption(item.target);
+    if(evidence==='redesign'){
+      await page.getByRole('button',{name:labels.a,exact:true}).click();await page.getByTestId(`language-option-${item.source}`).click();
+      await page.getByRole('button',{name:labels.b,exact:true}).click();await page.getByTestId(`language-option-${item.target}`).click();
+    }else{await page.getByLabel(labels.a).selectOption(item.source);await page.getByLabel(labels.b).selectOption(item.target);}
     if(item.device){
       step='install';await page.getByRole('button',{name:labels.install,exact:true}).click();
       await expect(page.locator('.install-instructions')).toBeVisible();await shot('02-install-instructions');

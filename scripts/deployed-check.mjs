@@ -3,13 +3,14 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { securityHeaders, serviceWorkerCacheControl } from '../config/security-headers.mjs';
+import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 
 const expectedHeaders = securityHeaders(false);
 const errorCodes = new Set(['tester_access_required', 'invalid_passcode', 'rate_limited', 'global_access_rate_limited']);
 export function deploymentOrigin(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error('invalid_deployment_url'); }
-  if (url.protocol !== 'https:' || !/^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname) || url.port || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('invalid_deployment_url');
+  if (!DEPLOYMENT_ORIGINS.includes(url.origin) || url.port || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('invalid_deployment_url');
   return url.origin;
 }
 export function parseArguments(args) {
@@ -25,6 +26,7 @@ export function parseArguments(args) {
   }
   options.url = deploymentOrigin(options.url);
   if (!['headers', 'unauthenticated', 'limits'].includes(options.check) || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(options.phase) || options.followUp && options.check !== 'limits') throw new Error('invalid_arguments');
+  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(options.phase==='redesign'))throw Error('origin_phase_mismatch');
   return options;
 }
 export function safeHeaders(headers) {
@@ -59,6 +61,7 @@ function manifestChecks(manifest) {
 }
 const resources = [
   ['/', /text\/html/], ['/api/access', /application\/json/], ['/manifest.webmanifest', /application\/(manifest\+json|json)/],
+  ['/robots.txt', /text\/plain/], ['/sitemap.xml', /(application|text)\/xml/],
   ['/sw.js', /(application|text)\/javascript/], ['/capture-worklet.js', /(application|text)\/javascript/], ['/openai-audio-worklet.js', /(application|text)\/javascript/],
   ['/offline.html', /text\/html/], ['/offline.css', /text\/css/], ['/offline.js', /(application|text)\/javascript/], ['/icon.svg', /image\/svg\+xml/],
   ['/icon-192.png', /image\/png/], ['/icon-512.png', /image\/png/], ['/icon-maskable-512.png', /image\/png/], ['/apple-touch-icon.png', /image\/png/],
@@ -99,12 +102,18 @@ export async function runDeployedCheck(options, fetcher = globalThis.fetch) {
       } else if (path === '/') {
         // Only same-origin Next font paths are followed; page text is never reported.
         let body = ''; try { body = await item.response.text(); } catch {}
+        const imageTags=body.match(/<meta\b[^>]*property=["']og:image["'][^>]*>/g)??[];
+        item.record.checks.push({name:'social-image-origin',pass:imageTags.some(tag=>tag.includes(`content="${origin}/opengraph.png"`)||tag.includes(`content='${origin}/opengraph.png'`))});
         const fonts = [...new Set(body.match(/\/_next\/static\/media\/[a-zA-Z0-9._-]+\.woff2/g) ?? [])].slice(0, 8);
         item.record.checks.push({ name: 'self-hosted-fonts-found', pass: fonts.length > 0 });
         for (const font of fonts) {
           const fontItem = await request(font, {}, /font\/woff2|application\/font-woff2/);
           if (fontItem) fontItem.record.checks.push({ name: 'status-200', pass: fontItem.response.status === 200 }, { name: 'immutable-static-cache', pass: /max-age=31536000/.test(fontItem.response.headers.get('cache-control') ?? '') && /\bimmutable\b/.test(fontItem.response.headers.get('cache-control') ?? '') });
         }
+      } else if(path==='/robots.txt'||path==='/sitemap.xml'){
+        let body='';try{body=await item.response.text();}catch{}
+        const locations=[...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]);
+        item.record.checks.push({name:'metadata-origin',pass:path==='/robots.txt'?body.split(/\r?\n/).includes(`Sitemap: ${origin}/sitemap.xml`):locations.length===3&&['/','/privacy','/terms'].every(suffix=>locations.includes(origin+suffix))});
       } else await item.response.body?.cancel().catch(() => {});
     }
   } else if (options.check === 'unauthenticated') {

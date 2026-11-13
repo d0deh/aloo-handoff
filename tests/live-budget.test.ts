@@ -94,14 +94,14 @@ it('rejects invalid batch amounts without writing or opening a pending reservati
 });
 it('requires an explicit limit extension and preserves all historical entries across it',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- const first=lease.reserve('historical-fixture-attempts',46);lease.finish(first,'failed');lease.release();
- const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=50;writeFileSync(path,JSON.stringify(historical));
+ const first=lease.reserve('historical-fixture-attempts',86);lease.finish(first,'failed');lease.release();
+ const historical=JSON.parse(readFileSync(path,'utf8'));historical.limit=90;writeFileSync(path,JSON.stringify(historical));
  expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');
  expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(historical);
  writeFileSync(path,JSON.stringify({...historical,limit:LIVE_TASK_LIMIT}));
- const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:46,limit:LIVE_TASK_LIMIT,remaining:44});
- const next=extended.reserve('new-browser',2);expect(next).toBe(47);extended.finish(next);extended.release();
- expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,46)).toEqual(historical.entries);
+ const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:86,limit:LIVE_TASK_LIMIT,remaining:14});
+ const next=extended.reserve('new-browser',2);expect(next).toBe(87);extended.finish(next);extended.release();
+ expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,86)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');
 });
 it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{

@@ -21,6 +21,15 @@ function fixture(overrides:{manifest?:unknown;installability?:unknown;unsafeScre
 }
 
 describe('credential-free deployed Chromium check',()=>{
+  it('pins redesign requests to the isolated target and cannot cross into the existing deployment',()=>{
+    const preview='https://alo-next.d0deh7.workers.dev';
+    expect(parseArguments(['--url',preview,'--phase','redesign'])).toEqual({url:preview,phase:'redesign'});
+    expect(()=>parseArguments(['--url',preview,'--phase','after-polish'])).toThrow('origin_phase_mismatch');
+    expect(()=>parseArguments(['--url',options.url,'--phase','redesign'])).toThrow('origin_phase_mismatch');
+    expect(publicRequestAllowed(preview+'/sw.js','GET',preview)).toBe(true);
+    expect(publicRequestAllowed(options.url+'/sw.js','GET',preview)).toBe(false);
+    expect(publicRequestAllowed(preview+'/api/session','GET',preview)).toBe(false);
+  });
   it('requires the exact authorized HTTPS origin and an explicit fixed evidence phase',()=>{
     expect(AUTHORIZED_ORIGIN).toBe(options.url);
     expect(parseArguments(['--url',options.url,'--phase','before-design'])).toEqual(options);

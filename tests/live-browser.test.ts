@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import type {Reporter,TestCase,TestResult} from '@playwright/test/reporter';
 import SafeReporter from './live/safe-reporter';
-import {liveBrowserOptions} from '../scripts/live-browser.mjs';
+import {liveBrowserOptions,liveSessionRequestAllowed,liveAppRequest} from '../scripts/live-browser.mjs';
 import {prepareMicrophone} from '../scripts/live-browser-input.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot} from './live/browser-evidence';
 
@@ -17,6 +17,28 @@ function isolated(args:string[],ci='',envFailure='env_file_forbidden'){
 }
 
 describe('explicit live browser boundary',()=>{
+  it('never follows a same-origin passcode POST redirect into another target',async()=>{
+    const origin='https://alo-next.d0deh7.workers.dev';
+    const response={status:()=>307};
+    const route={request:()=>({url:()=>origin+'/api/access'}),fetch:vi.fn(async()=>response),abort:vi.fn(async()=>{}),fulfill:vi.fn(async()=>{})};
+    await expect(liveAppRequest(route as unknown as Parameters<typeof liveAppRequest>[0],origin)).rejects.toThrow('unexpected_redirect');
+    expect(route.fetch).toHaveBeenCalledWith({maxRedirects:0});expect(route.abort).toHaveBeenCalledOnce();expect(route.fulfill).not.toHaveBeenCalled();
+    route.fetch.mockClear();
+    await expect(liveAppRequest(route as unknown as Parameters<typeof liveAppRequest>[0],'https://alo-test.d0deh7.workers.dev')).rejects.toThrow('unexpected_origin');
+    expect(route.fetch).not.toHaveBeenCalled();
+    response.status=()=>200;await liveAppRequest(route as unknown as Parameters<typeof liveAppRequest>[0],origin);expect(route.fulfill).toHaveBeenCalledWith({response});
+  });
+  it('limits redesign to the isolated preview and exactly one desktop Hold direction',()=>{
+    const base=['--live','--url','https://alo-next.d0deh7.workers.dev'];
+    for(const name of ['en-ar-hold','ar-en-hold'])expect(liveBrowserOptions([...base,'--case',name,'--evidence','redesign'],undefined)).toMatchObject({only:name,evidence:'redesign'});
+    for(const extra of [[],['--case','en-ar-hold'],['--case','en-ar-auto','--evidence','redesign'],['--case','en-ar-iphone','--evidence','redesign'],['--case','ar-en-android','--evidence','redesign']])expect(()=>liveBrowserOptions([...base,...extra],undefined)).toThrow('redesign_scope');
+    expect(()=>liveBrowserOptions(['--live','--url','https://alo-test.d0deh7.workers.dev','--case','en-ar-hold','--evidence','redesign'],undefined)).toThrow('redesign_scope');
+  });
+  it('reserves only an exact same-origin Gemini session for the selected fixture pair',()=>{
+    const origin='https://alo-next.d0deh7.workers.dev',body=JSON.stringify({provider:'gemini',a:'en',b:'ar'});
+    expect(liveSessionRequestAllowed(origin+'/api/session','POST',body,origin,'en','ar')).toBe(true);
+    for(const [url,method,payload] of [[origin+'/api/session?retry=1','POST',body],['https://alo-test.d0deh7.workers.dev/api/session','POST',body],[origin+'/api/session','GET',body],[origin+'/api/session','POST',body.replace('gemini','openai')],[origin+'/api/session','POST','bad'],[origin+'/api/session','POST',JSON.stringify({provider:'gemini',a:'ar',b:'en'})]])expect(liveSessionRequestAllowed(url,method,payload,origin,'en','ar')).toBe(false);
+  });
   it('imports without execution and requires live consent outside CI',()=>{
     expect(()=>liveBrowserOptions([],undefined)).toThrow('requires_explicit');
     expect(()=>liveBrowserOptions(['--live'],'true')).toThrow('forbidden_in_ci');
@@ -25,7 +47,8 @@ describe('explicit live browser boundary',()=>{
   it('rejects credentials and non-origin URLs and unknown cases',()=>{
     for(const url of ['http://example.com','https://user:secret@example.com','https://example.com/path','https://example.com/?key=value'])expect(()=>liveBrowserOptions(['--live','--url',url],undefined)).toThrow();
     expect(()=>liveBrowserOptions(['--live','--case','anything'],undefined)).toThrow('invalid_case');
-    expect(liveBrowserOptions(['--live','--url','https://alo.example.com','--case','ar-en-hold'],undefined)).toEqual({baseURL:'https://alo.example.com',only:'ar-en-hold',evidence:''});
+    expect(()=>liveBrowserOptions(['--live','--url','https://alo.example.com','--case','ar-en-hold'],undefined)).toThrow('invalid_url');
+    expect(liveBrowserOptions(['--live','--url','https://alo-test.d0deh7.workers.dev','--case','ar-en-hold'],undefined)).toEqual({baseURL:'https://alo-test.d0deh7.workers.dev',only:'ar-en-hold',evidence:''});
   });
   it('requires an explicit evidence phase for phone cases and rejects unsafe evidence names',()=>{
     for(const name of ['en-ar-iphone','ar-en-android']){

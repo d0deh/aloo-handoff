@@ -4,24 +4,23 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { buildEnvironment } from './cloudflare-build.mjs';
+import { buildEnvironment, cloudflareOptions, readTargetConfig } from './cloudflare-build.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const target = 'alo-test';
-const account = '65f183921d3ce9f940a1db870743a927';
 
 export function uploadSecrets(args, { env = process.env, read = readFileSync, run = spawnSync } = {}) {
-  if (args.length !== 1 || args[0] !== '--upload' || env.CI) return 'Upload requires --upload outside CI.';
+  if (args[0] !== '--upload' || ![1,3].includes(args.length) || env.CI) return 'Upload requires --upload outside CI.';
   try {
-    const config = JSON.parse(read(join(root,'wrangler.jsonc'),'utf8'));
-    if (config.name !== target || config.account_id !== account) return 'Configured Worker does not match the authorized target.';
+    let target;
+    try { target=cloudflareOptions(args.slice(1));readTargetConfig(target,read); }
+    catch { return 'Configured Worker does not match the authorized target.'; }
     const require = createRequire(import.meta.url);
     const cli = join(dirname(require.resolve('wrangler/package.json')),'bin/wrangler.js');
     const options = { cwd: root, env: { ...buildEnvironment(env), WRANGLER_LOG: 'error', WRANGLER_LOG_SANITIZE: 'true' }, encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 };
     // Check existence before reading any local key; never create a draft Worker.
     // Wrangler's error-only level also suppresses --json. Capture this read-only
     // response at log level; disk logging stays disabled and nothing is echoed.
-    const existing = run(process.execPath,[cli,'deployments','list','--name',target,'--json'],{
+    const existing = run(process.execPath,[cli,'deployments','list','--config',join(root,target.config),'--name',target.name,'--json'],{
       ...options, env: { ...options.env, WRANGLER_LOG: 'log' },
     });
     if (existing.status !== 0) return 'Existing Worker could not be verified; nothing uploaded.';
@@ -32,7 +31,7 @@ export function uploadSecrets(args, { env = process.env, read = readFileSync, ru
     const local = parseEnv(read(join(root,'.env.local'),'utf8'));
     const key = local.GEMINI_API_KEY?.trim(), passcode = local.TESTER_PASSCODE?.trim();
     if (!key || !passcode) return 'Required local secrets are missing; nothing uploaded.';
-    const result = run(process.execPath,[cli,'secret','bulk','--name',target],{
+    const result = run(process.execPath,[cli,'secret','bulk','--config',join(root,target.config),'--name',target.name],{
       ...options, input: JSON.stringify({ GEMINI_API_KEY: key, TESTER_PASSCODE: passcode }),
     });
     // Never echo child output, error objects or server bodies.

@@ -2,7 +2,7 @@ import {afterEach,describe,it,expect,vi} from 'vitest';
 import {fixtureTailSeriesDependencies,runTailSeries,renderTailSeries,type TailSeriesOptions} from '../scripts/polish-tail-series';
 import type {SocketTransport} from '../src/providers/types';
 import {encodePcm16} from '../src/providers/pcm';
-import type {TaskLease} from '../scripts/live-budget';
+import {LIVE_TASK_LIMIT,type TaskLease} from '../scripts/live-budget';
 import {parseArguments} from '../scripts/live-check.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -126,7 +126,7 @@ process.env=new Proxy(process.env,{get(target,key){if(key==='OPENAI_API_KEY'||ke
   });
 
   it('reserves exactly one unit before a failed mint and finishes after cleanup',async()=>{
-    const order:string[]=[];const lease:TaskLease={reserve:vi.fn(()=>{order.push('reserve');return 1;}),finish:vi.fn(()=>{order.push('finish');}),status:()=>({scope:'gemini-live-fix-2026-11-12',used:1,limit:90,remaining:89}),release:vi.fn()};
+    const order:string[]=[];const lease:TaskLease={reserve:vi.fn(()=>{order.push('reserve');return 1;}),finish:vi.fn(()=>{order.push('finish');}),status:()=>({scope:'gemini-live-fix-2026-11-12',used:1,limit:LIVE_TASK_LIMIT,remaining:LIVE_TASK_LIMIT-1}),release:vi.fn()};
     const report=await runTailSeries(options({fixture:false,taskLease:lease,fetcher:async()=>{order.push('fetch');return new Response('private upstream',{status:403});}}));
     expect(report.status).toBe('failed');expect(order).toEqual(['reserve','fetch','finish']);expect(lease.reserve).toHaveBeenCalledOnce();expect(lease.finish).toHaveBeenCalledWith(1,'failed');expect(renderTailSeries(report)).not.toContain('private upstream');
   });

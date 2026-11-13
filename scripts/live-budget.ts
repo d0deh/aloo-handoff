@@ -3,8 +3,8 @@ import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSyn
 import {resolve} from 'node:path';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-// POLISH_PROMPT adds forty credential units to the existing fifty-unit cap.
-export const LIVE_TASK_LIMIT=90 as const;
+// DESIGN_PROMPT adds ten units to POLISH's ninety; all 86 prior entries remain.
+export const LIVE_TASK_LIMIT=100 as const;
 // CLI commands run from the repository root. A wrong cwd fails closed with
 // budget_missing; no command initializes or substitutes another ledger.
 const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');

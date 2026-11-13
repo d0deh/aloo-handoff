@@ -2,6 +2,7 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 
 export const AUTHORIZED_ORIGIN='https://alo-test.d0deh7.workers.dev';
 const offlineAssets=['/offline.html','/offline.css','/offline.js','/icon.svg','/offline-fonts/latin.woff2','/offline-fonts/arabic.woff2'];
@@ -15,15 +16,17 @@ export function parseArguments(args){
     if(!['--url','--phase'].includes(flag)||seen.has(flag)||!args[i+1]||args[i+1].startsWith('--'))throw Error('invalid_arguments');
     seen.add(flag);options[flag.slice(2)]=args[++i];
   }
-  if(options.url!==AUTHORIZED_ORIGIN&&options.url!==AUTHORIZED_ORIGIN+'/')throw Error('unauthorized_origin');
-  if(!['before-design','after-design','after-polish'].includes(options.phase))throw Error('invalid_phase');
-  options.url=AUTHORIZED_ORIGIN;return options;
+  options.url=options.url.replace(/\/$/,'');
+  if(!DEPLOYMENT_ORIGINS.includes(options.url))throw Error('unauthorized_origin');
+  if(!['before-design','after-design','after-polish','redesign'].includes(options.phase))throw Error('invalid_phase');
+  if((options.url===DEPLOYMENT_TARGETS['alo-next'].origin)!==(options.phase==='redesign'))throw Error('origin_phase_mismatch');
+  return options;
 }
 
-export function publicRequestAllowed(value,method){
+export function publicRequestAllowed(value,method,origin=AUTHORIZED_ORIGIN){
   try{
     const url=new URL(value);
-    return ['GET','HEAD'].includes(method)&&url.origin===AUTHORIZED_ORIGIN&&!url.username&&!url.password&&!url.search&&!url.hash&&
+    return DEPLOYMENT_ORIGINS.includes(origin)&&['GET','HEAD'].includes(method)&&url.origin===origin&&!url.username&&!url.password&&!url.search&&!url.hash&&
       (publicPaths.has(url.pathname)||/^\/_next\/static\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/.test(url.pathname));
   }catch{return false;}
 }
@@ -31,12 +34,12 @@ export function publicRequestAllowed(value,method){
 /** Only this allowlist reaches the network. Fetch follows no redirects. API attempts
  * are aborted, and offline fetches fail before route.fetch (which ignores offline mode).
  * @param {{offline:boolean,allowedRequests:number,blockedApiRequests:number,blockedOtherRequests:number,blockedWebSockets:number,rejectedRedirects:number,requestFailures:number}} state */
-export function publicRoute(state){
+export function publicRoute(state,origin=AUTHORIZED_ORIGIN){
   /** @param {import('@playwright/test').Route} route */
   return async route=>{
     const request=route.request();const url=request.url();
-    if(state.offline||!publicRequestAllowed(url,request.method())){
-      if(url.startsWith(AUTHORIZED_ORIGIN+'/api/'))state.blockedApiRequests++;else state.blockedOtherRequests++;
+    if(state.offline||!publicRequestAllowed(url,request.method(),origin)){
+      if(url.startsWith(origin+'/api/'))state.blockedApiRequests++;else state.blockedOtherRequests++;
       await route.abort('blockedbyclient');return;
     }
     // A new context has no credentials; explicitly empty these headers as a second boundary.
@@ -79,7 +82,7 @@ export async function runBrowserCheck(input,launch=launchChromium){
   try{
     browser=await launch();
     context=await browser.newContext({serviceWorkers:'allow',viewport:{width:375,height:812},permissions:[],acceptDownloads:false});
-    await context.route('**/*',publicRoute(traffic));
+    await context.route('**/*',publicRoute(traffic,options.url));
     await context.routeWebSocket('**/*',socket=>{traffic.blockedWebSockets++;socket.close();});
     const page=await context.newPage();page.setDefaultTimeout(20000);
     cdp=await context.newCDPSession(page);await cdp.send('Page.enable');

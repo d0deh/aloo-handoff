@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { deploymentOrigin, parseArguments, runDeployedCheck, safeHeaders } from '../scripts/deployed-check.mjs';
 import { securityHeaders, serviceWorkerCacheControl } from '../config/security-headers.mjs';
 
-const origin = 'https://alo-fixture.example.workers.dev';
+const origin = 'https://alo-test.d0deh7.workers.dev';
 const options = (check: string, followUp = false) => ({ url: origin, check, followUp });
 function response(body: string, status = 200, extra: Record<string, string> = {}) {
   return new Response(body, { status, headers: Object.fromEntries([...securityHeaders().map(({ key, value }) => [key, value]), ['Content-Type', 'application/json'], ['Cache-Control', 'no-store, private'], ['X-Alo-Rate-Store', 'sqlite-durable-object'], ...Object.entries(extra)]) });
@@ -16,12 +16,19 @@ const manifest = { id: '/', start_url: '/', scope: '/', name: 'ألو', short_na
 ] };
 function resources(url: string) {
   const path = new URL(url).pathname;
-  const type = path === '/' || path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'application/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.png') ? 'image/png' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.ico') ? 'image/x-icon' : 'application/json';
-  const body = path === '/' ? '<link href="/_next/static/media/fixture.woff2"/><link href="https://external.invalid/ignored.woff2"/>PRIVATE-PAGE-CONTENT' : path === '/manifest.webmanifest' ? JSON.stringify(manifest) : '{}';
+  const type = path === '/' || path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'application/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.png') ? 'image/png' : path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.ico') ? 'image/x-icon' : path.endsWith('.txt')?'text/plain':path.endsWith('.xml')?'application/xml':'application/json';
+  const body = path === '/' ? `<meta property="og:image" content="${origin}/opengraph.png"/><link href="/_next/static/media/fixture.woff2"/><link href="https://external.invalid/ignored.woff2"/>PRIVATE-PAGE-CONTENT` : path === '/manifest.webmanifest' ? JSON.stringify(manifest) : path==='/robots.txt'?`Sitemap: ${origin}/sitemap.xml`:path==='/sitemap.xml'?['/','/privacy','/terms'].map(suffix=>`<loc>${origin}${suffix}</loc>`).join(''):'{}';
   return response(body, 200, { 'Content-Type': type, 'Cache-Control': path === '/sw.js' ? serviceWorkerCacheControl : path.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' : 'no-store, private' });
 }
 
 describe('deployed checks remain explicit and credential-free', () => {
+  it('keeps preview reports in the redesign phase and rejects unrelated Workers',()=>{
+    const preview='https://alo-next.d0deh7.workers.dev';
+    expect(parseArguments(['--url',preview,'--phase','redesign','--check','headers'])).toMatchObject({url:preview,phase:'redesign'});
+    expect(()=>parseArguments(['--url',preview,'--check','headers'])).toThrow('origin_phase_mismatch');
+    expect(()=>parseArguments(['--url',origin,'--phase','redesign','--check','headers'])).toThrow('origin_phase_mismatch');
+    expect(()=>deploymentOrigin('https://unrelated.d0deh7.workers.dev')).toThrow('invalid_deployment_url');
+  });
   it('requires an HTTPS workers.dev origin and rejects ambiguous CLI flags before IO', () => {
     expect(parseArguments(['--url', origin, '--check', 'headers'])).toEqual({ url: origin, check: 'headers', phase: 'initial', followUp: false });
     for (const url of ['http://alo.example.workers.dev', 'https://example.com', `${origin}/path`, `${origin}?secret=x`, 'https://user:password@alo.example.workers.dev', 'https://alo.example.workers.dev:8443', 'https://workers.dev']) expect(() => deploymentOrigin(url)).toThrow('invalid_deployment_url');
@@ -35,10 +42,16 @@ describe('deployed checks remain explicit and credential-free', () => {
   it('checks exact production policy, assets, fonts and static manifest without retaining page bodies', async () => {
     const fetcher = vi.fn(async (url: string) => resources(url));
     const report = await runDeployedCheck(options('headers'), fetcher);
-    expect(report.passed).toBe(true); expect(report.records).toHaveLength(18);
+    expect(report.passed).toBe(true); expect(report.records).toHaveLength(20);
     expect(report.providerCalls).toBe(0); expect(JSON.stringify(report)).not.toContain('PRIVATE-PAGE-CONTENT');
     expect(fetcher.mock.calls.every(([url]) => url.startsWith(origin + '/'))).toBe(true);
     expect(report.records.find(record => record.path === '/sw.js')?.checks).toContainEqual({ name: 'service-worker-no-cache', pass: true });
+  });
+  it('rejects preview metadata accidentally compiled with the production origin',async()=>{
+    const preview='https://alo-next.d0deh7.workers.dev';
+    const report=await runDeployedCheck({url:preview,check:'headers'},async(url:string)=>resources(url));
+    expect(report.passed).toBe(false);
+    expect(report.records.flatMap(record=>record.checks.filter(check=>!check.pass).map(check=>check.name))).toEqual(expect.arrayContaining(['social-image-origin','metadata-origin']));
   });
   it('fails CSP drift, cached workers, invalid manifests, absent fonts and wrong MIME independently', async () => {
     const report = await runDeployedCheck(options('headers'), async (url: string) => {
