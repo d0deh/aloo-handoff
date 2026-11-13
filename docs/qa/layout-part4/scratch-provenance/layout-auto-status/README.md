@@ -1,0 +1,11 @@
+# Part 4: truthful Auto recovery status
+
+Separate scratch-only patch `auto-recovery-status.patch` touches only `src/app/conversation-view.tsx` and adds `tests/auto-recovery-status.spec.ts`. Merge it into Part 4 and register that spec in the normal Playwright config. It is independent of `layout-visual-leftovers/visual-leftovers.patch` and the Debug patch. Full files under `patch/` are for comparison; use the small diff to preserve newer work.
+
+Rebased against current `ba58249` source with exact status-only replacements; the Part 2 Hold-only interruption predicate and current listener focus code are preserved. `git apply --check` passes without main mutation. The eight-case runtime evidence below is from the earlier isolated composite; this rebase was statically reviewed, not rerun. `catalog.json` distinguishes captured source hashes from rebased patch hashes. Use `rebase.py` for this rebase; do not rerun the earlier `package.py`, which packaged the older composite.
+
+When Auto is in the controller's `ready` recovery phase, capture is off, and a fallback/error prevents capture, show the existing native-language **Paused** status with the existing crossed microphone icon. Keep the recovery sheet/action unchanged. Ordinary listening, detected-language labels, translated playback, and Hold controls keep their behavior. The single upright status retains its explicit language/direction and polite live region; face status remains in each native participant language.
+
+Validation: isolated production build, scoped ESLint and TypeScript check passed. Eight focused browser cases passed (13.1s): both views, both interface locales, both participant orderings, 320 dark and 844 light. Checks include normal Auto listening and detection before conflict, microphone stopped after conflicting speakers, localized recovery status, live-region/language/direction contracts, and successful deliberate recovery to Hold with enabled controls. No providers were contacted.
+
+All 16 before/after captures reviewed across the four contact sheets, with the 320 originals checked for the icon and wrapped Arabic status. `catalog.json` maps images and SHA-256 hashes; `evidence/before` and `evidence/after` preserve the original captures. Local fixture evidence only; parent owns main integration, all five milestone checks and final deployed review.

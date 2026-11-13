@@ -34,7 +34,7 @@
 .caption-scroll { position:relative; }
 .caption-bridge { position:fixed; z-index:6; inset:0; overflow:hidden; pointer-events:none; }
 .conversation[data-view-moving=true] .speaker { overflow:visible; z-index:4; }
-.caption-main { position:relative; font-size:var(--text-caption); line-height:1.15; font-weight:600; }
+.caption-scroll .caption-main { position:relative; font-size:var(--text-caption); line-height:1.15; font-weight:600; }
 .caption-main:lang(ar),.caption-main:lang(ur) { line-height:1.35; }
 .caption-source { position:relative; font-size:var(--text-xl); line-height:1.15; font-weight:500; }
 .caption-source:lang(ar),.caption-source:lang(ur) { line-height:1.35; }
@@ -144,6 +144,19 @@ button.hold-button[aria-disabled=true] { cursor:default; }
 .conversation[data-layout=upright][data-mode=auto][data-active-side=""] .voice-field { opacity:0; }
 .conversation[data-layout=upright] .manual-fallback { inset-block-start:auto; inset-block-end:max(var(--s3),var(--safe-bottom)); min-block-size:var(--talk); }
 .conversation[data-layout=upright] .recovery-sheet { inset-block-start:calc(var(--touch) + var(--s6) + var(--safe-top)); transform:none; max-block-size:calc(100% - var(--talk) - var(--touch) - var(--s8)*2); }
+/* A paused notice shares the layout with the captions, so neither covers the other. */
+.conversation[data-phase=paused] .recovery-sheet { position:relative; inset:auto; transform:none; max-block-size:none; grid-column:1 / -1; align-self:center; }
+.conversation[data-layout=upright][data-phase=paused] { grid-template-rows:auto auto minmax(0,1fr) auto; }
+.conversation[data-layout=upright][data-phase=paused] .recovery-sheet { grid-row:2; }
+.conversation[data-layout=upright][data-phase=paused] .conversation-thread { grid-row:3; }
+.conversation[data-layout=upright][data-phase=paused] .speaker { grid-row:4; }
+.conversation[data-layout=face-to-face][data-phase=paused] { grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr); }
+.conversation[data-layout=face-to-face][data-phase=paused] .speaker-b { grid-row:1; }
+.conversation[data-layout=face-to-face][data-phase=paused] .recovery-sheet { grid-row:2; margin-inline:var(--s4); }
+.conversation[data-layout=face-to-face][data-phase=paused] .conversation-center { grid-row:3; }
+.conversation[data-layout=face-to-face][data-phase=paused] .speaker-a { grid-row:4; }
+.conversation[data-layout=face-to-face][data-phase=paused] .manual-fallback { inset-block-start:auto; inset-block-end:calc(var(--safe-bottom) + var(--s4)); inset-inline:auto; right:calc(max(var(--safe-left),var(--safe-right)) + var(--s4)); min-block-size:var(--talk); }
+.conversation[data-layout=face-to-face][data-phase=paused]:has(.manual-fallback) .speaker-a .hold-button { inline-size:calc(100% - 160px); margin-left:0; margin-right:auto; }
 @media(min-width:700px) {
  .conversation[data-layout=upright] { padding-inline:max(var(--s6),var(--safe-left),var(--safe-right)); }
  .conversation[data-layout=upright] .exchange { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s8); }
@@ -154,15 +167,23 @@ button.hold-button[aria-disabled=true] { cursor:default; }
 }
 @media(max-height:620px) {
  .conversation[data-layout=face-to-face] .speaker { gap:var(--s1); padding:var(--s2) var(--s3); }
+ .conversation[data-layout=face-to-face][data-phase=paused] .manual-fallback { inset-block-end:calc(var(--safe-bottom) + var(--s2)); right:calc(max(var(--safe-left),var(--safe-right)) + var(--s3)); }
 }
-@media(max-height:440px) {
+@media(max-height:440px), (min-width:960px) and (min-aspect-ratio:1/1) {
  .conversation[data-layout=face-to-face] { max-inline-size:none; grid-template: minmax(0,1fr) auto / repeat(2,minmax(0,1fr)); gap:var(--s2); }
  .conversation[data-layout=face-to-face] .speaker { grid-row:1; padding:var(--s2); }
  .conversation[data-layout=face-to-face] .conversation-center { grid-row:2; grid-column:1 / -1; }
  .conversation[data-layout=face-to-face] .recovery-sheet { inset-block-start:calc(var(--talk) + var(--s3)); inset-block-end:auto; max-block-size:calc(100% - var(--talk)*2 - var(--touch) - var(--s3)*3); }
+ .conversation[data-layout=face-to-face][data-phase=paused],.conversation[data-layout=face-to-face][data-phase=paused]:has(.manual-fallback) { grid-template-rows:minmax(0,1fr) auto auto; }
+ .conversation[data-layout=face-to-face][data-phase=paused] .speaker-a,.conversation[data-layout=face-to-face][data-phase=paused] .speaker-b { grid-row:1; }
+ .conversation[data-layout=face-to-face][data-phase=paused] .recovery-sheet { inset:auto; max-block-size:none; }
+ .conversation[data-layout=face-to-face][data-phase=paused] .manual-fallback,.conversation[data-layout=face-to-face] .manual-fallback { position:absolute; inset-block-start:auto; inset-block-end:0; inset-inline-start:auto; inset-inline-end:var(--s2); }
+ .conversation[data-layout=face-to-face][data-phase=paused] .manual-fallback { min-block-size:var(--touch); inset-block-end:var(--safe-bottom); left:auto; right:calc(max(var(--safe-left),var(--safe-right)) + var(--s2)); }
+ .conversation[data-layout=face-to-face][data-phase=paused]:has(.manual-fallback) .speaker-a .hold-button { inline-size:100%; }
+}
+@media(max-height:440px) {
  .conversation[data-layout=face-to-face] .first-turn-prompt { font-size:var(--text-lg); }
  .conversation[data-layout=face-to-face] .processing-notice { font-size:var(--text-sm); }
- .conversation[data-layout=face-to-face] .manual-fallback { inset-block-start:auto; inset-block-end:0; inset-inline-start:auto; inset-inline-end:var(--s2); }
  .conversation-thread { padding:var(--s2); }
  .recovery-sheet { max-block-size:calc(100% - var(--s4)); }
 }

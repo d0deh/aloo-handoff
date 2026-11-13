@@ -1,0 +1,13 @@
+{
+  "scope": "Independent source-only audit and detector, separate from screenshot inspection and final all-five gate",
+  "detector_command": ".agents/skills/impeccable/scripts/impeccable.cmd detect src/app --json",
+  "environment": {
+    "IMPECCABLE_HOME": "<repo>/.impeccable/runtime",
+    "telemetry": false
+  },
+  "detector_result": [],
+  "detector_report_sha256": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+  "source_audit_sha256": "35cbc484c5e750dd63cabd766649ff8da26e5264e8857cc26911bb031d4dcbf1",
+  "reviewed_source_matches_final_freeze": true,
+  "focused_image_manifest_role": "Secondary focused-run provenance only; its images are not copied or relabelled as final captures."
+}

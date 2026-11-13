@@ -9,7 +9,7 @@ const rows: UtteranceMetric[] = [
 
 for (const locale of ['ar', 'en'] as const) test(`debug ${locale} keeps the comparison clear and details, export, clear and Home accessible`, async ({ page, blockedNetwork }) => {
   const ar = locale === 'ar';
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(({ locale, rows, key }) => {
     localStorage.setItem('alo.locale', locale);
     if (!sessionStorage.getItem('debug-fixture-seeded')) {
@@ -63,4 +63,28 @@ for (const locale of ['ar', 'en'] as const) test(`debug ${locale} keeps the comp
   await home.click();
   await expect(page.getByRole('button', { name: ar ? 'ابدأ المحادثة' : 'Start conversation', exact: true })).toBeVisible();
   expect(blockedNetwork).toEqual([]);
+});
+
+for(const locale of ['ar','en'] as const)for(const theme of ['dark','light'] as const)test(`debug single ${locale} ${theme} shows each metric once and keeps its disclosure aligned at 320`,async({page,blockedNetwork})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(({locale,theme,row,key})=>{
+    localStorage.setItem('alo.locale',locale);localStorage.setItem('alo.theme',theme);localStorage.setItem(key,JSON.stringify([row]));
+  },{locale,theme,row:rows[0],key:METRICS_STORAGE_KEY});
+  await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
+  await page.goto('/debug');await expect(page.locator('.utterance-record')).toHaveCount(1);await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:test.info().outputPath('debug-single.png'),fullPage:true});
+  await expect(page.locator('.metric-group')).toHaveCount(0);
+  const record=page.locator('.utterance-record'),summary=record.locator('summary');
+  await expect(record).toHaveAttribute('open','');await expect(page.locator('.metric-grid dd')).toHaveText(['17 ms','123 ms','234 ms','456 ms']);
+  const box=await summary.boundingBox();expect(box!.height).toBeGreaterThanOrEqual(48);
+  const aligned=await summary.evaluate(element=>{
+    const icon=element.querySelector('svg')!.getBoundingClientRect(),label=element.querySelector('.utterance-label')!.getBoundingClientRect(),own=element.getBoundingClientRect();
+    return {inside:icon.top>=own.top&&icon.bottom<=own.bottom,aligned:Math.abs(icon.top+icon.height/2-(label.top+label.height/2))<1,separate:icon.right<=label.left||label.right<=icon.left};
+  });expect(aligned).toEqual({inside:true,aligned:true,separate:true});
+  await summary.focus();await summary.press('Enter');await expect(record).not.toHaveAttribute('open','');
+  await summary.press('Space');await expect(record).toHaveAttribute('open','');
+  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();
+  await expect(page.locator('main')).toHaveAttribute('dir',locale==='ar'?'ltr':'rtl');await expect(record).toHaveAttribute('open','');
+  await expect(page.locator('.metric-grid dt')).toHaveText(locale==='ar'?['Source caption','Translated caption','Audio received','Playback onset']:['النص الأصلي','النص المترجم','وصول الصوت','بدء التشغيل']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(blockedNetwork).toEqual([]);
 });

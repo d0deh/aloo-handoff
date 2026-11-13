@@ -151,6 +151,11 @@ legend { padding:0; margin-block-end:var(--s2); font-size:var(--text-sm); }
   .home-content .home-start { align-self:end; }
   .home-error,.provider-notice { grid-column:1 / -1; }
 }
+@media (min-width:700px) and (min-height:441px) {
+  .language-tile { grid-template-rows:1fr auto 1fr; }
+  .language-dot { align-self:start; grid-row:1; }
+  .language-tile > .icon { align-self:center; }
+}
 html:has(.app-route:not([hidden]) .conversation),body:has(.app-route:not([hidden]) .conversation) { overflow:hidden; overscroll-behavior:none; }
 button,a { touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .captions { overscroll-behavior:contain; user-select:text; -webkit-user-select:text; }

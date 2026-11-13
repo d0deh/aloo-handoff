@@ -24,7 +24,7 @@ export function LanguageTile({locale,side,value,label,onOpen}:{locale:Locale;sid
     <span className="language-dot" aria-hidden="true"/>
     <span className="language-tile-copy">
       <span className="language-native" id={`language-value-${side}`}>{language.native}</span>
-      <span className="language-interface" lang={locale} dir={direction(locale==='ar')}>{language[locale]}</span>
+      {language[locale]!==language.native&&<span className="language-interface" lang={locale} dir={direction(locale==='ar')}>{language[locale]}</span>}
     </span>
     <Icon name="chevron"/>
   </button>;

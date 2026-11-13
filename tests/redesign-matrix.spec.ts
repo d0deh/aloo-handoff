@@ -198,7 +198,7 @@ async function shells(h:MatrixHarness,setPost:(value:'success'|'invalid'|'limite
   await page.evaluate(()=>localStorage.removeItem('alo.metrics.v1'));await page.goto('/debug');await expect(page.locator('.debug-empty')).toBeVisible();await capture('debug-empty');
   const metric:UtteranceMetric={id:'matrix-fixture',startedAt:'2026-11-13T12:30:00Z',provider:'gemini',languageA:options.pair.a,languageB:options.pair.b,sourceLanguage:options.pair.a,targetLanguage:options.pair.b,mode:'hold',firstSourceCaptionMs:120,firstTranslatedCaptionMs:850,firstAudioReceivedMs:1600,playbackOnsetMs:1780,endToAudioMs:620,audioSecondsSent:3.25,muted:false,outcome:'completed'};
   await page.evaluate(metric=>{localStorage.setItem('alo.metrics.v1',JSON.stringify([metric]));window.dispatchEvent(new Event('storage'));},metric);
-  await expect(page.locator('.metric-summary')).toBeVisible();await page.locator('.utterance-record summary').click();await capture('debug-populated');
+  await expect(page.locator('.utterance-record')).toHaveAttribute('open','');await expect(page.locator('.utterance-body')).toBeVisible();await capture('debug-populated');
   for(const route of ['privacy','terms']){await page.goto(`/${route}`);await expect(page.locator('.document-page')).toBeVisible();await capture(route);}
   await page.goto('/redesign-missing');await expect(page.locator('.recovery-secondary')).toBeVisible();await capture('not-found');
   await page.goto('/');await expect(page.locator('.home-start')).toBeEnabled();await page.evaluate(()=>window.dispatchEvent(new Event('offline')));

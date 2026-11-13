@@ -94,9 +94,11 @@
 .debug-actions button:disabled { color:var(--muted); }
 .utterance-list { margin-block:var(--s4); padding:0; list-style:none; }
 .utterance-list li { border-block-start:1px solid var(--line); }
-.utterance-heading { min-block-size:var(--touch); padding-block:var(--s3); cursor:pointer; }
-.utterance-heading::marker { color:var(--muted); }
-.utterance-label { display:inline-flex; flex-wrap:wrap; gap:var(--s2) var(--s4); align-items:center; vertical-align:middle; font-size:var(--text-sm); }
+.utterance-heading { display:flex; align-items:center; gap:var(--s2); min-block-size:var(--touch); padding-block:var(--s3); list-style:none; cursor:pointer; }
+.utterance-heading::-webkit-details-marker { display:none; }
+.utterance-heading > .icon { flex:none; color:var(--muted); }
+.utterance-record[open] > .utterance-heading > .icon { transform:rotate(180deg); }
+.utterance-label { display:flex; flex:1; min-inline-size:0; flex-wrap:wrap; gap:var(--s2) var(--s4); align-items:center; font-size:var(--text-sm); }
 .utterance-label time { color:var(--muted); font-variant-numeric:tabular-nums; }
 .utterance-label > span { color:var(--muted); }
 .utterance-body { padding-block:var(--s2) var(--s4); }

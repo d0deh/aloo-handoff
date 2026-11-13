@@ -236,6 +236,11 @@ for(const viewport of [{width:320,height:568},{width:844,height:390}])for(const 
       }));
       await page.screenshot({path:`test-results/layout-part1/far-half-${language}-${viewport.width}-${position}.png`,animations:'disabled'});
     }
+    // Re-measuring natural leading temporarily shortens a long caption. Keep
+    // its end position when ResizeObserver classifies the final overflow again.
+    const endPosition=await scroller.evaluate(element=>{const position=element.scrollTop;element.style.paddingBlockStart='1px';return position;});
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))));
+    expect(await scroller.evaluate(element=>element.scrollTop)).toBe(endPosition);
     for(const result of observations){
       expect(result.ownsOffset).toBe(true);expect(result.rotation).toBe('matrix(-1, 0, 0, -1, 0, 0)');expect(result.dir).toBe(language==='ar'?'rtl':'ltr');
       expect(result.visible).toBeGreaterThanOrEqual(result.line-1);expect(Math.abs(result.clipTop/result.line-Math.round(result.clipTop/result.line))).toBeLessThan(.03);

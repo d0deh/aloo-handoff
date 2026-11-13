@@ -27,14 +27,14 @@ export default function Debug(){
     {settings.provider==='openai'&&<p className="debug-note">{t.unsupported.split(/(OpenAI|Gemini)/).map((part,index)=>part==='OpenAI'||part==='Gemini'?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>}
     {storageError&&<p className="debug-error" role="alert">{t.error}</p>}
     {loading?<p role="status" className="empty">{t.loading}</p>:!rows.length?<section className="debug-empty"><p className="empty">{t.empty}</p><Link className="debug-home recovery-action" href="/"><Icon name="back"/>{t.home}</Link></section>:<>
-      <section className="metric-group"><h2>{t.summary}</h2>{summarizeMetrics(rows).map(summary=>{
+      {rows.length>1&&<section className="metric-group"><h2>{t.summary}</h2>{summarizeMetrics(rows).map(summary=>{
         const values=[[summary.sourceMedian,summary.sourceP95],[summary.firstCaptionMedian,summary.firstCaptionP95],[summary.receivedMedian,summary.receivedP95],[summary.playbackMedian,summary.playbackP95]];
         return <section className="metric-summary" key={`${summary.provider}-${summary.languageA}-${summary.languageB}-${summary.mode}`}><h3><bdi dir="ltr">{summary.provider==='openai'?'OpenAI':'Gemini'} · {summary.languageA} ↔ {summary.languageB}</bdi> · {summary.mode==='hold'?t.hold:t.auto} · {t.count}: {summary.count}</h3><dl className="metric-grid">{values.map(([median,p95],index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi dir="ltr">{timing(median)}</bdi><small>{t.median} · <bdi dir="ltr">p95 {timing(p95)}</bdi></small></dd></div>)}</dl></section>;
-      })}</section>
+      })}</section>}
       <div className="debug-actions"><button onClick={download}>{t.export}</button><button onClick={()=>{try{localStorage.removeItem(METRICS_STORAGE_KEY);setRows([]);setStorageError(false);}catch{setStorageError(true);}}}>{t.clear}</button></div>
       <section><h2>{t.turns}</h2><ol className="utterance-list">{[...rows].reverse().map(row=><li key={row.id}>
-        <details className="utterance-record">
-          <summary className="utterance-heading"><span className="utterance-label"><time dateTime={row.startedAt}>{new Date(row.startedAt).toLocaleTimeString(locale)}</time><bdi dir="ltr">{row.provider==='openai'?'OpenAI':'Gemini'} · {row.sourceLanguage??'?'} → {row.targetLanguage??'?'}</bdi><span>{outcomes[row.outcome]}</span></span></summary>
+        <details className="utterance-record" open={rows.length===1}>
+          <summary className="utterance-heading"><Icon name="chevron"/><span className="utterance-label"><time dateTime={row.startedAt}>{new Date(row.startedAt).toLocaleTimeString(locale)}</time><bdi dir="ltr">{row.provider==='openai'?'OpenAI':'Gemini'} · {row.sourceLanguage??'?'} → {row.targetLanguage??'?'}</bdi><span>{outcomes[row.outcome]}</span></span></summary>
           <div className="utterance-body">
             <dl className="metric-grid">{[row.firstSourceCaptionMs,row.firstTranslatedCaptionMs,row.firstAudioReceivedMs,row.playbackOnsetMs].map((value,index)=><div key={labels[index]}><dt>{labels[index]}</dt><dd><bdi dir="ltr">{timing(value)}</bdi></dd></div>)}</dl>
             <div className="utterance-details"><span>{t.sent}: <bdi dir="ltr">{row.audioSecondsSent.toFixed(2)} s</bdi></span><span>{row.muted?t.muted:t.audible}</span><span>{t.end}: <bdi dir="ltr">{timing(row.endToAudioMs)}</bdi></span></div>
