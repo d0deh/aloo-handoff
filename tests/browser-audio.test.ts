@@ -70,19 +70,50 @@ it('reports microphone mute and suspended audio contexts and detaches interrupti
   const staleMute=track.onmute!;audio.close();expect(context.onstatechange).toBeNull();staleMute();expect(track.onmute).toBeNull();expect(interrupted).toHaveBeenCalledTimes(2);
 });
 
-function microphoneFixture() {
+function microphoneFixture(audioSession?: {type:string}) {
   vi.stubGlobal('window',{AudioContext:Context});
   const tracks:ReturnType<typeof track>[]=[];
   function track(){return {enabled:false,onended:null as (()=>void)|null,onmute:null as (()=>void)|null,stop:vi.fn(function(this:{onended:(()=>void)|null}){this.onended?.();})};}
   function stream(){const value=track();tracks.push(value);return {getAudioTracks:()=>[value],getTracks:()=>[value]};}
   const requests=vi.fn(async()=>stream());
-  vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:requests}});
+  vi.stubGlobal('navigator',{audioSession,mediaDevices:{getUserMedia:requests}});
   const worklets:Worklet[]=[];
   class Worklet {port={onmessage:null as ((event:{data:Record<string,unknown>})=>void)|null,postMessage:vi.fn(),close:vi.fn()};connect=vi.fn();disconnect=vi.fn();constructor(){worklets.push(this);}}
   vi.stubGlobal('AudioWorkletNode',Worklet);
   const audio=new BrowserAudio();const error=vi.fn(),interrupt=vi.fn(),frames=vi.fn();audio.onError(error);audio.onInterruption(interrupt);audio.onFrame(frames);
   return {audio,tracks,requests,stream,worklets,error,interrupt,frames};
 }
+it('switches playback routing with capture disabled and restores recording in the same next tap', async () => {
+  let selected = 'auto';
+  const changes: Array<{type:string; micEnabled:boolean}> = [];
+  const f = microphoneFixture({
+    get type() { return selected; },
+    set type(type: string) { changes.push({type, micEnabled: f.tracks.some(track => track.enabled)}); selected = type; },
+  });
+  await f.audio.initialize();
+  f.audio.setCapture(true);
+  f.audio.play({ samples: new Float32Array([.25]), sampleRate: 24000 });
+  expect(changes.at(-1)).toEqual({type:'playback',micEnabled:false});
+  expect(f.tracks[0].enabled).toBe(false);
+  f.audio.stopPlayback();
+  f.audio.setCapture(true);
+  expect(changes.at(-1)).toEqual({type:'play-and-record',micEnabled:false});
+  expect(f.tracks[0].enabled).toBe(true);
+  expect(f.requests).toHaveBeenCalledOnce();
+  f.audio.close();
+  expect(selected).toBe('auto');
+});
+it('continues playback and synchronous capture when assigning an audio session fails', async () => {
+  const f = microphoneFixture({ get type() { return 'auto'; }, set type(_) { throw new Error('unsupported'); } });
+  await f.audio.initialize();
+  f.audio.setCapture(true);
+  f.audio.play({ samples: new Float32Array([.25]), sampleRate: 24000 });
+  expect(f.tracks[0].enabled).toBe(false);
+  f.audio.setCapture(true);
+  expect(f.tracks[0].enabled).toBe(true);
+  expect(f.requests).toHaveBeenCalledOnce();
+  f.audio.close();
+});
 it('stops the microphone on release, ignores stale callbacks, and rebuilds capture only on initialization',async()=>{
   const f=microphoneFixture();await f.audio.initialize();f.audio.setCapture(true);
   const ended=f.tracks[0].onended!;const muted=f.tracks[0].onmute!;const packet=f.worklets[0].port.onmessage!;

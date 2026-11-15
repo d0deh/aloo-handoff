@@ -1,6 +1,8 @@
 import type { AudioFrame } from '../providers/types';
 import type { ConversationAudio } from '../core/conversation';
 
+type AudioSession = { type: string };
+
 /** Browser-only media boundary. Construct and unlock directly in the Start gesture. */
 export class BrowserAudio implements ConversationAudio {
   readonly context: AudioContext;
@@ -28,6 +30,8 @@ export class BrowserAudio implements ConversationAudio {
   private errorHandler: (code: string) => void = () => {};
   private interruptionHandler: (code: string) => void = () => {};
   private pendingFlush?: { resolve: () => void; reject: () => void; timer: ReturnType<typeof setTimeout> };
+  private audioSession?: { session: AudioSession; original: string; selected: string };
+  private audioSessionUnavailable = false;
 
   constructor() {
     const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -59,6 +63,7 @@ export class BrowserAudio implements ConversationAudio {
     if (this.closed) throw new Error('audio_closed');
     if (this.stream) return;
     if (!navigator.mediaDevices?.getUserMedia || !this.context.audioWorklet) throw new Error('audio_unsupported');
+    this.selectAudioSession('play-and-record');
     const epoch = ++this.microphoneEpoch;
     try {
       // Start permission acquisition before yielding so Resume retains its user
@@ -132,6 +137,11 @@ export class BrowserAudio implements ConversationAudio {
       track.onmute = null;
       track.stop();
     }
+    const route = this.audioSession;
+    this.audioSession = undefined;
+    try {
+      if (route && route.session.type === route.selected) route.session.type = route.original;
+    } catch { /* The browser owns the default route. */ }
   }
 
   onFrame(callback: (frame: AudioFrame) => void) { this.frameHandler = callback; }
@@ -143,10 +153,23 @@ export class BrowserAudio implements ConversationAudio {
     enabled = enabled && !this.closed;
     if (enabled === this.capture) return;
     this.capture = enabled;
+    if (enabled) this.selectAudioSession('play-and-record');
     if (!this.capture) this.levels.microphone = 0;
     this.generation++;
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = this.capture;
     this.captureNode?.port.postMessage({ enabled: this.capture, generation: this.generation });
+  }
+
+  private selectAudioSession(type: 'playback' | 'play-and-record') {
+    if (this.audioSessionUnavailable || typeof navigator === 'undefined') return;
+    try {
+      const session = (navigator as Navigator & { audioSession?: AudioSession }).audioSession;
+      if (!session || session.type === type) return;
+      const original = this.audioSession?.original ?? session.type;
+      session.type = type;
+      if (session.type === type) this.audioSession = { session, original, selected: type };
+      else this.audioSessionUnavailable = true;
+    } catch { this.audioSessionUnavailable = true; }
   }
 
   /** Current raw RMS (0..1). The result and sample buffers are reused; consume immediately. */
@@ -190,6 +213,7 @@ export class BrowserAudio implements ConversationAudio {
     if (this.closed || !frame.samples.length) return;
     // Enforce half duplex even if a caller forgets its own gate.
     this.setCapture(false);
+    this.selectAudioSession('playback');
     const buffer = this.context.createBuffer(1, frame.samples.length, frame.sampleRate);
     buffer.getChannelData(0).set(frame.samples);
     const node = this.context.createBufferSource();
