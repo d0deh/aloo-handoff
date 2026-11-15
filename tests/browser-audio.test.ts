@@ -23,7 +23,7 @@ class Context {
   createGain() { return this.gain; }
   createAnalyser(){const analyser=new Analyser();this.analysers.push(analyser);return analyser;}
   createMediaStreamSource() { return this.microphone; }
-  createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, copyToChannel() {} }; }
+  createBuffer(_channels: number, length: number, rate: number) { return { duration: length / rate, getChannelData: () => new Float32Array(length) }; }
   createBufferSource() { const source={buffer:null,connect:vi.fn(),disconnect:vi.fn(),stop:vi.fn(),start:(when:number)=>this.starts.push(when),onended:null as (()=>void)|null};this.sources.push(source);return source; }
   close() { return Promise.resolve(); }
 }
@@ -36,6 +36,28 @@ it('buffers playback for 180 ms and schedules jittered packets contiguously with
   context.currentTime = 0.23; audio.play(frame, onStart);
   expect(context.starts).toEqual([0.18, 0.28, 0.38]);
   vi.advanceTimersByTime(180); expect(onStart).toHaveBeenCalledOnce();audio.close();
+});
+it('keeps last-millisecond arrivals contiguous without gaps or overlaps and reprimes only a new stream', () => {
+  vi.stubGlobal('window', { AudioContext: Context });
+  const audio = new BrowserAudio();
+  const context = audio.context as unknown as Context;
+  const frame = { samples: new Float32Array(2400).fill(.25), sampleRate: 24000 };
+  audio.play(frame);
+  context.currentTime = .277;
+  audio.play(frame);
+  expect(context.starts[1] - (context.starts[0] + .1)).toBeCloseTo(0, 10);
+  context.currentTime = .379;
+  audio.play(frame);
+  expect(context.starts[2] - (context.starts[1] + .1)).toBeCloseTo(0, 10);
+  for (const source of context.sources) source.onended?.();
+  context.currentTime = .51;
+  audio.play(frame);
+  expect(context.starts[3]).toBeCloseTo(.525, 10);
+  expect(context.starts[3]).toBeGreaterThan(context.currentTime);
+  audio.stopPlayback();
+  audio.play(frame);
+  expect(context.starts[4]).toBeCloseTo(.69, 10);
+  audio.close();
 });
 it('reports microphone mute and suspended audio contexts and detaches interruption handling on close',async()=>{
   vi.stubGlobal('window',{AudioContext:Context});

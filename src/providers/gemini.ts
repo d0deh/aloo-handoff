@@ -156,13 +156,17 @@ export class GeminiProvider implements TranslationProvider {
 
   private deliverAudio(frame: AudioFrame, generation: number): void {
     if (!frame.samples.length || !this.outputActive(generation)) return;
-    if (frame.samples.every(sample => sample === 0)) {
+    const firstNonzero = frame.samples.findIndex(sample => sample !== 0);
+    if (firstNonzero === -1) {
       // Continuous translation can emit exact-zero PCM indefinitely. Retain only
       // a bounded interior pause; leading and terminal silence need no playback.
       if (this.hasOutputAudio) this.pendingSilenceSeconds = Math.min(maximumPendingSilenceSeconds,
         this.pendingSilenceSeconds + frame.samples.length / frame.sampleRate);
       return;
     }
+    // Remove digital silence at the start of the first voiced packet too.
+    // Preserve quiet nonzero onset and every interior sample for replay.
+    if (!this.hasOutputAudio && firstNonzero) frame = { ...frame, samples: frame.samples.subarray(firstNonzero) };
     const silenceSeconds = this.pendingSilenceSeconds;
     this.pendingSilenceSeconds = 0;
     this.hasOutputAudio = true;

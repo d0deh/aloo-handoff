@@ -2,7 +2,13 @@ import type {Page} from '@playwright/test';
 
 export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;lastNonzeroWireAt?:number;lastWireSourceAt?:number;lastWireTranslationAt?:number;playbackNodesStarted?:number;playbackNodesEnded?:number;scheduledPlaybackSeconds?:number;maximumPlaybackQueueMs?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[];sourceCodesByTarget?:Record<string,string[]>;renderedSourceAnySide?:boolean;renderedTranslationAnySide?:boolean;recoveryAction?:string|null};
 export type NativeCleanup={sockets:number;closedSockets:number;tracks:number;endedTracks:number;pendingMicrophones:number};
-declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup;__aloResetLive:(side:'a'|'b',language:string)=>void}}
+type VoiceTiming = {
+  firstWireAt?:number; providerRate?:number; bufferRate?:number; contextRate?:number;
+  previousEnd?:number; firstScheduledAt?:number; sampleAt?:number; endAt?:number;
+  gaps:number; gapMs:number; overlaps:number; overlapMs:number; late:number; playbackRate?:number;
+  peak:number; maximumGain:number; micEnabled?:boolean; captureDispatchMs?:number; ttsAt?:number; ttsRequestAt?:number;
+};
+declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup;__aloResetLive:(side:'a'|'b',language:string)=>void;__aloVoiceResult:()=>unknown}}
 
 /** Signed observation from the last non-silent capture-worklet packet. */
 export function playbackAfterInputMs(probe:Pick<Probe,'playbackAt'|'lastInput'>) {
@@ -10,11 +16,37 @@ export function playbackAfterInputMs(probe:Pick<Probe,'playbackAt'|'lastInput'>)
 }
 
 /** Runs in the page. Retains native handles only; receipts contain counts and times. */
-export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
+export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=false}={}){
   const probe:Probe=window.__aloLive={firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0,micRequests:0};
+  const emptyTiming=():VoiceTiming=>({gaps:0,gapMs:0,overlaps:0,overlapMs:0,late:0,peak:0,maximumGain:0});
+  let timing=emptyTiming();
+  const longTasks:PerformanceEntry[]=[];
+  const observer=voice&&PerformanceObserver.supportedEntryTypes.includes('longtask')?new PerformanceObserver(list=>longTasks.push(...list.getEntries())):null;
+  observer?.observe({type:'longtask',buffered:true});
+  let pressAt=0;
+  if(voice){
+    addEventListener('pointerdown',event=>{
+      if(event.target instanceof Element&&event.target.closest('.hold-button'))pressAt=performance.now();
+    },true);
+    const enabled=Object.getOwnPropertyDescriptor(MediaStreamTrack.prototype,'enabled')!;
+    Object.defineProperty(MediaStreamTrack.prototype,'enabled',{...enabled,set(value:boolean){
+      if(value&&pressAt)timing.captureDispatchMs??=performance.now()-pressAt;
+      enabled.set!.call(this,value);
+    }});
+  }
+  window.__aloVoiceResult=()=>{
+    const tasks=longTasks.concat(observer?.takeRecords()??[]).filter(entry=>timing.firstScheduledAt!==undefined&&entry.startTime<=(timing.endAt??performance.now())&&entry.startTime+entry.duration>=timing.firstScheduledAt);
+    const first=timing.ttsAt??timing.firstWireAt;
+    return {...timing,firstChunkToMeterMs:first!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-first):null,
+      firstChunkToOutputEstimateMs:first!==undefined&&timing.sampleAt!==undefined?Math.round(timing.sampleAt-first):null,
+      liveChunkToMeterMs:timing.firstWireAt!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-timing.firstWireAt):null,
+      translatedTextToMeterMs:probe.lastWireTranslationAt&&probe.playbackAt?Math.round(probe.playbackAt-probe.lastWireTranslationAt):null,
+      longTaskCount:observer?tasks.length:null,longTaskMs:observer?Math.round(tasks.reduce((sum,item)=>sum+item.duration,0)):null};
+  };
   let sourceSide:'a'|'b'='a';
   window.__aloResetLive=(side,language)=>{
     sourceSide=side;firstLanguage=language;
+    timing=emptyTiming();pressAt=0;
     for(const key of Object.keys(probe) as (keyof Probe)[])if(key!=='micRequests')delete probe[key];
     Object.assign(probe,{firstInput:0,lastInput:0,inputFrames:0,sourceAt:0,translationAt:0,playbackAt:0,playbackPeak:0});
   };
@@ -37,6 +69,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
         send(data);
       };
       this.addEventListener('message',async event=>{
+        const receivedAt=voice?performance.now():0;
         try{
           const raw=typeof event.data==='string'?event.data:event.data instanceof ArrayBuffer?new TextDecoder().decode(event.data):await event.data.text();
           const value=JSON.parse(raw);
@@ -55,6 +88,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
           for(const part of content?.modelTurn?.parts??[]){
             if(!part.inlineData?.mimeType?.startsWith('audio/pcm')||typeof part.inlineData.data!=='string')continue;
             const bytes=atob(part.inlineData.data),rate=Number(/rate=(\d+)/.exec(part.inlineData.mimeType)?.[1]??24000);
+            if(voice){timing.firstWireAt??=receivedAt;timing.providerRate??=rate;}
             let nonzero=0;
             for(let index=0;index+1<bytes.length;index+=2)if(bytes.charCodeAt(index)||bytes.charCodeAt(index+1))nonzero++;
             probe.wireAudioSeconds=(probe.wireAudioSeconds??0)+bytes.length/(rate*2);
@@ -67,10 +101,37 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   };
   if(typeof AudioBufferSourceNode!=='undefined'){
     const start=AudioBufferSourceNode.prototype.start;
+    const outputs=new WeakMap<AudioBufferSourceNode,GainNode>();
+    const connect=AudioBufferSourceNode.prototype.connect;
+    if(voice)AudioBufferSourceNode.prototype.connect=function(...args:unknown[]){
+      if(args[0] instanceof GainNode)outputs.set(this,args[0]);
+      return Reflect.apply(connect,this,args);
+    } as typeof connect;
     AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){
       if(window.__aloEvidenceInputNodes?.has(this))return start.apply(this,args);
       const data=this.buffer?.getChannelData(0);
       if(probe.firstInput&&this.buffer){
+        if(voice){
+          const now=this.context.currentTime,when=args[0]??0,actual=Math.max(now,when);
+          const rate=this.playbackRate.value;
+          const gap=1000*(actual-(timing.previousEnd??actual));
+          if(gap>0.1){timing.gaps++;timing.gapMs+=gap;}
+          if(gap< -0.1){timing.overlaps++;timing.overlapMs-=gap;}
+          if(when<now)timing.late++;
+          timing.previousEnd=actual+this.buffer.duration/rate;
+          timing.bufferRate=this.buffer.sampleRate;timing.contextRate=this.context.sampleRate;timing.playbackRate=rate;
+          timing.maximumGain=Math.max(timing.maximumGain,outputs.get(this)?.gain.value??0);
+          timing.firstScheduledAt??=performance.now();
+          timing.micEnabled??=tracks.some(track=>track.enabled);
+          const onset=data?.findIndex(sample=>Math.abs(sample)>0.0001)??-1;
+          for(const sample of data??[])timing.peak=Math.max(timing.peak,Math.abs(sample));
+          if(timing.sampleAt===undefined&&onset>=0){
+            const firstSample=actual+onset/this.buffer.sampleRate/rate,context=this.context as AudioContext;
+            const stamp=context.getOutputTimestamp?.();
+            timing.sampleAt=stamp?.performanceTime?stamp.performanceTime!+(firstSample-stamp.contextTime!)*1000:performance.now()+1000*(firstSample-now+(context.baseLatency||0)+(context.outputLatency||0));
+          }
+          const turn=timing;this.addEventListener('ended',()=>{turn.endAt=performance.now();});
+        }
         probe.playbackNodesStarted=(probe.playbackNodesStarted??0)+1;
         probe.scheduledPlaybackSeconds=(probe.scheduledPlaybackSeconds??0)+this.buffer.duration;
         probe.maximumPlaybackQueueMs=Math.max(probe.maximumPlaybackQueueMs??0,1000*(Math.max(this.context.currentTime,args[0]??0)+this.buffer.duration-this.context.currentTime));

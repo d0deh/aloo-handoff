@@ -483,7 +483,7 @@ export class ConversationController {
       turn.lastDrainAt = null;
       if (this.readyTimer) clearTimeout(this.readyTimer);
       this.readyTimer = null;
-      this.update({phase:'speaking',speakingSide:opposite(turn.side)});
+      if (this.state.phase !== 'speaking') this.update({phase:'speaking',speakingSide:opposite(turn.side)});
       this.options.audio.play(playback, () => {
         if (this.turn === turn && turn.firstAudio === null) turn.firstAudio = this.now();
       });

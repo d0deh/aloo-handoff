@@ -140,7 +140,9 @@ export class BrowserAudio implements ConversationAudio {
   onInterruption(callback: (code: string) => void) { this.interruptionHandler = callback; }
 
   setCapture(enabled: boolean) {
-    this.capture = enabled && !this.closed;
+    enabled = enabled && !this.closed;
+    if (enabled === this.capture) return;
+    this.capture = enabled;
     if (!this.capture) this.levels.microphone = 0;
     this.generation++;
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = this.capture;
@@ -189,14 +191,18 @@ export class BrowserAudio implements ConversationAudio {
     // Enforce half duplex even if a caller forgets its own gate.
     this.setCapture(false);
     const buffer = this.context.createBuffer(1, frame.samples.length, frame.sampleRate);
-    buffer.copyToChannel(new Float32Array(frame.samples), 0);
+    buffer.getChannelData(0).set(frame.samples);
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
-    // Prime each output stream with 180 ms of scheduling headroom. Incoming
-    // 20 ms chunks can arrive late without leaving gaps in the audio clock.
     const first = this.nodes.size === 0;
-    const startAt = Math.max(this.context.currentTime + (first ? 0.18 : 0.015), this.nextPlayTime);
+    const now = this.context.currentTime;
+    // Keep the 180 ms startup buffer. When already buffered, every chunk
+    // starts at the previous end, including those arriving in its last 15 ms.
+    // A short starvation resumes promptly even if the drain callback ran.
+    const fresh = this.nextPlayTime === 0 || first && now - this.nextPlayTime >= .35;
+    const startAt = fresh ? now + .18 : this.nextPlayTime >= now ? this.nextPlayTime : now + .015;
+    node.start(startAt);
     this.nextPlayTime = startAt + buffer.duration;
     const generation = this.playbackGeneration;
     this.nodes.set(node, { start: startAt, end: this.nextPlayTime });
@@ -212,7 +218,6 @@ export class BrowserAudio implements ConversationAudio {
       }, Math.max(0, (startAt - this.context.currentTime) * 1000));
       this.timers.add(timer);
     }
-    node.start(startAt);
   }
 
   stopPlayback() {
@@ -225,7 +230,7 @@ export class BrowserAudio implements ConversationAudio {
       node.disconnect();
     }
     this.nodes.clear();
-    this.nextPlayTime = this.context.currentTime;
+    this.nextPlayTime = 0;
     this.playbackSamples.fill(0);
     this.levels.playback = 0;
   }

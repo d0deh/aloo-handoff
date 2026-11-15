@@ -2,6 +2,7 @@
 // No import.meta, environment access, credential reads or execution on import.
 import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 export const LAYOUT_LIVE_CASES=['layout-six-hold','layout-six-auto','layout-cold-ar-hold','layout-cold-ar-auto','layout-six-pacing','layout-onset-en-hold','layout-onset-ar-hold','layout-onset-en-auto','layout-onset-ar-auto','layout-ten-interrupt'];
+const VOICE_PHASES=['voice-before','voice-after','voice-saudi'];
 export function liveBrowserOptions(args, ci) {
   if (ci) throw new Error('live_browser_forbidden_in_ci');
   if (!args.includes('--live')) throw new Error('live_browser_requires_explicit_live_flag');
@@ -18,16 +19,18 @@ export function liveBrowserOptions(args, ci) {
       options.baseURL=url.origin;
     } else if(arg==='--case') {
       const name=args[++index];
-      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six','en-ar-iphone','ar-en-android','uncle-tap',...LAYOUT_LIVE_CASES].includes(name))throw new Error('live_browser_invalid_case');
+      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six','en-ar-iphone','ar-en-android','uncle-tap','voice-pair',...LAYOUT_LIVE_CASES].includes(name))throw new Error('live_browser_invalid_case');
       options.only=name;
     } else if(arg==='--evidence') {
       const evidence=args[++index];
-      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final','uncle-final'].includes(evidence))throw new Error('live_browser_invalid_evidence');
+      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final','uncle-final',...VOICE_PHASES].includes(evidence))throw new Error('live_browser_invalid_evidence');
       options.evidence=evidence;
     } else throw new Error('live_browser_invalid_argument');
   }
   if(['en-ar-iphone','ar-en-android'].includes(options.only)&&!options.evidence)throw new Error('live_browser_evidence_required');
-  if(options.only==='uncle-tap'||options.evidence==='uncle-final'){
+  if(options.only==='voice-pair'||VOICE_PHASES.includes(options.evidence)){
+    if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||options.only!=='voice-pair'||!VOICE_PHASES.includes(options.evidence))throw Error('live_browser_voice_scope');
+  }else if(options.only==='uncle-tap'||options.evidence==='uncle-final'){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||options.only!=='uncle-tap'||options.evidence!=='uncle-final')throw Error('live_browser_uncle_scope');
   }else if(options.evidence.startsWith('layout-')||LAYOUT_LIVE_CASES.includes(options.only)){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!options.evidence.startsWith('layout-')||!LAYOUT_LIVE_CASES.includes(options.only))throw Error('live_browser_layout_scope');

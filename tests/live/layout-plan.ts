@@ -9,6 +9,7 @@ export function nativeHoldWait(clock:{microphoneAt:number;now:number},turn:numbe
 }
 
 export const layoutPlans:LayoutPlan[]=[
+ {name:'voice-pair',mode:'hold',first:'en',turns:2,controlled:true,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2,tap:true},
  {name:'uncle-tap',mode:'hold',first:'en',turns:2,controlled:true,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2,tap:true},
  {name:'layout-six-hold',mode:'hold',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:6},
  {name:'layout-six-auto',mode:'auto',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},

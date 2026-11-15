@@ -214,6 +214,18 @@ describe('Gemini protocol', () => {
     provider.stop();
   });
 
+  it('trims the first packet’s exact silence and preserves its quiet onset and later pauses', async () => {
+    const { socket, provider } = await connect();
+    const audio = vi.fn();
+    provider.onTranslatedAudio(audio);
+    sendInput(provider);
+    socket.receive({ serverContent: audioContent(new Float32Array([0, 0, 1 / 32768, .25])) });
+    socket.receive({ serverContent: audioContent(new Float32Array([0, -.25, 0])) });
+    expect(Array.from(audio.mock.calls[0][0].samples)).toEqual([1 / 32768, 8192 / 32768]);
+    expect(Array.from(audio.mock.calls[1][0].samples)).toEqual([0, -.25, 0]);
+    provider.stop();
+  });
+
   it('keeps captions and completion on a zero-only packet, and gates finished turns until input', async () => {
     const { socket, provider } = await connect();
     const audio = vi.fn(); const source = vi.fn(); const translated = vi.fn(); const end = vi.fn();

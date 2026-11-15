@@ -12,13 +12,15 @@ import {installLayoutCapture} from './layout-evidence';
 import {installControlledInput} from './controlled-input';
 import {appClippingInterpretation,continueAfterInterruption,layoutPlans,nativeHoldWait,nativeLayoutSequence,plannedTurn,type LayoutLanguage,type LayoutSide} from './layout-plan';
 
-type TurnReceipt={turn:number;source:LayoutLanguage;target:LayoutLanguage;captureTemperature:string;directionTemperature:string;sourceCaption:boolean;translatedCaption:boolean;nonSilentPlayback:boolean;inputFrames:number;playbackEndToReadyMs:number|null;inputEndToReadyMs:number|null;completionSignal:boolean;probe:Probe;onset?:unknown;appClipping?:unknown;interruption?:unknown;press?:unknown;timing:{pressToReferenceSpeechMs:number|null;[key:string]:unknown}};
+type TurnReceipt={turn:number;source:LayoutLanguage;target:LayoutLanguage;captureTemperature:string;directionTemperature:string;sourceCaption:boolean;translatedCaption:boolean;nonSilentPlayback:boolean;inputFrames:number;playbackEndToReadyMs:number|null;inputEndToReadyMs:number|null;completionSignal:boolean;probe:Probe;voice?:unknown;onset?:unknown;appClipping?:unknown;interruption?:unknown;press?:unknown;timing:{pressToReferenceSpeechMs:number|null;[key:string]:unknown}};
 
 for(const item of layoutPlans)test(item.name,async({},info)=>{
  test.skip(process.env.ALO_LIVE_CASE!==item.name,'Explicit LAYOUT case only');
  test.setTimeout(item.controlled?360000:item.turns===6?220000:125000);
  const origin=process.env.ALO_LIVE_URL!,phase=process.env.ALO_LIVE_EVIDENCE!;
- if(origin!=='https://alo-next.d0deh7.workers.dev'||(item.tap?phase!=='uncle-final':!['layout-before','layout-after','layout-final'].includes(phase))||item.name==='layout-ten-interrupt'&&phase!=='layout-final')throw Error('live_browser_layout_scope');
+ const voice=item.name==='voice-pair';
+ const phaseAllowed=voice?['voice-before','voice-after','voice-saudi'].includes(phase):item.tap?phase==='uncle-final':['layout-before','layout-after','layout-final'].includes(phase);
+ if(origin!=='https://alo-next.d0deh7.workers.dev'||!phaseAllowed||item.name==='layout-ten-interrupt'&&phase!=='layout-final')throw Error('live_browser_layout_scope');
  if(phase==='layout-before'&&(item.controlled||item.nearOnset))throw Error('live_browser_layout_scope');
  const lease=acquireTaskLease(),reservations:number[]=[];
  let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined;
@@ -56,7 +58,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    // One script guarantees wrapper order. No raw observations leave browser memory.
    await page.addInitScript({content:`${item.controlled?`(${installControlledInput.toString()})(${JSON.stringify(fixtures)});`:''}
      window.__aloCompareFirst300ms=(${compareFirst300ms.toString()});window.__aloCompareFirstWord=(${compareFirstWord.toString()});window.__aloCompareSourceEnvelope=(${compareSourceEnvelope.toString()});window.__aloPcmResampler=(${PcmResampler.toString()});
-     (${installLiveProbe.toString()})({firstLanguage:${JSON.stringify(a)}});(${installLayoutCapture.toString()})();`});
+     (${installLiveProbe.toString()})({firstLanguage:${JSON.stringify(a)},voice:${voice}});(${installLayoutCapture.toString()})();`});
    await page.route('**/api/session',async route=>{
      const replacement=mints>0;
      const cost=layoutSessionRequestCost(route.request().url(),route.request().method(),route.request().postData(),origin,a,b,item.mode,replacement?activeSide:null);
@@ -151,6 +153,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
          readyToReferenceSpeechMs:turnReadyAt&&timing.referenceSpeechAt?Math.round(timing.referenceSpeechAt-turnReadyAt):null,readyToCapturedSpeechMs:turnReadyAt&&probe.firstInput?Math.round(probe.firstInput-turnReadyAt):null,
          pressToReferenceSpeechMs:timing.pressedAt&&timing.referenceSpeechAt?Math.round(timing.referenceSpeechAt-timing.pressedAt):null,pressToCapturedSpeechMs:timing.pressedAt&&probe.firstInput?Math.round(probe.firstInput-timing.pressedAt):null},
        ...(rejectedBefore?{interruption:rejectedBefore}:{})};
+     if(voice)row.voice=await page.evaluate(()=>window.__aloVoiceResult());
      turns.push(row);
      if(!interrupt&&item.mode==='hold'&&phase!=='layout-before'&&(ready===null||ready>1000))violations.push(`turn_${turn+1}_ready_over_1000ms`);
      if(interrupt){
