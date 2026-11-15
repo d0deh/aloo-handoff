@@ -17,9 +17,8 @@ test('preserves previous settings, locale, consent, install dismissal and measur
  await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
  await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'fixture_stop'}}));
  await page.goto('/');
- await expect(page.getByRole('heading',{name:'Alo',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Aloo',exact:true})).toBeVisible();
  await expect(page.getByLabel('Person A’s language')).toHaveAttribute('data-language','ar');await expect(page.getByLabel('Person B’s language')).toHaveAttribute('data-language','en');
- await expect(page.getByRole('button',{name:'Auto',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('button',{name:'Install app',exact:true})).toHaveCount(0);
  const request=page.waitForRequest('**/api/session');await page.getByRole('button',{name:'Start conversation',exact:true}).click();await request;
  await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -42,7 +41,7 @@ test('preserves previous settings, locale, consent, install dismissal and measur
  expect(blockedNetwork).toEqual([]);
 });
 
-test('a direct debug visit migrates old measurements while existing Alo preferences win',async({page})=>{
+test('a direct debug visit migrates old measurements while existing Aloo preferences win',async({page})=>{
  await page.addInitScript(({selection,metric})=>{
   localStorage.setItem('alo.settings.v2',JSON.stringify(selection));localStorage.setItem('alo.locale','en');
   localStorage.setItem('tarjimak.settings.v2',JSON.stringify({provider:'openai',a:'en',b:'zh',mode:'hold'}));

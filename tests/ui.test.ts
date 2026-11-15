@@ -7,7 +7,7 @@ import NotFound from '../src/app/not-found';
 import {AccessForm} from '../src/app/access-form';
 import {Brand} from '../src/app/brand';
 import {APP_NAME_AR,APP_NAME_EN} from '../src/core/settings';
-import {markPaths,wordmarkPaths} from '../scripts/brand-art.mjs';
+import {markPaths} from '../scripts/brand-art.mjs';
 it('offers bilingual recovery without exposing error details',()=>{
   const html=renderToStaticMarkup(createElement(ErrorPage,{reset:()=>{}}));
   expect(html).toContain('تعذّر فتح الصفحة');expect(html).toContain('Could not open this page');
@@ -19,12 +19,13 @@ it('announces loading in Arabic and English',()=>{
   expect(html).toContain('role="status"');expect(html).toContain('جارٍ التحميل');expect(html).toContain('Loading');
   expect(html).toContain('class="launch-mark"');expect(html).toContain('brand-icon');expect(html).toContain('aria-hidden="true"');
 });
-it.each(['ar','en'] as const)('renders a path-only %s brand with a localized accessible name and no heading',locale=>{
+it.each(['ar','en'] as const)('renders the %s brand as mark plus name with a localized accessible name and no heading',locale=>{
   const html=renderToStaticMarkup(createElement(Brand,{locale}));
   expect(html).toContain(`role="img"`);expect(html).toContain(`aria-label="${locale==='ar'?APP_NAME_AR:APP_NAME_EN}"`);
   expect(html).toContain('focusable="false"');expect(html).not.toMatch(/<(?:text|h1)\b/);
-  expect(html.match(/<path /g)).toHaveLength(wordmarkPaths.length);
-  for(const path of wordmarkPaths)expect(html).toContain(`d="${path.d}"`);
+  expect(html.match(/<path /g)).toHaveLength(markPaths.length);
+  for(const path of markPaths)expect(html).toContain(`d="${path.d}"`);
+  expect(html).toContain(`>${locale==='ar'?APP_NAME_AR:APP_NAME_EN}</span>`);
 });
 it('keeps decorative brand art out of the accessibility tree and uses the shared icon geometry',()=>{
   const html=renderToStaticMarkup(createElement(Brand,{kind:'icon',decorative:true}));

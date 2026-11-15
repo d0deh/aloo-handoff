@@ -11,7 +11,7 @@ function response(body: string, status = 200, extra: Record<string, string> = {}
 function denial(status: number, error: string, retry?: string) {
   return response(JSON.stringify({ error, token: 'DO-NOT-LOG', transcript: 'DO-NOT-LOG' }), status, retry ? { 'Retry-After': retry } : {});
 }
-const manifest = { id: '/', start_url: '/', scope: '/', name: 'ألو', short_name: 'Alo', display: 'standalone', orientation: 'portrait', lang: 'ar', dir: 'rtl', theme_color: '#FFFFFF', background_color: '#FFFFFF', icons: [
+const manifest = { id: '/', start_url: '/', scope: '/', name: 'ألوو', short_name: 'Aloo', display: 'standalone', orientation: 'portrait', lang: 'ar', dir: 'rtl', theme_color: '#FFFFFF', background_color: '#FFFFFF', icons: [
   { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
 ] };
 function resources(url: string) {

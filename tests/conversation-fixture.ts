@@ -117,9 +117,17 @@ export async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
 }
 
+/** The mode choice lives on Debug only; Home has one way to talk. */
+export async function chooseAuto(page: Page, ar = false) {
+  await page.goto('/debug');
+  await page.getByRole('button', { name: ar ? 'تلقائي' : 'Auto', exact: true }).click();
+  await page.goto('/');
+  await expect(page.locator('.home-start')).toBeEnabled();
+}
+
 export async function startEnglish(page: Page, auto = false) {
   await configureGemini(page);
-  if (auto) await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  if (auto) await chooseAuto(page);
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
@@ -133,6 +141,8 @@ export async function hold(page: Page, button: Locator) {
   await button.focus();
   await page.keyboard.down('Space');
   await expect(page.locator('.mic-state')).toHaveText(/^(Microphone live|الميكروفون يعمل)$/);
+  // This helper deliberately uses Hold; short presses now latch as taps.
+  await page.waitForTimeout(360);
 }
 
 export async function ready(page: Page) {

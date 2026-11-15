@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { ArabicRegister } from '../src/providers/gemini-instruction';
 import { parsePcmWav } from './speech';
 
-export const polishDialectSamples = ['where','want','price','now','what','saudi','egyptian'] as const;
+export const polishDialectSamples = ['where','want','price','now','what','price-cost','saudi','egyptian'] as const;
 export type PolishDialectSample = typeof polishDialectSamples[number];
-export const captionSamples = ['where','want','price','now','what'] as const;
+export const captionSamples = ['where','want','price','now','what','price-cost'] as const;
 export const dialectMarkers = {
   egyptian: ['فين','عايز','عاوز','ازاي','دلوقتي','ايه','كام','بكام','ده'],
   strongEgyptian: ['عايز','عاوز','ازاي','دلوقتي','ايه','بكام','ده'],

@@ -51,7 +51,7 @@ it('does not intercept API, credential, audio, cross-origin or non-GET requests'
   expect(w.request('https://api.openai.com/v1/realtime','cors')).toBeUndefined();
   expect(w.fetcher).not.toHaveBeenCalled();
 });
-it('removes only obsolete Alo and pre-rename offline caches upon normal activation',async()=>{
+it('removes only obsolete Aloo and pre-rename offline caches upon normal activation',async()=>{
   const w=worker();
   for(const name of ['alo-offline-older','tarjimak-offline-older','other-app','tarjimak-other-data','other-alo-offline-data'])w.entries.set(name,new Map());
   await w.lifecycle('install');

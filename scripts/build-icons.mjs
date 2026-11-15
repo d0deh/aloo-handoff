@@ -19,7 +19,7 @@ export function readPalette(css) {
 // Maskable artwork stays within the centered 40%-radius safe circle.
 export function iconSvg(colors, maskable = false) {
   const scale = maskable ? maskableScale : iconScale;
-  const paths = markPaths.map((path,index) => `<path fill-rule="evenodd" d="${path.d}" fill="${index === 0 ? colors['voice-a'] : colors['voice-b']}"${index ? ' fill-opacity=".88"' : ''}/>`).join('');
+  const paths = markPaths.map((path,index) => `<path fill-rule="evenodd" d="${path.d}" fill="${index === 0 ? colors['voice-a'] : colors['voice-b']}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="${markViewBox}"><!-- Generated from shared brand paths and globals.css tokens by scripts/build-icons.mjs. --><rect width="512" height="512" fill="${colors.bg}"/><g transform="translate(256 256) scale(${scale}) translate(-256 -256)">${paths}</g></svg>`;
 }
 export function icoFromPngs(images) {

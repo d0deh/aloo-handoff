@@ -1,10 +1,10 @@
 import {test,expect,type Page} from './browser-fixtures';
-import {installFixture,startEnglish,configureGemini,hold,ready} from './conversation-fixture';
+import {installFixture,startEnglish,configureGemini,chooseAuto,hold,ready} from './conversation-fixture';
 
 const longEnglish='The station entrance is on the other side of the square. Walk past the pharmacy, turn left at the traffic lights, and wait beside the blue sign so I can meet you there.';
 const longArabic='مدخل المحطة في الجهة الأخرى من الساحة. امشِ بجانب الصيدلية، ثم انعطف يساراً عند إشارة المرور وانتظر بالقرب من اللوحة الزرقاء حتى أتمكن من مقابلتك هناك.';
 
-for(const layout of ['upright','face-to-face'] as const)for(const input of ['pointer','keyboard'] as const)test(`rapid ${input} releases survive the ready commit in ${layout}`,async({page,blockedNetwork},testInfo)=>{
+for(const layout of ['upright','face-to-face'] as const)for(const input of ['pointer','keyboard'] as const)test(`rapid ${input} tap pairs survive the ready commit in ${layout}`,async({page,blockedNetwork},testInfo)=>{
   await page.clock.install();const fixture=await installFixture(page);
   await page.addInitScript(layout=>{localStorage.setItem('alo.conversation-layout',layout);localStorage.setItem('alo.locale','en');localStorage.setItem('alo.consent.v1','yes');localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gemini',a:'ar',b:'en',mode:'hold'}));},layout);
   await page.goto('/');await page.locator('.home-start').click();await ready(page);await page.locator('.speaker-a .hold-button').focus();
@@ -18,13 +18,58 @@ for(const layout of ['upright','face-to-face'] as const)for(const input of ['poi
     };
     // Start the next gesture immediately when ready is committed, before any
     // deferred passive effect. This exposes the race without timing sleeps.
-    const observer=new MutationObserver(()=>{if(surface.dataset.phase==='ready'){if(state.presses<10)press();else observer.disconnect();}});
+    const observer=new MutationObserver(()=>{
+      if(surface.dataset.phase==='listening'&&state.presses%2===1)press();
+      if(surface.dataset.phase==='ready'){if(state.presses<20)press();else observer.disconnect();}
+    });
     observer.observe(surface,{attributes:true,attributeFilter:['data-phase']});press();
   },input);
-  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__readyPresses').releases)).toBe(10);await ready(page);
+  await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'__readyPresses').releases)).toBe(20);await ready(page);
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);
   await page.screenshot({path:testInfo.outputPath(`rapid-${input}-${layout}.png`)});
   await page.locator('.end-button').click();expect(blockedNetwork).toEqual([]);
+});
+
+test('a quick tap stays open, the second tap closes, and a long press releases without a second tap',async({page,blockedNetwork})=>{
+  const fixture=await installFixture(page);await startEnglish(page);
+  const talk=page.locator('.speaker-a .hold-button'),mic=page.locator('.mic-state');
+  await talk.click({delay:25});await expect(mic).toHaveText('Microphone live');
+  await expect(page.getByTestId('listening-copy')).toHaveAttribute('lang','ar');
+  await talk.click({delay:25});await ready(page);await expect(mic).toHaveText('Microphone off');
+  expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);
+  await fixture.voice(true);await talk.click({delay:400});await fixture.voice(false);
+  await expect.poll(fixture.nonzeroCount).toBeGreaterThan(0);
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating',{timeout:1100});
+  await expect(mic).toHaveText('Microphone off');expect(blockedNetwork).toEqual([]);
+});
+
+test('a tap with no speech closes by itself and shows the existing bilingual notice',async({page,blockedNetwork})=>{
+  await page.clock.install();const fixture=await installFixture(page);await startEnglish(page);
+  await page.locator('.speaker-a .hold-button').click({delay:25});await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  await page.clock.fastForward(7100);await ready(page);
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  await expect(page.locator('.session-message [lang=en]')).toHaveText('No translated audio arrived. Try speaking again.');
+  await expect(page.locator('.session-message [lang=ar]')).toBeVisible();
+  expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);expect(blockedNetwork).toEqual([]);
+});
+
+test('tap ends after speech goes quiet; streamed English stays left to right on the Arabic side',async({page,blockedNetwork})=>{
+  const fixture=await installFixture(page);await startEnglish(page);
+  await page.locator('.speaker-a .hold-button').click({delay:25});await expect(page.getByTestId('listening-copy')).toBeVisible();
+  await fixture.voice(true);await expect.poll(fixture.nonzeroCount).toBeGreaterThan(2);
+  fixture.source('en','The entrance is over there.','en');
+  const source=page.getByTestId('source-a');
+  await expect(source).toHaveText('The entrance is over there.');await expect(source).toHaveAttribute('lang','en');await expect(source).toHaveAttribute('dir','ltr');
+  await expect(page.getByTestId('listening-copy')).toHaveCount(0);
+  await fixture.voice(false);await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating',{timeout:4500});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone off');
+  fixture.translate('en','','The entrance is over there.','en',5);
+  await expect(page.getByTestId('listener-translation')).toBeVisible();
+  await page.locator('.speaker-b .hold-button').click({delay:25});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  await expect(page.getByTestId('listener-translation')).toHaveCount(0);
+  await expect(page.locator('.exchange-history .caption-source')).toHaveAttribute('dir','ltr');
+  expect(fixture.requests).toBe(1);expect(blockedNetwork).toEqual([]);
 });
 
 for(const viewport of [{width:320,height:568},{width:844,height:390}])for(const language of ['ar','en'] as const)test(`rotated recovery clips resized caption lines before another animation frame ${language} ${viewport.width}`,async({page,blockedNetwork},testInfo)=>{
@@ -238,7 +283,7 @@ for(const side of ['a','b'] as const)test(`upright Auto has one listening surfac
   await expect(page.locator('.auto-indicator:visible')).toHaveAttribute('role','status');
   await expect(page.locator('.auto-indicator:visible')).toHaveAttribute('aria-live','polite');
   await expect(page.locator('.speaker-status[role=status]')).toHaveCount(0);
-  expect(await page.locator('.auto-indicator:visible').evaluate(element=>getComputedStyle(element).backgroundColor)).toBe(await page.locator('.conversation').evaluate((element,side)=>{const sample=document.createElement('span');sample.style.color=`var(--voice-${side})`;element.append(sample);const color=getComputedStyle(sample).color;sample.remove();return color;},side));
+  expect(await page.locator('.auto-indicator:visible').evaluate(element=>getComputedStyle(element).backgroundColor)).toBe(await page.locator('.conversation').evaluate((element,side)=>{const sample=document.createElement('span');sample.style.color=`var(--fill-${side})`;element.append(sample);const color=getComputedStyle(sample).color;sample.remove();return color;},side));
   for(const viewport of [{width:320,height:568},{width:375,height:812},{width:844,height:390},{width:1280,height:800}]){
     await page.setViewportSize(viewport);
     const indicator=(await page.locator('.auto-indicator:visible').boundingBox())!,manual=(await page.locator('.manual-fallback').boundingBox())!;
@@ -258,7 +303,7 @@ for(const layout of ['upright','face-to-face'] as const)test(`Auto conflicting F
     Object.defineProperty(window,'__conflictPlayback',{value:()=>({started,active:nodes.size})});
   },layout);
   const fixture=await installFixture(page);await configureGemini(page,{a:'en',b:'ar'});
-  await page.getByRole('button',{name:'Auto',exact:true}).click();await page.getByRole('button',{name:'Start conversation',exact:true}).click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();
+  await chooseAuto(page);await page.getByRole('button',{name:'Start conversation',exact:true}).click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();
   await expect(page.locator('.mic-state')).toHaveText('Microphone live');await fixture.voice(true);await expect.poll(fixture.nonzeroCount).toBeGreaterThan(4);
   await fixture.voice(false);await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
   fixture.translate('ar','Where is the entrance?','أين المدخل؟','en',.3);

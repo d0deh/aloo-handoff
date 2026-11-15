@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';
 import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/settings';
 
-import { configureGemini, installFixture, startEnglish, hold, ready } from './conversation-fixture';
+import { configureGemini, installFixture, startEnglish, chooseAuto, hold, ready } from './conversation-fixture';
 
 // These established panel regressions exercise the retained table layout.
 test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
@@ -18,7 +18,7 @@ async function pickLanguage(page:Page,side:'a'|'b',code:string){
 test('Home defaults to Gemini with Arabic and English and provider choice lives in debug', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', { name: 'ألو', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ألوو', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'لغة الشخص الأول' })).toHaveAttribute('data-language', 'ar');
   await expect(page.getByRole('button', { name: 'لغة الشخص الثاني' })).toHaveAttribute('data-language', 'en');
   await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
@@ -27,8 +27,8 @@ test('Home defaults to Gemini with Arabic and English and provider choice lives 
   await page.screenshot({ path: 'test-results/legacy-qa/home-ar-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
-  await expect(page).toHaveTitle('Voice conversation · Alo');
+  await expect(page.getByRole('heading', { name: 'Aloo', exact: true })).toBeVisible();
+  await expect(page).toHaveTitle('Voice conversation · Aloo');
   const a = page.getByRole('button', { name: 'Person A’s language' });
   const b = page.getByRole('button', { name: 'Person B’s language' });
   await a.click();
@@ -50,7 +50,7 @@ test('Home defaults to Gemini with Arabic and English and provider choice lives 
   await expect(sheet.getByTestId('language-option-ar')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.getByRole('heading', { name: 'Alo', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aloo', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await page.reload();
   await a.click();
@@ -173,7 +173,7 @@ test('Arabic/Mandarin fixture keeps source and translated captions on their lang
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await ready(page);
-  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('按住说话');
+  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('点一下说话');
   await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('Google Gemini 将在沙特阿拉伯境外处理您的语音。');
   await hold(page, page.getByTestId('speaker-a').getByRole('button'));
   await expect.poll(() => fixture.countTarget('zh')).toBeGreaterThan(0);
@@ -458,11 +458,11 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
  test(`terms and localized metadata ${locale} ${viewport.width}`,async({page})=>{
   await page.setViewportSize(viewport);await page.addInitScript(locale=>localStorage.setItem('alo.locale',locale),locale);
   const response=await page.goto('/terms');expect(await response!.text()).toContain('شروط الاستخدام / Terms');
-  await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ألو':'Terms · Alo');
+  await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ألوو':'Terms · Aloo');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content',locale==='ar'?'قواعد استخدام نسخة الاختبار وحدود الترجمة الصوتية.':'Use of the test version and limits of voice translation.');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
   await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});
-  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Alo':'شروط الاستخدام · ألو');
+  await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Aloo':'شروط الاستخدام · ألوو');
   await page.goto('/debug');await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
  });
 }
@@ -471,7 +471,7 @@ test('public crawler files exclude debug/API and passcode is noindex',async({pag
  const sitemap=await(await page.request.get('/sitemap.xml')).text();expect(sitemap.match(/<loc>/g)).toHaveLength(3);expect(sitemap).toContain('/privacy</loc>');expect(sitemap).toContain('/terms</loc>');expect(sitemap).not.toMatch(/debug|api|offline/);
  const robots=await(await page.request.get('/robots.txt')).text();expect(robots).toContain('Disallow: /api/');expect(robots).toContain('Disallow: /debug');expect(robots).toContain('Sitemap: http://localhost:3000/sitemap.xml');
  await page.route('**/api/access',route=>route.fulfill({json:{access:false,providers:{openai:true,gemini:true}}}));await page.goto('/');
- await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ألو');
+ await page.getByRole('button',{name:'ابدأ المحادثة',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');await expect(page).toHaveTitle('دخول المختبرين · ألوو');
  await page.getByRole('button',{name:'رجوع',exact:true}).click();await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
  await page.getByRole('link',{name:'الشروط',exact:true}).click();await expect(page).toHaveURL(/\/terms$/);
 });
@@ -546,7 +546,7 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
   await shot('conversation-paused', true);
   await page.getByRole('button', { name: 'End', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Auto', exact: true }).click();
+  await chooseAuto(page);
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await expect(page.locator('.speaker-status').first()).toHaveText('Listening');
   await expect(page.locator('.auto-indicator')).toHaveCount(2);
@@ -628,7 +628,7 @@ test('both facing panels retain waiting feedback and a new voiced Hold renews it
   await hold(page,button);await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
   await page.keyboard.up('Space');await fixture.voice(false);await expect(conversation).toHaveAttribute('data-phase','translating');
   const waiting=page.locator('.speaker[data-waiting=true] .hold-button');
-  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Hold to talk','اضغط مطولًا للتحدث']);
+  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Tap to talk','اضغط للتحدث']);
   for(const button of await waiting.all())await expect(button).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('.processing-notice')).toHaveCount(0);
   await expect(conversation).toHaveAttribute('data-transfer-active','true');

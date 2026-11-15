@@ -27,7 +27,7 @@ export function parseArguments(args) {
   if (options.polishDialect || options.polishSample || options.polishTail || options.polishSeries) {
     if (!options.diagnostic || options.experiment || options.saveSpeech || (!options.polishSample && !options.polishSeries) || (!!options.polishDialect === !!options.polishTail) || (options.polishSeries && (options.polishDialect || options.polishSample))) throw new Error('invalid_arguments');
     if (options.polishDialect) {
-      if (!['baseline','msa','gulf'].includes(options.polishDialect) || !['where','want','price','now','what','saudi','egyptian'].includes(options.polishSample)) throw new Error('invalid_arguments');
+      if (!['baseline','msa','gulf'].includes(options.polishDialect) || !['where','want','price','now','what','price-cost','saudi','egyptian'].includes(options.polishSample)) throw new Error('invalid_arguments');
       const reverse = ['saudi','egyptian'].includes(options.polishSample);
       if (reverse ? options.source !== 'ar' || options.target !== 'en' || options.polishDialect !== 'baseline' : options.source !== 'en' || options.target !== 'ar') throw new Error('invalid_arguments');
     } else if (!['2000','1600','1500','1000','700','400','0','manual'].includes(options.polishTail) || (!options.polishSeries && !['short','five'].includes(options.polishSample)) || options.source !== 'en' || options.target !== 'ar') throw new Error('invalid_arguments');
@@ -40,7 +40,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   let options;
   try { options = parseArguments(process.argv.slice(2)); }
   catch {
-    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar] [--experiment name] [--save-speech] [--polish-dialect baseline|msa|gulf --polish-sample where|want|price|now|what|saudi|egyptian] [--polish-tail 2000|1600|1500|1000|700|400|0|manual (--polish-sample short|five | --polish-series)]');
+    console.error('Usage: npm run live:check -- [--fixture] [--report path] [--diagnostic label --source en --target ar] [--experiment name] [--save-speech] [--polish-dialect baseline|msa|gulf --polish-sample where|want|price|now|what|price-cost|saudi|egyptian] [--polish-tail 2000|1600|1500|1000|700|400|0|manual (--polish-sample short|five | --polish-series)]');
     process.exitCode = 1;
   }
   if (options) {

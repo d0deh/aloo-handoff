@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GeminiProvider } from '../src/providers/gemini';
+import { GEMINI_ARABIC_GULF_INSTRUCTION } from '../src/providers/gemini-instruction';
 import { decodeBase64, decodePcm16, encodeBase64, encodePcm16, PcmResampler } from '../src/providers/pcm';
 import type { SessionCredential, SocketTransport } from '../src/providers/types';
 import liveTail from './fixtures/gemini-live-tail.json';
@@ -78,10 +79,10 @@ describe('Gemini protocol', () => {
     expect(socket.url).toBe('');
   });
 
-  it('requests Modern Standard Arabic only when the socket target is Arabic', async () => {
+  it('requests Saudi Arabic only when the socket target is Arabic', async () => {
     const {socket,provider} = await connect('ar');
     expect(socket.sent[0]).toMatchObject({setup:{
-      systemInstruction:{parts:[{text:expect.stringContaining('Modern Standard Arabic')}]},
+      systemInstruction:{parts:[{text:GEMINI_ARABIC_GULF_INSTRUCTION}]},
       generationConfig:{translationConfig:{targetLanguageCode:'ar',echoTargetLanguage:false}},
     }});
     provider.stop();

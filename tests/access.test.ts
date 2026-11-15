@@ -65,7 +65,7 @@ describe('tester gate', () => {
     expect(validAccess(signAccess('pass', now + 100000), 'pass', now)).toBe(false);
     expect(equalSecret('short', 'different-length')).toBe(false);
   });
-  it('requires an Alo cookie and signature instead of accepting a pre-rename tester session', () => {
+  it('requires an Aloo cookie and signature instead of accepting a pre-rename tester session', () => {
     const passcode = 'fixture-pass'; const now = Date.now();
     vi.stubEnv('TESTER_PASSCODE', passcode);
     const expires = String(Math.floor(now / 1000) + ACCESS_SECONDS);

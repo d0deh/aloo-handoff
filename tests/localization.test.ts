@@ -15,7 +15,7 @@ it('provides panel controls, statuses and processing notices for all ten languag
     }
     if(language.code!=='en') expect(copy.hold).not.toBe(panelCopy.en.hold);
   }
-  expect(panelCopy.zh.hold).toBe('按住说话');expect(panelCopy.ar.hold).toContain('اضغط');
+  expect(panelCopy.zh.hold).toBe('点一下说话');expect(panelCopy.ar.hold).toContain('اضغط');
 });
 it('distinguishes microphone, expiry, length and missing-output failures in both UI locales', () => {
   const codes=['mic_unavailable','session_expired','long_utterance','output_too_long','no_translation'];

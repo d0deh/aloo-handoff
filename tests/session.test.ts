@@ -2,6 +2,7 @@ import {afterEach,describe,it,expect,vi} from 'vitest';
 import {NextRequest} from 'next/server';
 import {parsePair,mintCredentials} from '../src/server/session';
 import {POST} from '../src/app/api/session/route';
+import {GEMINI_ARABIC_GULF_INSTRUCTION} from '../src/providers/gemini-instruction';
 
 afterEach(()=>{
   vi.unstubAllEnvs();
@@ -73,7 +74,7 @@ describe('session boundary',()=>{
       const setup=payload.bidiGenerateContentSetup;
       expect(setup.model).toBe('models/gemini-3.5-live-translate-preview');
       expect(setup.generationConfig.translationConfig).toEqual({targetLanguageCode:['en','ar'][index],echoTargetLanguage:false});
-      if (index === 1) expect(setup.systemInstruction).toEqual({parts:[{text:expect.stringContaining('Modern Standard Arabic')}]});
+      if (index === 1) expect(setup.systemInstruction).toEqual({parts:[{text:GEMINI_ARABIC_GULF_INSTRUCTION}]});
       else expect(setup.systemInstruction).toBeUndefined();
       expect(setup.outputAudioTranscription).toEqual({});
       expect(setup.sessionResumption).toEqual({});

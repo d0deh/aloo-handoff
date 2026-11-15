@@ -1,6 +1,6 @@
-# Alo
+# Aloo / ألوو
 
-Next.js App Router and TypeScript. Home and Conversation are Arabic-first with an English switch. /debug reads browser-local measurements and controls provider selection. /privacy and /terms are bilingual.
+Next.js App Router and TypeScript. Home and Conversation are Arabic-first with an English switch. /debug reads browser-local measurements and controls provider and Tap/Auto selection. /privacy and /terms are bilingual.
 
 ## Commands
 
@@ -18,11 +18,12 @@ Next.js App Router and TypeScript. Home and Conversation are Arabic-first with a
 - Cache only the explicit offline asset allowlist. Keep private UI and Debug noindex, and provider connections restricted to the exact CSP endpoints.
 - Keep language name and direction per participant, including in the rotated half. Use [alo-rtl-audit](.agents/skills/alo-rtl-audit/SKILL.md) when touching layout, locale or panel copy.
 - Upright is the default conversation layout; face-to-face is a separate device preference. View changes preserve the controller and held pointer. Exchange history stays in active conversation memory, survives explicit recovery, and clears on End; never put it in metrics, storage or logs.
-- Follow [DESIGN.md](DESIGN.md), [alo-design-review](.agents/skills/alo-design-review/SKILL.md) and project-local [Impeccable](.agents/skills/impeccable/SKILL.md). Design uses a dark/light token system, Noto Sans/Arabic and the two-light identity. Telemetry is off. [Setup](docs/impeccable-setup.md)
+- Follow [DESIGN.md](DESIGN.md), [alo-design-review](.agents/skills/alo-design-review/SKILL.md) and project-local [Impeccable](.agents/skills/impeccable/SKILL.md). Design uses a dark/light token system, IBM Plex Sans/Arabic, solid voice fills and the two-half-disc identity. Telemetry is off. [Setup](docs/impeccable-setup.md)
 
 ## Audio invariants
 
 - Gate capture before playback/replay. Flush the first pending packet before classifying a short Hold as silent; measure the 250ms tail from release and guard asynchronous flushes by turn identity. Preserve the Hold release and partial flush, Gemini silence tail, quiet and no-output guards, interruption cleanup, empty-Auto pause and independent interaction timeout.
+- A tap under 350ms latches until a second tap, 1.6s of quiet after detected speech, 7s without speech, or 30s. The latch uses the same speech decision as capture and ends through Hold release; longer presses release on lift.
 - A deliberate Hold press may interrupt playback. Stop and clear output before capture; retire used connections so old callbacks cannot own the next turn. Buffer captured input during singleton setup and charge each actual credential. Auto retains its separate late-output guard.
 - Pause and End release capture and sockets. Resume and Reconnect require a user action. Unlock and acquire synchronously on that tap before minting. Offline recovery keeps the paused conversation, and End returns focus.
 - Validate with [acceptance](docs/acceptance.md) and [run reports](docs/run-report.md). Keep browser fixtures, live provider results and real-phone evidence distinct.

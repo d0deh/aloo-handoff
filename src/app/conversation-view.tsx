@@ -2,7 +2,7 @@
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent,type RefObject} from 'react';
 import type { ConversationController } from '@/core/conversation';
 import type { Settings, ConversationLayout } from '@/core/settings';
-import type { Side } from '@/providers/types';
+import type { Language, Side } from '@/providers/types';
 import { languages } from '@/providers/languages';
 import { panelCopy, firstTurnPrompt } from '@/core/panel-copy';
 import { participantRecovery, recoveryActions, retryIn, type RecoveryAction } from '@/core/conversation-copy';
@@ -10,7 +10,11 @@ import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
-type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';layout:ConversationLayout;onLayoutChange:(layout:ConversationLayout)=>void;readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+// Tap-to-talk: a press shorter than TAP_MS stays open until the speaker goes quiet.
+const TAP_MS=350,SILENCE_MS=1600,NO_SPEECH_MS=7000,LATCH_MAX_MS=30000;
+type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';layout:ConversationLayout;onLayoutChange:(layout:ConversationLayout)=>void;readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'voiceAge'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+const textLanguage=(code:Language)=>languages.find(language=>language.code===code)!;
+const textAttributes=(code:Language)=>({lang:code,dir:textLanguage(code).rtl?'rtl':'ltr'});
 const isWaiting=(snapshot:Snapshot)=>snapshot.phase==='translating'&&(snapshot.activeSide!==null||!snapshot.captions.a.translation&&!snapshot.captions.b.translation);
 function measureCaptionOverflow(scroll:HTMLElement){
   if(scroll.classList.contains('listener-text-box'))return;
@@ -69,13 +73,11 @@ function RetryCountdown({deadline,language}:{deadline:number;language:typeof lan
 function TalkSignal({meter,side,captureOff=false}:{meter:RefObject<HTMLSpanElement|null>;side:Side;captureOff?:boolean}) {
   return <span className="talk-signal" aria-hidden="true"><Icon name={captureOff?'mic-off':'mic'}/><span ref={meter} className="voice-meter" data-side={side}><i/><i/><i/><i/></span></span>;
 }
-function ExchangeText({side,source,translation,settings,current=false}:{side:Side;source:string;translation:string;settings:Settings;current?:boolean}) {
+function ExchangeText({side,source,translation,sourceLanguage,translationLanguage,settings,current=false}:Snapshot['captions'][Side]&{side:Side;settings:Settings;current?:boolean}) {
   const listener=side==='a'?'b':'a';
-  const from=languages.find(value=>value.code===settings[side])!;
-  const to=languages.find(value=>value.code===settings[listener])!;
   return <article className={`exchange${current?' current-exchange':''}`} data-source-side={side}>
-    {source&&<p className="caption-source" data-person={side} lang={from.code} dir={from.rtl?'rtl':'ltr'} data-testid={current?`source-${side}`:undefined}>{source}</p>}
-    {translation&&<p className="caption-main" data-person={listener} lang={to.code} dir={to.rtl?'rtl':'ltr'} data-testid={current?`translation-${listener}`:undefined}>{translation}</p>}
+    {source&&<p className="caption-source" data-person={side} {...textAttributes(sourceLanguage??settings[side])} data-testid={current?`source-${side}`:undefined}>{source}</p>}
+    {translation&&<p className="caption-main" data-person={listener} {...textAttributes(translationLanguage??settings[listener])} data-testid={current?`translation-${listener}`:undefined}>{translation}</p>}
   </article>;
 }
 function ListenerTranslation({text,language,onDismiss}:{text:string;language:typeof languages[number];onDismiss:()=>void}) {
@@ -114,12 +116,15 @@ function ListenerTranslation({text,language,onDismiss}:{text:string;language:typ
       // Keep focused keyboard paging and clipping in one paint. The browser's
       // smooth PageDown can otherwise keep scrolling after a new position is set.
       event.preventDefault();event.stopPropagation();reading.scrollTop+=change;clipCaptions(reading);
-    }}><p className="caption-main" ref={words} data-testid="listener-translation">{text}</p></div>
+    }}><p className="caption-main" ref={words} {...textAttributes(language.code)} data-testid="listener-translation">{text}</p></div>
   </div>;
 }
 function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: Pick<Props,'snapshot'|'settings'|'controller'|'layout'> & {side:Side;meter:RefObject<HTMLSpanElement|null>;onPress:()=>void}) {
   const heldPointer=useRef<number|null>(null),heldKey=useRef<string|null>(null);
   const heldBounds=useRef<DOMRect|null>(null);
+  // A short tap latches the turn open; it ends on silence, a second tap or the cap.
+  const pressedAt=useRef(0),latchedRef=useRef(false);
+  const [latchStarted,setLatchStarted]=useState<number|null>(null);
   const language=languages.find(value=>value.code===settings[side])!;
   const copy=panelCopy[language.code];
   const other=side==='a'?'b':'a';
@@ -144,8 +149,17 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
     // Capture can disappear before the ending event, including on mobile Safari.
     if(pointerId!==null)try{if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);}catch{/* Capture may already be released. */}
   };
+  const quick=()=>performance.now()-pressedAt.current<TAP_MS;
+  const keepOpen=(button:HTMLButtonElement)=>{
+    const pointerId=heldPointer.current;
+    heldPointer.current=null;heldKey.current=null;heldBounds.current=null;
+    latchedRef.current=true;setLatchStarted(pressedAt.current);
+    if(pointerId!==null)try{if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);}catch{/* Capture may already be released. */}
+  };
+  const closeLatch=()=>{latchedRef.current=false;setLatchStarted(null);controller.release(side);};
   const endPointer=(event:PointerEvent<HTMLButtonElement>)=>{
-    if(heldPointer.current===event.pointerId)endHold(event.currentTarget);
+    if(heldPointer.current!==event.pointerId)return;
+    if(event.type==='pointerup'&&quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);
   };
   const movePointer=(event:PointerEvent<HTMLButtonElement>)=>{
     if(heldPointer.current!==event.pointerId)return;
@@ -154,24 +168,38 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   };
   // Clear the previous gesture during commit, before another press can arrive.
   // A deferred ready-state effect could otherwise erase that new press's owner.
-  useLayoutEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;heldBounds.current=null;}},[listening]);
+  useLayoutEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;heldBounds.current=null;latchedRef.current=false;}},[listening]);
+  const turnOpen=snapshot.phase==='listening'&&snapshot.activeSide===side;
+  const {turnId}=snapshot,{voiceAge,release}=controller;
+  useEffect(()=>{
+    if(latchStarted===null||!turnOpen)return;
+    const timer=setInterval(()=>{
+      const age=voiceAge(side,turnId);
+      if(!latchedRef.current||age===undefined)return;
+      const elapsed=performance.now()-latchStarted;
+      if(elapsed>=LATCH_MAX_MS||(age===null?elapsed>=NO_SPEECH_MS:age>=SILENCE_MS)){
+        latchedRef.current=false;setLatchStarted(null);release(side,age===null);
+      }
+    },100);
+    return()=>clearInterval(timer);
+  },[latchStarted,turnOpen,turnId,side,voiceAge,release]);
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} data-waiting={waiting} data-translated={!!(snapshot.captions.a.translation||snapshot.captions.b.translation)} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
     <span className="voice-field" aria-hidden="true"/>
     <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role={singleAuto?undefined:'status'} aria-hidden={singleAuto||undefined} aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
     {layout==='face-to-face'&&<div className="captions caption-scroll" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
-      {incoming&&<p className="caption-main" lang={language.code} data-testid={`translation-${side}`}>{incoming}</p>}
-      {own&&<p className="caption-source" lang={language.code} data-testid={`source-${side}`}>{own}</p>}
+      {incoming&&<p className="caption-main" {...textAttributes(snapshot.captions[other].translationLanguage??language.code)} data-testid={`translation-${side}`}>{incoming}</p>}
+      {own&&<p className="caption-source" {...textAttributes(snapshot.captions[side].sourceLanguage??language.code)} data-testid={`source-${side}`}>{own}</p>}
       {!own&&!incoming&&snapshot.phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="first-turn">
         <p className="first-turn-prompt">{snapshot.mode==='hold'?copy.hold:firstTurnPrompt[language.code]}</p>
         <p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>
       </div>}
     </div>}
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={layout==='upright'?`${language.native} — ${label}`:label}
-      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
+      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
       onPointerMove={movePointer}
       onPointerLeave={movePointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
-      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;onPress();holdHaptic(!blocked);if(!blocked){heldKey.current=event.key;controller.hold(side);}}}}
-      onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();endHold(event.currentTarget);}}} onBlur={event=>{if(heldKey.current!==null||!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('.layout-switch')))endHold(event.currentTarget);}}>
+      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();onPress();holdHaptic(!blocked);if(!blocked){heldKey.current=event.key;controller.hold(side);}}}}
+      onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();if(quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);}}} onBlur={event=>{if(heldKey.current!==null||!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('.layout-switch')))endHold(event.currentTarget);}}>
       <TalkSignal meter={meter} side={side}/><span>{layout==='upright'?language.native:label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'} role={singleAuto?'status':undefined} aria-live={singleAuto?'polite':undefined} aria-atomic={singleAuto||undefined} lang={detected?.code??language.code} dir={(detected??language).rtl?'rtl':'ltr'}><TalkSignal meter={meter} side={side} captureOff={stoppedAuto}/><span>{stoppedAuto?panelCopy[(detected??language).code].paused:detected?.native??status}</span></div>}
   </section>;
@@ -190,7 +218,9 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const previousTurn=useRef(-1);
   const nearBottom=useRef(true);
   const from=snapshot.activeSide??(['a','b'] as const).find(side=>snapshot.captions[side].source||snapshot.captions[side].translation)??'a';
-  const translation=snapshot.captions[from].translation;
+  const currentCaption=snapshot.captions[from];
+  const {translation}=currentCaption;
+  const listeningLanguage=activeSide?settings[activeSide]:locale;
   useEffect(()=>{
     if(phase!=='speaking'||!translation)return;
     // A playback event opens this reading surface; subsequent provider text can
@@ -327,7 +357,8 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     <span className="voice-transfer" aria-hidden="true"/>
     {layout==='upright'&&<div ref={thread} className="conversation-thread caption-scroll" tabIndex={0} role="log" inert={showListener} aria-hidden={showListener||undefined} aria-label={ar?'المحادثة':'Conversation'} onScroll={event=>{const node=event.currentTarget;nearBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<48;}}>
       <div className="exchange-history">{snapshot.history.map(exchange=><ExchangeText key={exchange.id} {...exchange} settings={settings}/>)}</div>
-      <ExchangeText current side={from} {...snapshot.captions[from]} settings={settings}/>
+      <ExchangeText current side={from} {...currentCaption} settings={settings}/>
+      {phase==='listening'&&!currentCaption.source&&<p className="caption-source" data-testid="listening-copy" {...textAttributes(listeningLanguage)}>{panelCopy[listeningLanguage].listening}</p>}
       {!snapshot.history.length&&!snapshot.captions.a.source&&!snapshot.captions.b.source&&!translation&&phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="conversation-empty">{(['a','b'] as const).map(side=>{
         const language=languages.find(value=>value.code===settings[side])!,copy=panelCopy[language.code],notice=copy.notice.split('{provider}');
         return <div className="first-turn" key={side} data-person={side} lang={language.code} dir={language.rtl?'rtl':'ltr'}><p className="first-turn-prompt">{snapshot.mode==='hold'?copy.hold:firstTurnPrompt[language.code]}</p><p className="processing-notice">{notice[0]}<bdi dir="ltr">{settings.provider==='openai'?'OpenAI':'Google Gemini'}</bdi>{notice[1]}</p></div>;
@@ -346,7 +377,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     </div>
     <Speaker key="a" side="a" snapshot={snapshot} settings={settings} controller={controller} meter={meterA} layout={layout} onPress={dismiss}/>
     {snapshot.mode==='auto'&&!issue&&<button className="manual-fallback" onClick={onManual}>{labels.manual}</button>}
-    {showListener&&presented&&<div className="listener-overlay" data-person={presented.side}><ListenerTranslation text={presented.text} language={languages.find(value=>value.code===settings[presented.side])!} onDismiss={dismiss}/></div>}
+    {showListener&&presented&&<div className="listener-overlay" data-person={presented.side}><ListenerTranslation text={presented.text} language={textLanguage(currentCaption.translationLanguage??settings[presented.side])} onDismiss={dismiss}/></div>}
     {messageCode&&<section className="recovery-sheet" data-notice-only={noticeOnly} aria-label={ar?'حالة المحادثة':'Conversation status'}>
       <div className="session-message" role="status">{(['b','a'] as const).map(side=>{
         const language=languages.find(value=>value.code===settings[side])!;

@@ -1,8 +1,8 @@
 import { languages, outputLanguages, supportsPair } from '../providers/languages';
 import type { Language, Mode, ProviderId } from '../providers/types';
 
-export const APP_NAME_AR = 'ألو';
-export const APP_NAME_EN = 'Alo';
+export const APP_NAME_AR = 'ألوو';
+export const APP_NAME_EN = 'Aloo';
 export const APP_TITLE = `${APP_NAME_AR} · ${APP_NAME_EN}`;
 export type Settings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
 export const DEFAULT_SETTINGS: Settings = { provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' };

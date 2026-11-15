@@ -1,4 +1,5 @@
 import { expect } from './browser-fixtures';
+import { chooseAuto } from './conversation-fixture';
 import type { MatrixHarness } from './redesign-matrix.spec';
 
 // Supplement the full shell/Hold matrix with Auto's distinct listening and
@@ -8,9 +9,7 @@ export async function runAutoMatrix({ page, fixture, options, capture }: MatrixH
   const conversation = page.locator('.conversation');
   const shot = (state: string) => capture(`auto-${state}`, { fullPage: false });
   const phase = (value: string) => expect(conversation).toHaveAttribute('data-phase', value);
-  await page.goto('/');
-  await expect(page.locator('.home-start')).toBeEnabled();
-  await page.getByRole('button', { name: ar ? 'تلقائي' : 'Auto', exact: true }).click();
+  await chooseAuto(page, ar);
   await page.locator('.home-start').click();
   await page.getByRole('button', { name: ar ? 'أوافق وأبدأ' : 'Agree and start', exact: true }).click();
   await phase('ready');

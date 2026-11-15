@@ -19,7 +19,7 @@ type MotionProbe = {
   rafIntervals: number[];
   suppressedRaf: number;
   transitions: number;
-  feedback: { pointer: string; fillChanged: boolean; scale: number; firstRafMs: number }[];
+  feedback: { pointer: string; ringVisible: boolean; firstRafMs: number }[];
   pointerTargets: string[];
 };
 declare global { interface Window { __aloMotionProbe: MotionProbe } }
@@ -46,11 +46,10 @@ async function instrument(page: Page, suppressMeter = false) {
       if (event instanceof PointerEvent) {
         const button = event.target.closest('button')!;
         const at = performance.now();
-        // Resolve the active style in this event, then sample the first RAF.
-        const beforeFill=getComputedStyle(button).backgroundColor;
+        // The solid fill does not change; capture adds an outline on the first frame.
         requestAnimationFrame(() => {
-          const transform = getComputedStyle(button).transform;
-          probe.feedback.push({ pointer: event.pointerType, fillChanged:getComputedStyle(button).backgroundColor!==beforeFill, scale: transform === 'none' ? 1 : new DOMMatrixReadOnly(transform).a, firstRafMs: performance.now() - at });
+          const style=getComputedStyle(button);
+          probe.feedback.push({ pointer: event.pointerType, ringVisible:style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=3, firstRafMs: performance.now() - at });
         });
       }
     };
@@ -255,6 +254,7 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   await page.mouse.move(mouse.x, mouse.y);
   await page.mouse.down();
   await expect.poll(() => page.evaluate(() => ({ feedback: window.__aloMotionProbe.feedback.length, targets: window.__aloMotionProbe.pointerTargets }))).toMatchObject({ feedback: 1 });
+  await page.waitForTimeout(360);
   await page.mouse.up();
   await ready(page);
   const cdp = await context.newCDPSession(page);
@@ -262,11 +262,12 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   const touch = await point();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...touch, id: 1 }] });
   await expect.poll(() => page.evaluate(() => window.__aloMotionProbe.feedback.length)).toBe(2);
+  await page.waitForTimeout(360);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await ready(page);
   const probe = await page.evaluate(() => window.__aloMotionProbe);
   expect(probe.feedback.map(feedback => feedback.pointer)).toEqual(['mouse', 'touch']);
-  for (const feedback of probe.feedback) expect(feedback.fillChanged || feedback.scale < 1).toBe(true);
+  for (const feedback of probe.feedback) expect(feedback.ringVisible).toBe(true);
   expect(probe.presses).toHaveLength(2);
   expect(probe.presses.every(press => press.sameEvent)).toBe(true);
   probe.presses.forEach((press, index) => expect(press.workletMs).toBeLessThanOrEqual(probe.feedback[index].firstRafMs));

@@ -29,8 +29,10 @@ test('two participants retain distinct surfaces, caption hierarchy, microphone l
   let locked=true;
   await page.route('**/api/access',route=>{if(route.request().method()==='POST')locked=false;return route.fulfill({json:{access:!locked,providers:{openai:true,gemini:true}}});});
   await page.goto('/');const start=page.getByRole('button',{name:'ابدأ المحادثة',exact:true});await expect(start).toBeEnabled();
-  const surfaces=await page.locator('.language-tile').evaluateAll(elements=>elements.map(element=>getComputedStyle(element,'::before').backgroundImage));
-  expect(new Set(surfaces).size).toBe(2);expect(surfaces).not.toContain('none');
+  const surfaces=await page.locator('.language-tile').evaluateAll(elements=>elements.map(element=>{
+    const style=getComputedStyle(element);return {fill:style.backgroundColor,image:style.backgroundImage};
+  }));
+  expect(new Set(surfaces.map(surface=>surface.fill)).size).toBe(2);expect(surfaces.every(surface=>surface.image==='none')).toBe(true);
   expect((await start.boundingBox())!.y+(await start.boundingBox())!.height).toBeLessThanOrEqual(812);
   await shot(page,'home-ar','Arabic Home with two structural participant surfaces and custom identity');
   await start.click();await expect(page.locator('input[type=password]')).toBeVisible();await shot(page,'passcode-ar','Empty tester access field; no passcode shown');

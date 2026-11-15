@@ -18,7 +18,8 @@ export interface ConversationAudio {
   close(): void;
 }
 export type ConversationSettings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
-export type Exchange = {id:number;side:Side;source:string;translation:string};
+type Captions = {source:string;translation:string;sourceLanguage?:Language;translationLanguage?:Language};
+export type Exchange = Captions & {id:number;side:Side};
 export type ConversationState = {
   turnId: number;
   history: Exchange[];
@@ -32,7 +33,7 @@ export type ConversationState = {
   fallback: string | null;
   error: string | null;
   retryAt?: number;
-  captions: Record<Side, { source: string; translation: string }>;
+  captions: Record<Side, Captions>;
 };
 type Options = {
   settings: ConversationSettings;
@@ -66,6 +67,8 @@ type Turn = {
   pending: Record<Side, AudioFrame[]>;
   source: Record<Side, string>;
   translated: Record<Side, string>;
+  sourceLanguage: Partial<Record<Side, Language>>;
+  translationLanguage: Partial<Record<Side, Language>>;
   replay: AudioFrame[];
   playing: boolean;
   lastDrainAt: number | null;
@@ -76,7 +79,7 @@ type Turn = {
 };
 const sides: Side[] = ['a', 'b'];
 const opposite = (side: Side): Side => side === 'a' ? 'b' : 'a';
-const emptyCaptions = () => ({a: {source:'',translation:''}, b:{source:'',translation:''}});
+const emptyCaptions = (): Record<Side, Captions> => ({a: {source:'',translation:''}, b:{source:'',translation:''}});
 const OPENAI_QUIET_MS = 2500;
 // Continuous translation does not always emit completion flags. Keep a bounded
 // quiet fallback; any new caption/audio restarts it, including quiet nonzero PCM.
@@ -233,7 +236,13 @@ export class ConversationController {
     this.beginTurn(side);
     this.capture(true);
   }
-  release(side: Side) {
+  /** Reuse capture's speech decision for the UI's tap timer. */
+  voiceAge(side: Side, turnId: number): number | null | undefined {
+    const turn = this.turn;
+    if (!turn || turn.id !== turnId || turn.side !== side || turn.end !== null || turn.releaseRequested) return undefined;
+    return turn.hasVoice ? this.now() - turn.lastVoice : null;
+  }
+  release(side: Side, notifyIfSilent = false) {
     if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null || this.turn.releaseRequested) return;
     const turn = this.turn, releasedAt = this.now();
     turn.releaseRequested = true;
@@ -243,7 +252,11 @@ export class ConversationController {
         // that input before deciding silence; keep its capture generation alive.
         if (!turn.hasVoice && this.options.audio.flushCapture) await this.options.audio.flushCapture();
         if (this.turn !== turn || turn.end !== null) return;
-        if (!turn.hasVoice) { this.capture(false); this.complete('cancelled'); return; }
+        if (!turn.hasVoice) {
+          this.capture(false); this.complete('cancelled');
+          if (notifyIfSilent) this.update({error:'no_translation'});
+          return;
+        }
         this.releaseTimer = setTimeout(async () => {
           try {
             await this.options.audio.flushCapture?.();
@@ -262,7 +275,7 @@ export class ConversationController {
     const history=previousSide&&this.state.turnId&&!this.state.history.some(value=>value.id===this.state.turnId)
       ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
       : this.state.history;
-    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, releaseRequested:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
+    this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, releaseRequested:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, sourceLanguage:{}, translationLanguage:{}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
     this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
@@ -389,6 +402,7 @@ export class ConversationController {
     if (!turn?.hasVoice || !event.text) return;
     turn.firstSource[side] ??= this.now();
     turn.source[side] += event.text;
+    turn.sourceLanguage[side] ??= normalizeLanguage(event.language);
     if (turn.mode === 'auto') {
       const detected = event.language ? normalizeLanguage(event.language) : this.options.settings.provider === 'openai' ? inferDistinctLanguage(turn.source[side], this.options.settings.a, this.options.settings.b) : undefined;
       if (event.language && !detected) { this.rejectAmbiguous(); return; }
@@ -412,6 +426,7 @@ export class ConversationController {
     turn.firstTranslation[side] ??= this.now();
     turn.finished[side] = false;
     turn.translated[side] += event.text;
+    turn.translationLanguage[side] ??= normalizeLanguage(event.language);
     if (turn.side !== side) return;
     turn.lastEvent = this.now();
     this.showCaptions();
@@ -421,7 +436,11 @@ export class ConversationController {
     const turn = this.turn;
     if (!turn?.side) return;
     const captions = emptyCaptions();
-    captions[turn.side] = {source:turn.source[turn.side],translation:turn.translated[turn.side]};
+    const {side}=turn,{a,b}=this.options.settings;
+    const source=turn.source[side],translation=turn.translated[side];
+    const sourceLanguage=turn.sourceLanguage[side]??inferDistinctLanguage(source,a,b);
+    const translationLanguage=turn.translationLanguage[side]??inferDistinctLanguage(translation,a,b);
+    captions[side] = {source,translation,...(sourceLanguage?{sourceLanguage}:{}),...(translationLanguage?{translationLanguage}:{})};
     this.update({captions});
   }
   private translatedAudio(side: Side, frame: AudioFrame) {

@@ -4,7 +4,7 @@ import type {Browser,Route} from '@playwright/test';
 import {AUTHORIZED_ORIGIN,parseArguments,publicRequestAllowed,publicRoute,runBrowserCheck} from '../scripts/deployed-browser-check.mjs';
 
 const options={url:'https://alo-test.d0deh7.workers.dev',phase:'before-design'};
-const manifest={url:options.url+'/manifest.webmanifest',data:JSON.stringify({id:'/',start_url:'/',scope:'/',display:'standalone',name:'ألو',short_name:'Alo',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]}),errors:[]};
+const manifest={url:options.url+'/manifest.webmanifest',data:JSON.stringify({id:'/',start_url:'/',scope:'/',display:'standalone',name:'ألوو',short_name:'Aloo',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]}),errors:[]};
 function fixture(overrides:{manifest?:unknown;installability?:unknown;unsafeScreenshot?:boolean;failure?:boolean;cleanupFailure?:boolean;workerResponse?:boolean}={}){
   const calls:string[]=[];
   const page={setDefaultTimeout:vi.fn(),goto:vi.fn(async()=>{calls.push('goto');if(overrides.failure)throw Error('fixture-secret transcript');return {status:()=>200,fromServiceWorker:()=>overrides.workerResponse!==false};}),reload:vi.fn(async()=>{calls.push('reload');}),waitForFunction:vi.fn(async()=>{}),locator:vi.fn(()=>({waitFor:vi.fn(async()=>{})})),screenshot:vi.fn(async()=>{}),evaluate:vi.fn(async(fn:()=>unknown)=>{
@@ -73,7 +73,7 @@ describe('credential-free deployed Chromium check',()=>{
     expect(report.offlineFromServiceWorker).toBe(true);expect(report.offlineRequestsSent).toBe(0);
     expect(f.calls).toEqual(['goto','reload','offline','goto']);expect(f.context.setOffline).toHaveBeenCalledWith(true);
     expect(f.page.screenshot).toHaveBeenCalledTimes(2);expect(f.browser.close).toHaveBeenCalledOnce();expect(f.context.close).toHaveBeenCalledOnce();
-    expect(report.limitations).toContain('Desktop Chromium');expect(JSON.stringify(report)).not.toContain('ألو');
+    expect(report.limitations).toContain('Desktop Chromium');expect(JSON.stringify(report)).not.toContain('ألوو');
   });
   it('does not accept a matching offline page unless the native response came from its worker',async()=>{
     const report=await runBrowserCheck(options,fixture({workerResponse:false}).launch);

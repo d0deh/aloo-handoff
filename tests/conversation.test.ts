@@ -193,7 +193,7 @@ describe('half-duplex hold conversation',()=>{
     controller.hold('a');audio.frameHandler(frame());sessions.a[0].source({text:'first source'});sessions.a[0].text({text:'first translation'});sessions.a[0].audio(frame());controller.release('a');await settle(audio);
     const first=controller.getSnapshot().turnId;expect(first).toBe(1);expect(controller.getSnapshot().history).toEqual([]);
     controller.hold('b');audio.frameHandler(frame());
-    expect(controller.getSnapshot().history).toEqual([{id:first,side:'a',source:'first source',translation:'first translation'}]);
+    expect(controller.getSnapshot().history).toEqual([{id:first,side:'a',source:'first source',translation:'first translation',sourceLanguage:'en',translationLanguage:'en'}]);
     sessions.b[0].source({text:'second source'});sessions.b[0].text({text:'second translation'});controller.pause();await controller.resume();
     expect(controller.getSnapshot().history).toHaveLength(1);
     controller.hold('a');audio.frameHandler(frame());expect(controller.getSnapshot().history.map(value=>value.id)).toEqual([1,2]);
@@ -347,7 +347,7 @@ describe('half-duplex hold conversation',()=>{
     expect(audio.playCalls).toHaveLength(1);expect(audio.playCalls[0].captureAtPlay).toBe(false);
     expect(controller.getSnapshot().speakingSide).toBe('b');audio.frameHandler(frame(.3));
     expect(sessions.a[0].sendAudio).toHaveBeenCalledTimes(1);
-    expect(controller.getSnapshot().captions.a).toEqual({source:'السلام عليكم',translation:'Peace be upon you'});
+    expect(controller.getSnapshot().captions.a).toEqual({source:'السلام عليكم',translation:'Peace be upon you',sourceLanguage:'ar',translationLanguage:'en'});
     expect(controller.getSnapshot().captions.b).toEqual({source:'',translation:''});await settle(audio);
     expect(metrics[0]).toMatchObject({firstTranslatedCaptionMs:120,endToAudioMs:550,audioSecondsSent:.1,sourceLanguage:'ar',targetLanguage:'en',outcome:'completed'});controller.end();
   });
@@ -359,7 +359,7 @@ describe('half-duplex hold conversation',()=>{
     await settle(audio);controller.setMuted(false);controller.hold('b');
     expect(controller.getSnapshot().captions).toEqual({a:{source:'',translation:''},b:{source:'',translation:''}});
     audio.frameHandler(frame());sessions.b[0].source({text:'Hello'});sessions.b[0].text({text:'مرحبا'});
-    expect(controller.getSnapshot().captions.b).toEqual({source:'Hello',translation:'مرحبا'});controller.end();
+    expect(controller.getSnapshot().captions.b).toEqual({source:'Hello',translation:'مرحبا',sourceLanguage:'en',translationLanguage:'ar'});controller.end();
   });
   it('pause discards queued output and resume gets fresh sessions, ignoring old callbacks',async()=>{
     const {controller,audio,sessions,getCredentials,metrics}=make();await controller.start();controller.hold('a');audio.frameHandler(frame());sessions.a[0].audio(frame());

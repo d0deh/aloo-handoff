@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {acquireTaskLease,initializeTaskBudget,readTaskBudget,correctTaskBudgetLimit,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
+import {acquireTaskLease,initializeTaskBudget,readTaskBudget,extendUncleBudget,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
 vi.mock('node:fs',async importOriginal=>{
  const actual=await importOriginal<typeof import('node:fs')>();
  return {...actual,renameSync:vi.fn(actual.renameSync)};
@@ -47,11 +47,11 @@ it('persists reservations before calls, counts failures and abandons without ref
 });
 it('enforces the explicit task limit across repeated command leases',()=>{
  const path=ledger();initializeTaskBudget(path);
- for(let command=0;command<LIVE_TASK_LIMIT/10;command++){
+ for(let command=0;command*10<LIVE_TASK_LIMIT;command++){
   const lease=acquireTaskLease(path);
-  const id=lease.reserve('unit-fixture-only',10);expect(id).toBe(command*10+1);
+  const id=lease.reserve('unit-fixture-only',Math.min(10,LIVE_TASK_LIMIT-command*10));expect(id).toBe(command*10+1);
   lease.finish(id,command%2?'failed':'finished');
-  expect(lease.status().used).toBe((command+1)*10);lease.release();
+  expect(lease.status().used).toBe(Math.min((command+1)*10,LIVE_TASK_LIMIT));lease.release();
  }
  const entries=JSON.parse(readFileSync(path,'utf8')).entries;
  expect(entries.map((entry:{id:number;outcome:string})=>[entry.id,entry.outcome])).toEqual(Array.from({length:LIVE_TASK_LIMIT},(_,index)=>[index+1,Math.floor(index/10)%2?'failed':'finished']));
@@ -119,29 +119,28 @@ it('requires the LAYOUT limit extension and preserves all 110 historical entries
  expect(()=>acquireTaskLease(path)).toThrow('budget_corrupt');
  expect(JSON.parse(readFileSync(path,'utf8'))).toEqual(historical);
  writeFileSync(path,JSON.stringify({...historical,limit:LIVE_TASK_LIMIT}));
- const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:110,limit:LIVE_TASK_LIMIT,remaining:40});
+ const extended=acquireTaskLease(path);expect(extended.status()).toMatchObject({used:110,limit:LIVE_TASK_LIMIT,remaining:LIVE_TASK_LIMIT-110});
  const next=extended.reserve('new-browser',2);expect(next).toBe(111);extended.finish(next);extended.release();
  expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,110)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');
 });
-it('corrects only the mistaken higher cap atomically without altering 124 consumed entries',()=>{
- const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path),id=lease.reserve('retained-history',124);lease.finish(id);lease.release();
- const old=JSON.parse(readFileSync(path,'utf8'));old.limit=170;writeFileSync(path,JSON.stringify(old));
+it('extends UNCLE by only the capacity needed for ten units and preserves all 144 entries',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path),id=lease.reserve('retained-history',144);lease.finish(id);lease.release();
+ const old=JSON.parse(readFileSync(path,'utf8'));old.limit=150;writeFileSync(path,JSON.stringify(old));
  expect(()=>readTaskBudget(path)).toThrow('budget_corrupt');
- expect(correctTaskBudgetLimit(path)).toMatchObject({used:124,limit:150,remaining:26});
- expect(JSON.parse(readFileSync(path,'utf8'))).toEqual({...old,limit:150});
- const corrected=readFileSync(path,'utf8');expect(correctTaskBudgetLimit(path).used).toBe(124);expect(readFileSync(path,'utf8')).toBe(corrected);
- const next=acquireTaskLease(path);expect(next.reserve('next-authorized',2)).toBe(125);next.release();
+ expect(extendUncleBudget(path)).toMatchObject({used:144,limit:154,remaining:10});
+ expect(JSON.parse(readFileSync(path,'utf8'))).toEqual({...old,limit:154});
+ const extended=readFileSync(path,'utf8');expect(extendUncleBudget(path).used).toBe(144);expect(readFileSync(path,'utf8')).toBe(extended);
+ const next=acquireTaskLease(path);expect(next.reserve('next-authorized',2)).toBe(145);next.release();
 });
-it('refuses correction with a live lease, reserved history, unsupported cap or spend above the corrected limit',()=>{
+it('refuses the extension with a live lease, reserved history, unsupported cap or a different baseline',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- expect(()=>correctTaskBudgetLimit(path)).toThrow('budget_lease_busy');
+ expect(()=>extendUncleBudget(path)).toThrow('budget_lease_busy');
  const id=lease.reserve('fixture-history',150);lease.finish(id);lease.release();
- const old=JSON.parse(readFileSync(path,'utf8'));old.limit=170;
+ const old=JSON.parse(readFileSync(path,'utf8'));old.limit=150;
  const unfinished={...old,entries:old.entries.map((entry:Record<string,unknown>,index:number)=>index?entry:{...entry,outcome:'reserved',finishedAt:undefined})};
- const over={...old,used:151,entries:[...old.entries,{...old.entries[149],id:151}]};
- for(const [value,error] of [[unfinished,'budget_incomplete'],[over,'budget_above_corrected_limit'],[{...old,limit:120},'budget_corrupt']] as const){
-   writeFileSync(path,JSON.stringify(value));const before=readFileSync(path,'utf8');expect(()=>correctTaskBudgetLimit(path)).toThrow(error);expect(readFileSync(path,'utf8')).toBe(before);expect(existsSync(path+'.lock')).toBe(false);
+ for(const [value,error] of [[unfinished,'budget_incomplete'],[old,'budget_unexpected_uncle_baseline'],[{...old,limit:170},'budget_corrupt']] as const){
+   writeFileSync(path,JSON.stringify(value));const before=readFileSync(path,'utf8');expect(()=>extendUncleBudget(path)).toThrow(error);expect(readFileSync(path,'utf8')).toBe(before);expect(existsSync(path+'.lock')).toBe(false);
  }
 });
 it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{

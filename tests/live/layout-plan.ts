@@ -1,6 +1,6 @@
 export type LayoutLanguage='en'|'ar';
 export type LayoutSide='a'|'b';
-export type LayoutPlan={name:string;mode:'hold'|'auto';first:LayoutLanguage;turns:number;controlled:boolean;sameDirection:boolean;nearOnset:boolean;interruptAfter:number[];unitLimit:number};
+export type LayoutPlan={name:string;mode:'hold'|'auto';first:LayoutLanguage;turns:number;controlled:boolean;sameDirection:boolean;nearOnset:boolean;interruptAfter:number[];unitLimit:number;tap?:boolean};
 export const nativeLayoutSequence={leadSeconds:25,spacingSeconds:22};
 export function nativeHoldWait(clock:{microphoneAt:number;now:number},turn:number){
  const remaining=clock.microphoneAt+1000*(nativeLayoutSequence.leadSeconds+nativeLayoutSequence.spacingSeconds*turn)-100-clock.now;
@@ -9,6 +9,7 @@ export function nativeHoldWait(clock:{microphoneAt:number;now:number},turn:numbe
 }
 
 export const layoutPlans:LayoutPlan[]=[
+ {name:'uncle-tap',mode:'hold',first:'en',turns:2,controlled:true,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2,tap:true},
  {name:'layout-six-hold',mode:'hold',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:6},
  {name:'layout-six-auto',mode:'auto',first:'en',turns:6,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},
  {name:'layout-cold-ar-hold',mode:'hold',first:'ar',turns:1,controlled:false,sameDirection:false,nearOnset:false,interruptAfter:[],unitLimit:2},

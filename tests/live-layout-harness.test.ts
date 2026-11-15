@@ -44,6 +44,15 @@ it('restricts layout cases to the preview and final interruptions to final evide
  expect(()=>liveBrowserOptions([...base,'--case','en-ar-hold','--evidence','layout-before'],undefined)).toThrow('layout_scope');
  expect(()=>liveBrowserOptions([...base,'--case','layout-ten-interrupt','--evidence','layout-before'],undefined)).toThrow('layout_scope');
 });
+it('allows only the isolated UNCLE preview with one pair for two tap-started turns',()=>{
+ const scope=['--live','--case','uncle-tap','--evidence','uncle-final'];
+ expect(()=>liveBrowserOptions(scope,undefined)).toThrow('uncle_scope');
+ expect(()=>liveBrowserOptions([...scope,'--url','https://alo-test.d0deh7.workers.dev'],undefined)).toThrow('uncle_scope');
+ const served=liveBrowserOptions([...scope,'--url','https://alo-next.d0deh7.workers.dev'],undefined);
+ const plan=layoutPlans.find(item=>item.name===served.only)!;
+ expect(plan).toMatchObject({tap:true,turns:2,unitLimit:2,controlled:true});
+ expect([plannedTurn(plan,0).language,plannedTurn(plan,1).language]).toEqual(['en','ar']);
+});
 it('charges only valid initial pairs or the exact expected singleton side',()=>{
  const origin='https://alo-next.d0deh7.workers.dev',body={provider:'gemini',a:'en',b:'ar',mode:'hold'};
  const cost=(value:unknown,side:string|null=null)=>layoutSessionRequestCost(origin+'/api/session','POST',JSON.stringify(value),origin,'en','ar','hold',side);

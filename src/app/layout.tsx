@@ -6,8 +6,8 @@ import { AppShell } from './app-shell';
 import { theme } from '@/server/theme';
 import localFont from 'next/font/local';
 import {preferencesScript} from './preferences-script';
-const latin=localFont({src:'./fonts/NotoSans-Variable.woff2',weight:'400 600',variable:'--font-latin',display:'swap',adjustFontFallback:false});
-const arabic=localFont({src:'./fonts/NotoSansArabic-Variable.woff2',weight:'400 600',variable:'--font-arabic',display:'swap',adjustFontFallback:false});
+const latin=localFont({src:[{path:'./fonts/IBMPlexSans-400.woff2',weight:'400'},{path:'./fonts/IBMPlexSans-500.woff2',weight:'500'},{path:'./fonts/IBMPlexSans-600.woff2',weight:'600'}],variable:'--font-latin',display:'swap',adjustFontFallback:false});
+const arabic=localFont({src:[{path:'./fonts/IBMPlexSansArabic-400.woff2',weight:'400'},{path:'./fonts/IBMPlexSansArabic-500.woff2',weight:'500'},{path:'./fonts/IBMPlexSansArabic-600.woff2',weight:'600'}],variable:'--font-arabic',display:'swap',adjustFontFallback:false});
 export const metadata: Metadata = {
   ...bilingualMetadata('home'),metadataBase:new URL(siteUrl),openGraph:{title:bilingualMetadata('home').title,description:bilingualMetadata('home').description,type:'website',locale:'ar_SA',alternateLocale:['en_US'],images:[{url:'/opengraph.png',width:1200,height:630,alt:APP_NAME_EN}]},
   applicationName:APP_NAME_EN,appleWebApp:{capable:true,statusBarStyle:'default',title:APP_NAME_AR},

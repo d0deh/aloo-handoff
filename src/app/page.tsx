@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import type { Language, Mode, ProviderId, Side } from '@/providers/types';
+import type { Language, ProviderId, Side } from '@/providers/types';
 import { GeminiProvider } from '@/providers/gemini';
 import { OpenAIProvider } from '@/providers/openai';
 import { createBrowserSocketTransport } from '@/browser/socket-transport';
@@ -60,6 +60,8 @@ export default function Home(){
   const controller=useRef<ConversationController|null>(null);
   const audioRef=useRef<BrowserAudio|null>(null);
   const readAudioLevels=useCallback(()=>audioRef.current?.readLevels()??zeroLevels,[]);
+  const releaseTalk=useCallback<ConversationController['release']>((side,notify)=>controller.current?.release(side,notify),[]);
+  const talkVoiceAge=useCallback<ConversationController['voiceAge']>((side,turnId)=>controller.current?.voiceAge(side,turnId),[]);
   const starting=useRef(false);
   const sessionId=useRef(0);
   const wake=useRef<WakeLockSentinel|null>(null);
@@ -251,7 +253,7 @@ export default function Home(){
     setSettings(value=>({...value,a:value.b,b:value.a}));
   }
   function changeLayout(value:ConversationLayout){setLayout(value);safeWrite(LAYOUT_STORAGE_KEY,value);}
-  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} layout={layout} onLayoutChange={changeLayout} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:side=>controller.current?.release(side),pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin(true)} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
+  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} layout={layout} onLayoutChange={changeLayout} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:releaseTalk,voiceAge:talkVoiceAge,pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin(true)} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
   return <main className="home" data-screen="home" inert={openingScreen} dir={locale==='ar'?'rtl':'ltr'}>
     <header className="home-header" inert={gateOpen}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1>
       <div className="home-controls">
@@ -265,7 +267,7 @@ export default function Home(){
         <button type="button" className="swap-button" aria-label={t.swap} onClick={swapLanguages}><Icon name="swap"/></button>
         <LanguageTile locale={locale} side="b" value={settings.b} label={t.languageB} onOpen={element=>{pickerTrigger.current=element;setPicker('b');}}/>
       </div>
-      <fieldset><legend>{t.mode}</legend><div className="segmented">{(['hold','auto'] as Mode[]).map(mode=><button key={mode} type="button" aria-pressed={settings.mode===mode} onClick={()=>setSettings({...settings,mode})}>{mode==='hold'?t.hold:t.auto}</button>)}</div></fieldset>
+
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':'Gemini')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
       <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>

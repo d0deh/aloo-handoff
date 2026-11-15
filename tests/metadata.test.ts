@@ -5,7 +5,7 @@ import sitemap from '../src/app/sitemap';
 it('gives every page distinct Arabic and English titles/descriptions and private states noindex',()=>{
  for(const page of Object.keys(pageCopy) as PageName[]){
   const ar=localizedMetadata(page,'ar'),en=localizedMetadata(page,'en');
-  expect(ar.title).toContain('ألو');expect(en.title).toContain('Alo');expect(ar.description).not.toEqual(en.description);
+  expect(ar.title).toContain('ألوو');expect(en.title).toContain('Aloo');expect(ar.description).not.toEqual(en.description);
   expect(bilingualMetadata(page).description).toContain(ar.description);expect(bilingualMetadata(page).description).toContain(en.description);
   expect(bilingualMetadata(page).robots.index).toBe(isPublicPage(page));
  }

@@ -18,7 +18,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
  test.skip(process.env.ALO_LIVE_CASE!==item.name,'Explicit LAYOUT case only');
  test.setTimeout(item.controlled?360000:item.turns===6?220000:125000);
  const origin=process.env.ALO_LIVE_URL!,phase=process.env.ALO_LIVE_EVIDENCE!;
- if(origin!=='https://alo-next.d0deh7.workers.dev'||!['layout-before','layout-after','layout-final'].includes(phase)||item.name==='layout-ten-interrupt'&&phase!=='layout-final')throw Error('live_browser_layout_scope');
+ if(origin!=='https://alo-next.d0deh7.workers.dev'||(item.tap?phase!=='uncle-final':!['layout-before','layout-after','layout-final'].includes(phase))||item.name==='layout-ten-interrupt'&&phase!=='layout-final')throw Error('live_browser_layout_scope');
  if(phase==='layout-before'&&(item.controlled||item.nearOnset))throw Error('live_browser_layout_scope');
  const lease=acquireTaskLease(),reservations:number[]=[];
  let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined;
@@ -87,9 +87,12 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
      return next;
    };
    const press=async(side:LayoutSide,language:LayoutLanguage,interrupting=false)=>{
-     await page!.getByTestId(`speaker-${side}`).locator('.hold-button').focus();
+     const talk=page!.getByTestId(`speaker-${side}`).locator('.hold-button');
+     await talk.focus();
      const before=await page!.evaluate(()=>({phase:document.querySelector('.conversation')?.getAttribute('data-phase'),activePlaybackNodes:window.__aloLayout.activePlaybackNodes()}));
-     await page!.evaluate(()=>window.__aloLayout.markPress());await page!.keyboard.down('Space');
+     await page!.evaluate(()=>window.__aloLayout.markPress());
+     if(item.tap){await talk.click({delay:30});await expect(page!.locator('.mic-state')).toHaveText('Microphone live');}
+     else await page!.keyboard.down('Space');
      const after=await page!.evaluate(()=>{
        const currentCaptionsClear=Array.from(document.querySelectorAll('[data-testid^="source-"],[data-testid^="translation-"]')).every(node=>!node.textContent?.trim());
        const listenerHidden=!document.querySelector('.listener-overlay');
@@ -119,7 +122,10 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
      }
      alreadyPressed=false;
      step=`turn_${turn+1}_microphone`;await expect.poll(()=>page!.evaluate(()=>window.__aloLive.inputFrames),{timeout:35000,intervals:[40]}).toBeGreaterThan(5);
-     if(item.mode==='hold'){
+     if(item.tap){
+       step=`turn_${turn+1}_automatic_release`;
+       await expect(page.locator('.mic-state')).toHaveText('Microphone off',{timeout:9000});
+     }else if(item.mode==='hold'){
        await expect.poll(()=>page!.evaluate(()=>performance.now()-window.__aloLive.lastInput),{timeout:10000,intervals:[40]}).toBeGreaterThan(500);
        await page.keyboard.up('Space');
      }
@@ -188,6 +194,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    if(browser?.isConnected())throw Error('live_browser_cleanup_failed');
    for(const id of reservations)lease.finish(id,outcome);const budget=lease.status();lease.release();
    const receipt={case:item.name,at:new Date().toISOString(),origin,evidencePhase:phase,outcome,step,mints,credentialUnits,budget,guardFailure,provenance,startup,fixtureSetupOnTime,violations,turns,endCleanup,referenceCleanup,inputCleanup,
+     ...(item.tap?{gesture:'30ms pointer tap; microphone off observed without another gesture before checking each translation'}:{}),
      ...(failureProbe?{failure:{turn:currentTurn+1,inputFrames:failureProbe.inputFrames,sourceCaption:!!failureProbe.sourceAt,translatedCaption:!!failureProbe.translationAt,nonSilentPlayback:failureProbe.playbackPeak>0,probe:failureProbe,onset:failureOnset,appClipping:failureAppClipping}}:{})};
    mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${phase}-${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
    info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});

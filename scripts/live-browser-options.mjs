@@ -18,16 +18,18 @@ export function liveBrowserOptions(args, ci) {
       options.baseURL=url.origin;
     } else if(arg==='--case') {
       const name=args[++index];
-      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six','en-ar-iphone','ar-en-android',...LAYOUT_LIVE_CASES].includes(name))throw new Error('live_browser_invalid_case');
+      if(!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six','en-ar-iphone','ar-en-android','uncle-tap',...LAYOUT_LIVE_CASES].includes(name))throw new Error('live_browser_invalid_case');
       options.only=name;
     } else if(arg==='--evidence') {
       const evidence=args[++index];
-      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final'].includes(evidence))throw new Error('live_browser_invalid_evidence');
+      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final','uncle-final'].includes(evidence))throw new Error('live_browser_invalid_evidence');
       options.evidence=evidence;
     } else throw new Error('live_browser_invalid_argument');
   }
   if(['en-ar-iphone','ar-en-android'].includes(options.only)&&!options.evidence)throw new Error('live_browser_evidence_required');
-  if(options.evidence.startsWith('layout-')||LAYOUT_LIVE_CASES.includes(options.only)){
+  if(options.only==='uncle-tap'||options.evidence==='uncle-final'){
+    if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||options.only!=='uncle-tap'||options.evidence!=='uncle-final')throw Error('live_browser_uncle_scope');
+  }else if(options.evidence.startsWith('layout-')||LAYOUT_LIVE_CASES.includes(options.only)){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!options.evidence.startsWith('layout-')||!LAYOUT_LIVE_CASES.includes(options.only))throw Error('live_browser_layout_scope');
     if(options.only==='layout-ten-interrupt'&&options.evidence!=='layout-final')throw Error('live_browser_layout_scope');
     if((options.only==='layout-six-pacing'||options.only.startsWith('layout-onset-'))&&options.evidence==='layout-before')throw Error('live_browser_layout_scope');

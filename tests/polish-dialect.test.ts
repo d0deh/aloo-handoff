@@ -28,6 +28,8 @@ function options(extra:Partial<CheckOptions>={}):CheckOptions {
 describe('polish dialect diagnostics',()=>{
   it('allows only explicit fixed sample/direction combinations and no audio saving',()=>{
     expect(parseArguments([...baseArgs,'--polish-dialect','msa','--polish-sample','where'])).toMatchObject({polishDialect:'msa',polishSample:'where'});
+    expect(parseArguments([...baseArgs,'--polish-dialect','gulf','--polish-sample','price-cost'])).toMatchObject({polishSample:'price-cost'});
+    expect(permitsPolishCaption('price-cost')).toBe(true);
     for(const extra of [
       ['--polish-dialect','msa','--polish-sample','../private'],
       ['--polish-dialect','ar-SA','--polish-sample','where'],

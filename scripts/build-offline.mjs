@@ -48,8 +48,8 @@ ${sharedMotion}
 `;
 await writeFile(join(root,'public/offline.css'),offlineCss.trimEnd()+'\n');
 await mkdir(join(root,'public/offline-fonts'),{recursive:true});
-await copyFile(join(root,'src/app/fonts/NotoSans-Variable.woff2'),join(root,'public/offline-fonts/latin.woff2'));
-await copyFile(join(root,'src/app/fonts/NotoSansArabic-Variable.woff2'),join(root,'public/offline-fonts/arabic.woff2'));
+await copyFile(join(root,'src/app/fonts/IBMPlexSans-400.woff2'),join(root,'public/offline-fonts/latin.woff2'));
+await copyFile(join(root,'src/app/fonts/IBMPlexSansArabic-500.woff2'),join(root,'public/offline-fonts/arabic.woff2'));
 const files=['offline.html','offline.css','offline.js','icon.svg','offline-fonts/latin.woff2','offline-fonts/arabic.woff2'];
 const hash=createHash('sha256');
 for (const file of files) hash.update(await readFile(join(root,'public',file)));
