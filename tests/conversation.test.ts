@@ -74,6 +74,15 @@ async function settle(audio:FakeAudio) {await vi.advanceTimersByTimeAsync(250);a
 beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
 
+it('sends quiet held speech so the provider can detect source words', async () => {
+  const f=make();await f.controller.start();f.controller.hold('b');
+  f.audio.frameHandler(frame(.004));
+  expect(f.sessions.b[0].sendAudio).toHaveBeenCalled();
+  f.sessions.b[0].source({text:'Excuse me',language:'en'});
+  expect(f.controller.getSnapshot().captions.b.source).toBe('Excuse me');
+  f.controller.end();
+});
+
 describe('Saudi voice', () => {
   it('streams finished sentences in order, gates capture, and replays only synthesized Arabic', async () => {
     const synthesize = vi.fn<SpeakArabic>(async (_text, _signal, emit) => emit(frame(.3)));

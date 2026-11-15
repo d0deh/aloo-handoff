@@ -309,3 +309,7 @@ Needs the owner:
 - The Google catalog returned no Saudi-tagged voice for the existing key. Accent needs a listener. A tagged alternative is Azure Speech `ar-SA-HamedNeural` or `ar-SA-ZariyahNeural` with an Azure subscription, Speech resource, region and key. [Azure voices](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support#text-to-speech)
 - Build, lint, typecheck, 469 unit tests and 268 browser tests passed. Four optional recordings skipped. After the redirect fix, six focused speech tests, typecheck, changed-file lint and the guarded build passed.
 - `alo-next` Worker `2f6e5a67-053d-4095-ac19-ba0b19a998a9` is at 100%. Public headers passed and no configured secrets were found in the staged files or bundle. `alo-test` and the passcode stayed unchanged. Used 8/20 Live credential units (ledger 154 → 162 of 174) and 4/30 speech attempts, including the two failed deployment calls.
+
+## 2026-11-15 — AUDIT_FIX
+
+- Part 1 cause was the 350 ms gesture split and fixed RMS gate, which never sent the audit's quiet packet. Fixture now latches at 500 ms, holds 1.5/2/2.4 s pauses, sends RMS .004, and closes 2.5 s after words in steady noise or 4 s with recurring peaks. 5 s onset, cough, 7 s no-speech and 30 s cap covered.

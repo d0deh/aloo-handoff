@@ -1,6 +1,7 @@
 import type { AudioFrame, Language, Mode, ProviderId, SessionCredential, Side, TextEvent, TranslationProvider } from '../providers/types';
 import { normalizeLanguage, supportsPair } from '../providers/languages';
 import type { UtteranceMetric } from './metrics';
+import { TapSpeech, tapTiming } from './tap';
 
 export interface ConversationAudio {
   unlock(): Promise<void>;
@@ -69,6 +70,8 @@ type Turn = {
   lastEvent: number;
   lastVoice: number;
   hasVoice: boolean;
+  tap?: TapSpeech;
+  probing?: boolean;
   releaseRequested: boolean;
   seconds: number;
   inputSecondsAtStart: Record<Side, number | null>;
@@ -252,11 +255,10 @@ export class ConversationController {
     this.beginTurn(side);
     this.capture(true);
   }
-  /** Reuse capture's speech decision for the UI's tap timer. */
-  voiceAge(side: Side, turnId: number): number | null | undefined {
+  tapRelease(side: Side, turnId: number) {
     const turn = this.turn;
-    if (!turn || turn.id !== turnId || turn.side !== side || turn.end !== null || turn.releaseRequested) return undefined;
-    return turn.hasVoice ? this.now() - turn.lastVoice : null;
+    if (!turn || turn.id !== turnId || turn.side !== side || turn.end !== null || turn.releaseRequested) return null;
+    return turn.tap?.releaseAt(this.now()) ?? null;
   }
   release(side: Side, notifyIfSilent = false) {
     if (this.state.mode !== 'hold' || this.turn?.side !== side || this.turn.end !== null || this.turn.releaseRequested) return;
@@ -268,7 +270,7 @@ export class ConversationController {
         // that input before deciding silence; keep its capture generation alive.
         if (!turn.hasVoice && this.options.audio.flushCapture) await this.options.audio.flushCapture();
         if (this.turn !== turn || turn.end !== null) return;
-        if (!turn.hasVoice) {
+        if (!turn.hasVoice && (!turn.probing || notifyIfSilent)) {
           this.capture(false); this.complete('cancelled');
           if (notifyIfSilent) this.update({error:'no_translation'});
           return;
@@ -292,6 +294,7 @@ export class ConversationController {
       ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
       : this.state.history;
     this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, releaseRequested:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, sourceLanguage:{}, translationLanguage:{}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
+    if (this.turn.mode === 'hold') this.turn.tap = new TapSpeech(now);
     this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
@@ -304,7 +307,8 @@ export class ConversationController {
   private receiveFrame(frame: AudioFrame) {
     if (!this.state.micLive || this.state.phase === 'paused' || this.state.phase === 'error' || this.state.phase === 'ended' || this.replaying) return;
     const now = this.now();
-    const voiced = rms(frame.samples) >= 0.014;
+    const level = rms(frame.samples);
+    const voiced = this.turn?.tap ? this.turn.tap.energy(level,now) : level >= 0.014;
     if (this.state.mode === 'auto' && !this.turn) {
       this.frameHistory.push(frame);
       if (this.frameHistory.length > 3) this.frameHistory.shift();
@@ -323,9 +327,17 @@ export class ConversationController {
     if (turn.mode === 'hold') {
       turn.input.push(frame);
       turn.bufferedSeconds += frame.samples.length / frame.sampleRate;
-      if (!turn.hasVoice) {
-        // Hold captures immediately. Keep the quiet onset locally until speech,
-        // without paying for reconnects on silent taps or sending room silence.
+      // Feed perceptible input from the explicit gesture even when it matches
+      // the room floor, so the provider can recognize quiet words.
+      if (!turn.probing && level >= tapTiming.silentRms) {
+        while (turn.input.length > 2 && turn.input[0].samples.every(sample=>sample === 0) &&
+          turn.input[1].samples.every(sample=>sample === 0)) {
+          const removed = turn.input.shift()!;
+          turn.bufferedSeconds -= removed.samples.length / removed.sampleRate;
+        }
+      }
+      turn.probing ||= level >= tapTiming.silentRms;
+      if (!turn.hasVoice && !turn.probing) {
         while (turn.input.length > 1 && turn.bufferedSeconds - turn.input[0].samples.length / turn.input[0].sampleRate >= HOLD_PREROLL_SECONDS) {
           const removed = turn.input.shift()!;
           turn.bufferedSeconds -= removed.samples.length / removed.sampleRate;
@@ -416,7 +428,12 @@ export class ConversationController {
   }
   private sourceText(side: Side, event: TextEvent) {
     const turn = this.turn;
-    if (!turn?.hasVoice || !event.text) return;
+    if (!turn || !(turn.hasVoice || turn.probing) || !event.text) return;
+    if (turn.tap && /[\p{L}\p{N}]/u.test(event.text)) {
+      const now = this.now();
+      turn.tap.words(now);
+      turn.hasVoice = true;
+    }
     turn.firstSource[side] ??= this.now();
     turn.source[side] += event.text;
     turn.sourceLanguage[side] ??= normalizeLanguage(event.language);

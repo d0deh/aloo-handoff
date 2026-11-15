@@ -6,13 +6,12 @@ import type { Language, Side } from '@/providers/types';
 import { languages } from '@/providers/languages';
 import { panelCopy, firstTurnPrompt } from '@/core/panel-copy';
 import { participantRecovery, recoveryActions, retryIn, type RecoveryAction } from '@/core/conversation-copy';
+import { tapTiming } from '@/core/tap';
 import { holdHaptic } from '@/browser/platform';
 import { Icon } from './ui';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
-// Tap-to-talk: a press shorter than TAP_MS stays open until the speaker goes quiet.
-const TAP_MS=350,SILENCE_MS=1600,NO_SPEECH_MS=7000,LATCH_MAX_MS=30000;
-type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';layout:ConversationLayout;onLayoutChange:(layout:ConversationLayout)=>void;readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'voiceAge'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
+type Props = { snapshot:Snapshot;settings:Settings;locale:'ar'|'en';layout:ConversationLayout;onLayoutChange:(layout:ConversationLayout)=>void;readLevels:()=>Readonly<{microphone:number;playback:number}>;controller:Pick<ConversationController,'hold'|'release'|'tapRelease'|'pause'|'replay'|'setMuted'|'recordInteraction'>;onEnd:()=>void;onResume:()=>void;onReconnect:()=>void;onManual:()=>void };
 const textLanguage=(code:Language)=>languages.find(language=>language.code===code)!;
 const textAttributes=(code:Language)=>({lang:code,dir:textLanguage(code).rtl?'rtl':'ltr'});
 const isWaiting=(snapshot:Snapshot)=>snapshot.phase==='translating'&&(snapshot.activeSide!==null||!snapshot.captions.a.translation&&!snapshot.captions.b.translation);
@@ -124,7 +123,7 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const heldBounds=useRef<DOMRect|null>(null);
   // A short tap latches the turn open; it ends on silence, a second tap or the cap.
   const pressedAt=useRef(0),latchedRef=useRef(false);
-  const [latchStarted,setLatchStarted]=useState<number|null>(null);
+  const [latched,setLatched]=useState(false);
   const language=languages.find(value=>value.code===settings[side])!;
   const copy=panelCopy[language.code];
   const other=side==='a'?'b':'a';
@@ -136,7 +135,8 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const blocked=snapshot.phase!=='ready'&&!(snapshot.mode==='hold'&&['translating','speaking'].includes(snapshot.phase))&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
   const stoppedAuto=snapshot.mode==='auto'&&!snapshot.micLive&&snapshot.phase==='ready'&&!!(snapshot.fallback||snapshot.error);
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'||stoppedAuto?copy.paused:blocked?copy.wait:copy.ready;
-  const label=listening?copy.listening:blocked?status:copy.hold;
+  const canFinish=latched&&listening;
+  const label=canFinish?copy.finish:listening?copy.listening:blocked?status:copy.hold;
   const singleAuto=layout==='upright'&&snapshot.mode==='auto';
   const detected=singleAuto&&snapshot.activeSide?languages.find(value=>value.code===settings[snapshot.activeSide!])!:null;
   const [noticeBefore,noticeAfter]=copy.notice.split('{provider}');
@@ -149,14 +149,14 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
     // Capture can disappear before the ending event, including on mobile Safari.
     if(pointerId!==null)try{if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);}catch{/* Capture may already be released. */}
   };
-  const quick=()=>performance.now()-pressedAt.current<TAP_MS;
+  const quick=()=>performance.now()-pressedAt.current<tapTiming.holdMs;
   const keepOpen=(button:HTMLButtonElement)=>{
     const pointerId=heldPointer.current;
     heldPointer.current=null;heldKey.current=null;heldBounds.current=null;
-    latchedRef.current=true;setLatchStarted(pressedAt.current);
+    latchedRef.current=true;setLatched(true);
     if(pointerId!==null)try{if(button.hasPointerCapture(pointerId))button.releasePointerCapture(pointerId);}catch{/* Capture may already be released. */}
   };
-  const closeLatch=()=>{latchedRef.current=false;setLatchStarted(null);controller.release(side);};
+  const closeLatch=()=>{latchedRef.current=false;setLatched(false);controller.release(side);};
   const endPointer=(event:PointerEvent<HTMLButtonElement>)=>{
     if(heldPointer.current!==event.pointerId)return;
     if(event.type==='pointerup'&&quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);
@@ -170,19 +170,16 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   // A deferred ready-state effect could otherwise erase that new press's owner.
   useLayoutEffect(()=>{if(!listening){heldPointer.current=null;heldKey.current=null;heldBounds.current=null;latchedRef.current=false;}},[listening]);
   const turnOpen=snapshot.phase==='listening'&&snapshot.activeSide===side;
-  const {turnId}=snapshot,{voiceAge,release}=controller;
+  const {turnId}=snapshot,{tapRelease,release}=controller;
   useEffect(()=>{
-    if(latchStarted===null||!turnOpen)return;
+    if(!latched||!turnOpen)return;
     const timer=setInterval(()=>{
-      const age=voiceAge(side,turnId);
-      if(!latchedRef.current||age===undefined)return;
-      const elapsed=performance.now()-latchStarted;
-      if(elapsed>=LATCH_MAX_MS||(age===null?elapsed>=NO_SPEECH_MS:age>=SILENCE_MS)){
-        latchedRef.current=false;setLatchStarted(null);release(side,age===null);
-      }
-    },100);
+      const reason=tapRelease(side,turnId);
+      if(!latchedRef.current||!reason)return;
+      latchedRef.current=false;setLatched(false);release(side,reason==='silent');
+    },tapTiming.checkMs);
     return()=>clearInterval(timer);
-  },[latchStarted,turnOpen,turnId,side,voiceAge,release]);
+  },[latched,turnOpen,turnId,side,tapRelease,release]);
   return <section className={`speaker speaker-${side}`} data-testid={`speaker-${side}`} data-listening={listening} data-speaking={speaking} data-waiting={waiting} data-translated={!!(snapshot.captions.a.translation||snapshot.captions.b.translation)} lang={language.code} dir={language.rtl?'rtl':'ltr'} aria-label={language.native}>
     <span className="voice-field" aria-hidden="true"/>
     <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role={singleAuto?undefined:'status'} aria-hidden={singleAuto||undefined} aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
@@ -195,12 +192,12 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
       </div>}
     </div>}
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={layout==='upright'?`${language.native} — ${label}`:label}
-      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();holdHaptic(!blocked);if(blocked)return;heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
+      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();holdHaptic(!blocked);if(blocked)return;setLatched(false);heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
       onPointerMove={movePointer}
       onPointerLeave={movePointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
-      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();onPress();holdHaptic(!blocked);if(!blocked){heldKey.current=event.key;controller.hold(side);}}}}
+      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();onPress();holdHaptic(!blocked);if(!blocked){setLatched(false);heldKey.current=event.key;controller.hold(side);}}}}
       onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();if(quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);}}} onBlur={event=>{if(heldKey.current!==null||!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('.layout-switch')))endHold(event.currentTarget);}}>
-      <TalkSignal meter={meter} side={side}/><span>{layout==='upright'?language.native:label}</span>
+      <TalkSignal meter={meter} side={side}/><span>{layout==='upright'&&!canFinish?language.native:label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'} role={singleAuto?'status':undefined} aria-live={singleAuto?'polite':undefined} aria-atomic={singleAuto||undefined} lang={detected?.code??language.code} dir={(detected??language).rtl?'rtl':'ltr'}><TalkSignal meter={meter} side={side} captureOff={stoppedAuto}/><span>{stoppedAuto?panelCopy[(detected??language).code].paused:detected?.native??status}</span></div>}
   </section>;
 }

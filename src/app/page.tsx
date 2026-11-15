@@ -62,7 +62,7 @@ export default function Home(){
   const audioRef=useRef<BrowserAudio|null>(null);
   const readAudioLevels=useCallback(()=>audioRef.current?.readLevels()??zeroLevels,[]);
   const releaseTalk=useCallback<ConversationController['release']>((side,notify)=>controller.current?.release(side,notify),[]);
-  const talkVoiceAge=useCallback<ConversationController['voiceAge']>((side,turnId)=>controller.current?.voiceAge(side,turnId),[]);
+  const tapRelease=useCallback<ConversationController['tapRelease']>((side,turnId)=>controller.current?.tapRelease(side,turnId)??null,[]);
   const starting=useRef(false);
   const sessionId=useRef(0);
   const wake=useRef<WakeLockSentinel|null>(null);
@@ -259,7 +259,7 @@ export default function Home(){
     setSettings(value=>({...value,a:value.b,b:value.a}));
   }
   function changeLayout(value:ConversationLayout){setLayout(value);safeWrite(LAYOUT_STORAGE_KEY,value);}
-  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} layout={layout} onLayoutChange={changeLayout} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:releaseTalk,voiceAge:talkVoiceAge,pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin(true)} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
+  if(active)return <div ref={screen}><ConversationView snapshot={snapshot} settings={settings} layout={layout} onLayoutChange={changeLayout} locale={locale} readLevels={readAudioLevels} controller={{recordInteraction:()=>controller.current?.recordInteraction(),hold:side=>controller.current?.hold(side),release:releaseTalk,tapRelease:tapRelease,pause:()=>controller.current?.pause(),replay:()=>controller.current?.replay(),setMuted:muted=>controller.current?.setMuted(muted)}} onEnd={end} onResume={resume} onReconnect={()=>void begin(true)} onManual={()=>{void controller.current?.setMode('hold');setSettings(value=>({...value,mode:'hold'}));}}/></div>;
   return <main className="home" data-screen="home" inert={openingScreen} dir={locale==='ar'?'rtl':'ltr'}>
     <header className="home-header" inert={gateOpen}><h1><span className="sr-only">{t.name}</span><Brand locale={locale} decorative/></h1>
       <div className="home-controls">

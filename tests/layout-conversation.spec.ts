@@ -37,10 +37,20 @@ test('a quick tap stays open, the second tap closes, and a long press releases w
   await expect(page.getByTestId('listening-copy')).toHaveAttribute('lang','ar');
   await talk.click({delay:25});await ready(page);await expect(mic).toHaveText('Microphone off');
   expect(fixture.requests).toBe(1);expect(fixture.nonzeroCount()).toBe(0);
-  await fixture.voice(true);await talk.click({delay:400});await fixture.voice(false);
+  await fixture.voice(true);await talk.click({delay:850});await fixture.voice(false);
   await expect.poll(fixture.nonzeroCount).toBeGreaterThan(0);
   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating',{timeout:1100});
   await expect(mic).toHaveText('Microphone off');expect(blockedNetwork).toEqual([]);
+});
+
+test('a 500 ms press still latches and offers a localized finish action',async({page})=>{
+  await installFixture(page);await startEnglish(page);
+  const talk=page.locator('.speaker-a .hold-button');
+  await talk.click({delay:500});
+  await expect(page.locator('.mic-state')).toHaveText('Microphone live');
+  await expect(talk).toHaveText('اضغط للإنهاء');
+  await talk.click({delay:25});await ready(page);
+  await expect(talk).toHaveText('العربية');
 });
 
 test('a tap with no speech closes by itself and shows the existing bilingual notice',async({page,blockedNetwork})=>{

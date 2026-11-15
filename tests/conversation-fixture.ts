@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type WebSocketRoute } from './browser-fixtures';
+import { tapTiming } from '../src/core/tap';
 // Browser integration fixtures only. These tests do not measure model quality,
 // provider latency, acoustic echo, Safari hardware, or a real provider connection.
 type FixtureAudio = {
@@ -142,7 +143,7 @@ export async function hold(page: Page, button: Locator) {
   await page.keyboard.down('Space');
   await expect(page.locator('.mic-state')).toHaveText(/^(Microphone live|الميكروفون يعمل)$/);
   // This helper deliberately uses Hold; short presses now latch as taps.
-  await page.waitForTimeout(360);
+  await page.waitForTimeout(tapTiming.holdMs + 30);
 }
 
 export async function ready(page: Page) {
