@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BrowserAudio } from '../src/browser/audio';
+import { ConversationController } from '../src/core/conversation';
+import type {AudioFrame,Side} from '../src/providers/types';
 class Analyser {
   fftSize=2048;
   value=0;
@@ -37,8 +39,22 @@ it('buffers playback for 180 ms and schedules jittered packets contiguously with
   expect(context.starts).toEqual([0.18, 0.28, 0.38]);
   vi.advanceTimersByTime(180); expect(onStart).toHaveBeenCalledOnce();audio.close();
 });
-it('keeps last-millisecond arrivals contiguous without gaps or overlaps and reprimes only a new stream', () => {
-  vi.stubGlobal('window', { AudioContext: Context });
+it.each([.513,.855])('rebuilds a cushion after an audit packet gap of %s seconds', delay=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context;
+  const packet={samples:new Float32Array(2400).fill(.2),sampleRate:24000};
+  const arrive=(at:number)=>{vi.advanceTimersByTime(Math.round((at-context.currentTime)*1000));context.currentTime=at;audio.play(packet);};
+  arrive(0);context.sources[0].onended?.();
+  arrive(delay);
+  expect(context.starts).toHaveLength(1);
+  for(let i=1;i<5;i++)arrive(delay + i*.125);
+  expect(context.starts).toHaveLength(6);
+  expect(context.starts[1]).toBeCloseTo(delay+.25+.015,8);
+  for(let i=2;i<context.starts.length;i++)expect(context.starts[i]-context.starts[i-1]).toBeCloseTo(.1,8);
+  audio.close();
+});
+it('keeps last-millisecond arrivals contiguous and plays a short tail at the bounded rebuffer deadline', () => {
+  vi.useFakeTimers();vi.stubGlobal('window', { AudioContext: Context });
   const audio = new BrowserAudio();
   const context = audio.context as unknown as Context;
   const frame = { samples: new Float32Array(2400).fill(.25), sampleRate: 24000 };
@@ -52,12 +68,67 @@ it('keeps last-millisecond arrivals contiguous without gaps or overlaps and repr
   for (const source of context.sources) source.onended?.();
   context.currentTime = .51;
   audio.play(frame);
-  expect(context.starts[3]).toBeCloseTo(.525, 10);
+  expect(context.starts).toHaveLength(3);
+  context.currentTime=.81;vi.advanceTimersByTime(300);
+  expect(context.starts[3]).toBeCloseTo(.825, 10);
   expect(context.starts[3]).toBeGreaterThan(context.currentTime);
   audio.stopPlayback();
   audio.play(frame);
-  expect(context.starts[4]).toBeCloseTo(.69, 10);
+  expect(context.starts[4]).toBeCloseTo(1.11, 10);
   audio.close();
+});
+it('drops delayed frames and their onset callbacks at interruption before the next capture',()=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context;
+  const stale=vi.fn(),next=vi.fn(),packet={samples:new Float32Array(2400).fill(.3),sampleRate:24000};
+  audio.play(packet);context.sources[0].onended?.();
+  context.currentTime=.31;audio.play(packet,stale);
+  audio.stopPlayback();audio.setCapture(true);
+  vi.advanceTimersByTime(700);
+  expect(context.starts).toHaveLength(1);expect(stale).not.toHaveBeenCalled();
+  audio.play(packet,next);vi.advanceTimersByTime(301);
+  expect(stale).not.toHaveBeenCalled();expect(next).toHaveBeenCalledOnce();
+  audio.close();
+});
+it('caps successive rebuilds at 600 ms and reduces the lead gradually with clean audio',()=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context;
+  const packet={samples:new Float32Array(2400).fill(.3),sampleRate:24000};
+  audio.play(packet);
+  for(let i=0;i<6;i++){
+    context.sources.at(-1)?.onended?.();
+    context.currentTime=context.starts.at(-1)!+.2;audio.play(packet);
+    context.currentTime+=.6;vi.advanceTimersByTime(600);
+  }
+  audio.stopPlayback();audio.play(packet);
+  expect(context.starts.at(-1)!-context.currentTime).toBeCloseTo(.6);
+  audio.play({samples:new Float32Array(24000*8),sampleRate:24000});
+  audio.stopPlayback();audio.play(packet);
+  expect(context.starts.at(-1)!-context.currentTime).toBeCloseTo(.57);
+  audio.close();
+});
+it('a new conversation turn drops an old jitter queue and late packets together',async()=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context;
+  vi.spyOn(audio,'initialize').mockResolvedValue();vi.spyOn(audio,'unlock').mockResolvedValue();
+  const playback=new Map<Side,(frame:AudioFrame)=>void>();
+  let capture:(frame:AudioFrame)=>void=()=>{};
+  vi.spyOn(audio,'onFrame').mockImplementation(handler=>{capture=handler;});
+  const controller=new ConversationController({
+    settings:{a:'ar',b:'en',provider:'gemini',mode:'hold'},audio,
+    getCredentials:async()=>({a:{token:'test-a',target:'en',expiresAt:999999},b:{token:'test-b',target:'ar',expiresAt:999999}}),
+    createProvider:side=>({start:async()=>{},sendAudio:()=>{},stop:()=>{},endInput:()=>{},
+      onSourceText:()=>{},onTranslatedText:()=>{},onError:()=>{},onTurnEnd:()=>{},
+      onTranslatedAudio:handler=>{playback.set(side,handler);}}),
+  });
+  const packet={samples:new Float32Array(2400).fill(.3),sampleRate:24000};
+  await controller.start();controller.hold('a');capture(packet);controller.release('a');await vi.advanceTimersByTimeAsync(250);
+  const old=playback.get('a')!;old(packet);context.sources[0].onended?.();
+  context.currentTime=.525;old(packet);
+  controller.hold('b');old(packet);await vi.advanceTimersByTimeAsync(700);
+  expect(context.starts).toHaveLength(1);
+  expect(controller.getSnapshot()).toMatchObject({activeSide:'b',phase:'listening',micLive:true});
+  controller.end();
 });
 it('reports microphone mute and suspended audio contexts and detaches interruption handling on close',async()=>{
   vi.stubGlobal('window',{AudioContext:Context});
@@ -188,10 +259,11 @@ it('meters post-mute playback at its scheduled audio clock rather than provider 
   context.gain.gain.value=.5;expect(audio.readLevels().playback).toBe(.375);expect(meter.buffers[1]).toBe(meter.buffers[0]);
   audio.setMuted(true);expect(audio.readLevels().playback).toBe(0);audio.setMuted(false);expect(audio.readLevels().playback).toBe(.375);
   context.currentTime=.28;expect(audio.readLevels().playback).toBe(0); // Drain callbacks may arrive after the buffer ends.
-  context.currentTime=.4;audio.play(frame);expect(context.starts[1]).toBeCloseTo(.415,8);expect(audio.readLevels().playback).toBe(0);
-  context.currentTime=.42;expect(audio.readLevels().playback).toBe(.375);
+  context.currentTime=.4;audio.play(frame);expect(audio.readLevels().playback).toBe(0);
+  context.currentTime=.7;vi.advanceTimersByTime(300);expect(context.starts[1]).toBeCloseTo(.715,8);
+  context.currentTime=.72;expect(audio.readLevels().playback).toBe(.375);
   audio.stopPlayback();expect(audio.readLevels().playback).toBe(0);audio.play(frame);
-  expect(context.starts[2]).toBeCloseTo(.6,8);context.currentTime=.6;expect(audio.readLevels().playback).toBe(.375);
+  expect(context.starts[2]).toBeCloseTo(1.02,8);context.currentTime=1.02;expect(audio.readLevels().playback).toBe(.375);
   expect(vi.getTimerCount()).toBe(0);audio.close();expect(meter.disconnect).toHaveBeenCalledOnce();expect(audio.readLevels()).toEqual({microphone:0,playback:0});
 });
 

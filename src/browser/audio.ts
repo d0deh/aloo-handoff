@@ -2,6 +2,9 @@ import type { AudioFrame } from '../providers/types';
 import type { ConversationAudio } from '../core/conversation';
 
 type AudioSession = { type: string };
+type QueuedPlayback = {frame:AudioFrame; onStart?:()=>void};
+const minimumLead = .18, maximumLead = .6, rebuildStep = .12, cleanStep = .03;
+const cleanWindow = 8, schedulingLead = .015;
 
 /** Browser-only media boundary. Construct and unlock directly in the Start gesture. */
 export class BrowserAudio implements ConversationAudio {
@@ -22,6 +25,9 @@ export class BrowserAudio implements ConversationAudio {
   private generation = 0;
   private closed = false;
   private nextPlayTime = 0;
+  private playbackLead = minimumLead;
+  private cleanSeconds = 0;
+  private rebuffer?: {packets:QueuedPlayback[];seconds:number;timer:ReturnType<typeof setTimeout>};
   private playbackGeneration = 0;
   private nodes = new Map<AudioBufferSourceNode, { start: number; end: number }>();
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -153,7 +159,10 @@ export class BrowserAudio implements ConversationAudio {
     enabled = enabled && !this.closed;
     if (enabled === this.capture) return;
     this.capture = enabled;
-    if (enabled) this.selectAudioSession('play-and-record');
+    if (enabled) {
+      if(!this.nodes.size&&!this.rebuffer)this.nextPlayTime=0;
+      this.selectAudioSession('play-and-record');
+    }
     if (!this.capture) this.levels.microphone = 0;
     this.generation++;
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = this.capture;
@@ -214,26 +223,55 @@ export class BrowserAudio implements ConversationAudio {
     // Enforce half duplex even if a caller forgets its own gate.
     this.setCapture(false);
     this.selectAudioSession('playback');
+    const now=this.context.currentTime;
+    if (this.rebuffer || (this.nextPlayTime>0 && now>this.nextPlayTime)) {
+      if (!this.rebuffer) {
+        this.playbackLead=Math.min(maximumLead,this.playbackLead+rebuildStep);
+        this.cleanSeconds=0;
+        // A final packet may be shorter than the target. Bound the wait so
+        // that the final chunk still plays without a provider completion flag.
+        this.rebuffer={packets:[],seconds:0,timer:setTimeout(()=>this.resumePlayback(),this.playbackLead*1000)};
+      }
+      this.rebuffer.packets.push({frame,onStart});
+      this.rebuffer.seconds+=frame.samples.length/frame.sampleRate;
+      if(this.rebuffer.seconds+.0001>=this.playbackLead)this.resumePlayback();
+      return;
+    }
+    this.schedulePlayback(frame,onStart,this.nextPlayTime||now+this.playbackLead);
+  }
+
+  private resumePlayback() {
+    const queued=this.rebuffer;
+    if(!queued||this.closed)return;
+    clearTimeout(queued.timer);
+    this.rebuffer=undefined;
+    let start=this.context.currentTime+schedulingLead;
+    for (const {frame,onStart} of queued.packets) {
+      this.schedulePlayback(frame,onStart,start);
+      start=this.nextPlayTime;
+    }
+  }
+
+  private schedulePlayback(frame:AudioFrame,onStart:(()=>void)|undefined,startAt:number) {
     const buffer = this.context.createBuffer(1, frame.samples.length, frame.sampleRate);
     buffer.getChannelData(0).set(frame.samples);
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
     const first = this.nodes.size === 0;
-    const now = this.context.currentTime;
-    // Keep the 180 ms startup buffer. When already buffered, every chunk
-    // starts at the previous end, including those arriving in its last 15 ms.
-    // A short starvation resumes promptly even if the drain callback ran.
-    const fresh = this.nextPlayTime === 0 || first && now - this.nextPlayTime >= .35;
-    const startAt = fresh ? now + .18 : this.nextPlayTime >= now ? this.nextPlayTime : now + .015;
     node.start(startAt);
     this.nextPlayTime = startAt + buffer.duration;
+    this.cleanSeconds+=buffer.duration;
+    if(this.cleanSeconds>=cleanWindow){
+      this.playbackLead=Math.max(minimumLead,this.playbackLead-cleanStep);
+      this.cleanSeconds=0;
+    }
     const generation = this.playbackGeneration;
     this.nodes.set(node, { start: startAt, end: this.nextPlayTime });
     node.onended = () => {
       node.disconnect();
       this.nodes.delete(node);
-      if (!this.closed && generation === this.playbackGeneration && !this.nodes.size) this.drainHandler();
+      if (!this.closed && generation === this.playbackGeneration && !this.nodes.size&&!this.rebuffer) this.drainHandler();
     };
     if (onStart && first) {
       const timer = setTimeout(() => {
@@ -246,6 +284,7 @@ export class BrowserAudio implements ConversationAudio {
 
   stopPlayback() {
     this.playbackGeneration++;
+    if(this.rebuffer){clearTimeout(this.rebuffer.timer);this.rebuffer=undefined;}
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
     for (const node of this.nodes.keys()) {
