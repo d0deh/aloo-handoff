@@ -47,7 +47,10 @@ export function encodePcm16(samples: Float32Array): string {
 }
 
 export function decodePcm16(base64: string, sampleRate = 24000): AudioFrame {
-  const bytes = decodeBase64(base64);
+  return decodePcm16Bytes(decodeBase64(base64), sampleRate);
+}
+
+export function decodePcm16Bytes(bytes: Uint8Array, sampleRate = 24000): AudioFrame {
   if (bytes.byteLength % 2 !== 0) throw new Error('invalid_audio');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const samples = new Float32Array(bytes.byteLength / 2);

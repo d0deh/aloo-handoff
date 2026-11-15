@@ -9,6 +9,7 @@ import { createBrowserSocketTransport } from '@/browser/socket-transport';
 import { OpenAIWebRTCTransport } from '@/browser/openai-transport';
 import { BrowserAudio } from '@/browser/audio';
 import { requestCredentials } from '@/browser/session';
+import { speakSaudiArabic } from '@/browser/arabic-speech';
 import {CONSENT_STORAGE_KEY,readStoredValue} from '@/browser/storage';
 import {finishViewTransition,transitionView} from '@/browser/motion';
 import { ConversationController } from '@/core/conversation';
@@ -23,7 +24,7 @@ import { ThemeControl } from './theme-control';
 import { AccessForm } from './access-form';
 import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
-import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, LAYOUT_STORAGE_KEY, readSettings, readConversationLayout, type Settings, type ConversationLayout } from '@/core/settings';
+import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, LAYOUT_STORAGE_KEY, ARABIC_VOICE_STORAGE_KEY, readSettings, readConversationLayout, readArabicVoice, type Settings, type ConversationLayout } from '@/core/settings';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
@@ -199,11 +200,16 @@ export default function Home(){
       initialHistory.push({id:previous.turnId,side:sourceSide,...currentCaption});
     }
     controller.current?.end();
+    let speakArabic: typeof speakSaudiArabic | undefined;
+    try {
+      if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'saudi') speakArabic = speakSaudiArabic;
+    } catch { /* Storage can be unavailable; Live is the default. */ }
     try{
       const audio=new BrowserAudio();
       audioRef.current=audio;
       const current=new ConversationController({
         settings,audio,initialHistory,
+        speakArabic,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
         getCredentials:side=>requestCredentials(settings,side),
         onMetric:metric=>{try{const values=parseMetrics(readStoredValue(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},

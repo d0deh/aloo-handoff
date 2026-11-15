@@ -1,11 +1,45 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './browser-fixtures';
 import { METRICS_STORAGE_KEY, metricsToCsv, type UtteranceMetric } from '../src/core/metrics';
+import { hold, installFixture, ready, startEnglish, tone } from './conversation-fixture';
 
 const rows: UtteranceMetric[] = [
   { id: 'fixture-completed', startedAt: '2026-11-12T10:00:00Z', provider: 'gemini', languageA: 'en', languageB: 'ar', sourceLanguage: 'en', targetLanguage: 'ar', mode: 'hold', firstSourceCaptionMs: 17, firstTranslatedCaptionMs: 123, firstAudioReceivedMs: 234, playbackOnsetMs: 456, endToAudioMs: 198, audioSecondsSent: 3.25, muted: false, outcome: 'completed' },
   { id: 'fixture-empty', startedAt: '2026-11-12T10:01:00Z', provider: 'gemini', languageA: 'en', languageB: 'ar', sourceLanguage: null, targetLanguage: null, mode: 'hold', firstSourceCaptionMs: null, firstTranslatedCaptionMs: null, firstAudioReceivedMs: null, playbackOnsetMs: null, endToAudioMs: null, audioSecondsSent: 1.5, muted: true, outcome: 'no_output' },
 ];
+
+test('Arabic voice defaults to Live and the saved Saudi option speaks the current Arabic sentence', async ({ page, blockedNetwork }) => {
+  await page.addInitScript(() => localStorage.setItem('alo.locale','en'));
+  const fixture = await installFixture(page);
+  const requests: unknown[] = [];
+  await page.route('**/api/arabic-voice', async route => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status:200, contentType:'audio/pcm;rate=24000', body:Buffer.from(tone(1.5),'base64') });
+  });
+  await page.goto('/debug');
+  const voice = page.getByRole('group',{name:'Arabic voice',exact:true});
+  await expect(voice.getByRole('button',{name:'Live',exact:true})).toHaveAttribute('aria-pressed','true');
+  await voice.getByRole('button',{name:'Saudi',exact:true}).click();
+  await page.reload();
+  await expect(voice.getByRole('button',{name:'Saudi',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'العربية',exact:true}).click();
+  await expect(page.getByRole('group',{name:'الصوت العربي',exact:true}).getByRole('button',{name:'سعودي',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'English',exact:true}).click();
+
+  await startEnglish(page);
+  await hold(page,page.getByTestId('speaker-b').locator('.hold-button'));
+  await expect.poll(()=>fixture.countTarget('ar')).toBeGreaterThan(0);
+  await fixture.voice(false);
+  await page.keyboard.up('Space');
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
+  fixture.translate('ar','Where is the entrance?','وين المدخل؟','en',.2);
+  await expect(page.getByTestId('listener-translation')).toHaveText('وين المدخل؟');
+  await ready(page);
+  await page.getByRole('button',{name:'Replay',exact:true}).click();
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','speaking');
+  expect(requests).toEqual([{text:'وين المدخل؟'}]);
+  expect(blockedNetwork).toEqual([]);
+});
 
 for (const locale of ['ar', 'en'] as const) test(`debug ${locale} keeps the comparison clear and details, export, clear and Home accessible`, async ({ page, blockedNetwork }) => {
   const ar = locale === 'ar';

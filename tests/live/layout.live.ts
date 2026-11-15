@@ -24,7 +24,7 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
  if(phase==='layout-before'&&(item.controlled||item.nearOnset))throw Error('live_browser_layout_scope');
  const lease=acquireTaskLease(),reservations:number[]=[];
  let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined;
- let step='prepare',outcome:'finished'|'failed'='failed',mints=0,credentialUnits=0,guardFailure:string|null=null,fixtureSetupOnTime=true;
+ let step='prepare',outcome:'finished'|'failed'='failed',mints=0,credentialUnits=0,ttsRequests=0,guardFailure:string|null=null,fixtureSetupOnTime=true;
  let activeSide:LayoutSide='a',endCleanup:unknown,referenceCleanup:unknown,inputCleanup:unknown,failureProbe:Probe|undefined,failureOnset:unknown,failureAppClipping:unknown,startup:unknown;
  const usedSides=new Set<LayoutSide>(),replacementTurns=new Set<number>();let currentTurn=0;
  const turns:TurnReceipt[]=[],violations:string[]=[];
@@ -70,7 +70,23 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
        await liveAppRequest(route,origin);
      }catch{guardFailure='session_request_failed';await route.abort().catch(()=>{});}
    });
+   if(voice) await page.route('**/api/arabic-voice',async route=>{
+     const request=route.request();
+     if(phase!=='voice-saudi'||currentTurn!==0||ttsRequests>=4||request.url()!==`${origin}/api/arabic-voice`||request.method()!=='POST'){
+       guardFailure='unexpected_tts_request';await route.abort();return;
+     }
+     ttsRequests++;
+     // Preserve native streaming and abort behavior. The production browser
+     // request rejects redirects, and the route validates origin and credentials.
+     await route.continue();
+   });
    step='home';await page.goto('/');await page.getByRole('button',{name:'English',exact:true}).click();
+   if(phase==='voice-saudi'){
+     await page.goto('/debug');
+     const saudi=page.getByRole('button',{name:'Saudi',exact:true});
+     await saudi.click();await expect(saudi).toHaveAttribute('aria-pressed','true');
+     await page.goto('/');
+   }
    await page.getByRole('button',{name:'Person A’s language',exact:true}).click();await page.getByTestId(`language-option-${a}`).click();
    await page.getByRole('button',{name:'Person B’s language',exact:true}).click();await page.getByTestId(`language-option-${b}`).click();
    if(item.mode==='auto')await page.getByRole('button',{name:'Auto',exact:true}).click();
@@ -153,7 +169,10 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
          readyToReferenceSpeechMs:turnReadyAt&&timing.referenceSpeechAt?Math.round(timing.referenceSpeechAt-turnReadyAt):null,readyToCapturedSpeechMs:turnReadyAt&&probe.firstInput?Math.round(probe.firstInput-turnReadyAt):null,
          pressToReferenceSpeechMs:timing.pressedAt&&timing.referenceSpeechAt?Math.round(timing.referenceSpeechAt-timing.pressedAt):null,pressToCapturedSpeechMs:timing.pressedAt&&probe.firstInput?Math.round(probe.firstInput-timing.pressedAt):null},
        ...(rejectedBefore?{interruption:rejectedBefore}:{})};
-     if(voice)row.voice=await page.evaluate(()=>window.__aloVoiceResult());
+     if(voice){
+       row.voice=await page.evaluate(()=>window.__aloVoiceResult());
+       if(phase==='voice-saudi'&&target==='ar'&&!(row.voice as {ttsAt?:number}).ttsAt)violations.push('missing_tts_audio');
+     }
      turns.push(row);
      if(!interrupt&&item.mode==='hold'&&phase!=='layout-before'&&(ready===null||ready>1000))violations.push(`turn_${turn+1}_ready_over_1000ms`);
      if(interrupt){
@@ -183,8 +202,10 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    step='targets';if(violations.length)throw Error('live_browser_target_unmet');outcome='finished';step='complete';
  }catch{throw Error(`live_browser_failed_at_${step}`);}
  finally{
+   let failureVoice:unknown;
    if(outcome==='failed'){
      failureProbe=await page?.evaluate(()=>window.__aloLive).catch(()=>undefined);
+     if(voice)failureVoice=await page?.evaluate(()=>window.__aloVoiceResult()).catch(()=>undefined);
      const current=plannedTurn(item,currentTurn);failureOnset=await page?.evaluate(({reference,language,target})=>window.__aloLayout.summarize(reference,language,target),{reference:references[current.language],language:current.language,target:current.target}).catch(()=>undefined);
      const timing=await page?.evaluate(()=>window.__aloLayout.timing()).catch(()=>undefined);
      if(failureOnset)failureAppClipping=appClippingInterpretation((failureOnset as {processedReference:{status:string}}).processedReference.status,timing?.pressedAt&&timing.referenceSpeechAt?timing.referenceSpeechAt-timing.pressedAt:null,item.nearOnset&&item.mode==='hold',fixtureSetupOnTime);
@@ -197,6 +218,8 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
    if(browser?.isConnected())throw Error('live_browser_cleanup_failed');
    for(const id of reservations)lease.finish(id,outcome);const budget=lease.status();lease.release();
    const receipt={case:item.name,at:new Date().toISOString(),origin,evidencePhase:phase,outcome,step,mints,credentialUnits,budget,guardFailure,provenance,startup,fixtureSetupOnTime,violations,turns,endCleanup,referenceCleanup,inputCleanup,
+     ...(voice?{ttsRequests}:{}),
+     ...(voice&&outcome==='failed'?{failureVoice}:{}),
      ...(item.tap?{gesture:'30ms pointer tap; microphone off observed without another gesture before checking each translation'}:{}),
      ...(failureProbe?{failure:{turn:currentTurn+1,inputFrames:failureProbe.inputFrames,sourceCaption:!!failureProbe.sourceAt,translatedCaption:!!failureProbe.translationAt,nonSilentPlayback:failureProbe.playbackPeak>0,probe:failureProbe,onset:failureOnset,appClipping:failureAppClipping}}:{})};
    mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${phase}-${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');

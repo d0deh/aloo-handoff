@@ -6,7 +6,8 @@ type VoiceTiming = {
   firstWireAt?:number; providerRate?:number; bufferRate?:number; contextRate?:number;
   previousEnd?:number; firstScheduledAt?:number; sampleAt?:number; endAt?:number;
   gaps:number; gapMs:number; overlaps:number; overlapMs:number; late:number; playbackRate?:number;
-  peak:number; maximumGain:number; micEnabled?:boolean; captureDispatchMs?:number; ttsAt?:number; ttsRequestAt?:number;
+  peak:number; maximumGain:number; micEnabled?:boolean; captureDispatchMs?:number; ttsAt?:number; ttsRequestAt?:number; ttsStatus?:number;
+  firstTranslationAt?:number;
 };
 declare global {interface Window {__aloLive:Probe;__aloLiveCleanup:()=>NativeCleanup;__aloResetLive:(side:'a'|'b',language:string)=>void;__aloVoiceResult:()=>unknown}}
 
@@ -33,14 +34,36 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
       if(value&&pressAt)timing.captureDispatchMs??=performance.now()-pressAt;
       enabled.set!.call(this,value);
     }});
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const observe = input === '/api/arabic-voice';
+      const turn = timing;
+      if (observe) turn.ttsRequestAt ??= performance.now();
+      const response = await nativeFetch(input, init);
+      if (observe) turn.ttsStatus ??= response.status;
+      if (!observe || !response.ok || !response.body) return response;
+      const reader = response.body.getReader();
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const item = await reader.read();
+            if (item.done) { reader.releaseLock(); controller.close(); }
+            else { turn.ttsAt ??= performance.now(); controller.enqueue(item.value); }
+          } catch (error) { reader.releaseLock(); controller.error(error); }
+        },
+        cancel: reason => reader.cancel(reason).finally(() => reader.releaseLock()),
+      });
+      return new Response(stream, { status: response.status, headers: response.headers });
+    };
   }
   window.__aloVoiceResult=()=>{
     const tasks=longTasks.concat(observer?.takeRecords()??[]).filter(entry=>timing.firstScheduledAt!==undefined&&entry.startTime<=(timing.endAt??performance.now())&&entry.startTime+entry.duration>=timing.firstScheduledAt);
     const first=timing.ttsAt??timing.firstWireAt;
-    return {...timing,firstChunkToMeterMs:first!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-first):null,
+    return {...timing,nativeAudioSessionAvailable:'audioSession' in navigator,firstChunkToMeterMs:first!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-first):null,
       firstChunkToOutputEstimateMs:first!==undefined&&timing.sampleAt!==undefined?Math.round(timing.sampleAt-first):null,
       liveChunkToMeterMs:timing.firstWireAt!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-timing.firstWireAt):null,
-      translatedTextToMeterMs:probe.lastWireTranslationAt&&probe.playbackAt?Math.round(probe.playbackAt-probe.lastWireTranslationAt):null,
+      translatedTextToMeterMs:timing.firstTranslationAt!==undefined&&probe.playbackAt?Math.round(probe.playbackAt-timing.firstTranslationAt):null,
+      voicedInputEndToMeterMs:probe.lastInput&&probe.playbackAt?Math.round(probe.playbackAt-probe.lastInput):null,
       longTaskCount:observer?tasks.length:null,longTaskMs:observer?Math.round(tasks.reduce((sum,item)=>sum+item.duration,0)):null};
   };
   let sourceSide:'a'|'b'='a';
@@ -78,7 +101,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
           if(value.serverContent?.turnComplete)probe.turnCompleteAt=performance.now();
           if(value.serverContent?.modelTurn?.parts?.some((part:{inlineData?:{data?:string}})=>part.inlineData?.data))probe.lastWireAudioAt=performance.now();
           if(content?.inputTranscription?.text){probe.wireSource=true;probe.lastWireSourceAt=performance.now();}
-          if(content?.outputTranscription?.text){probe.wireTranslation=true;probe.lastWireTranslationAt=performance.now();}
+          if(content?.outputTranscription?.text){probe.wireTranslation=true;probe.lastWireTranslationAt=performance.now();if(voice)timing.firstTranslationAt??=receivedAt;}
           const code=content?.inputTranscription?.languageCode;
           if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code))probe.sourceLanguageCodes=Array.from(new Set([...(probe.sourceLanguageCodes??[]),code]));
           if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code)){
@@ -103,7 +126,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
     const start=AudioBufferSourceNode.prototype.start;
     const outputs=new WeakMap<AudioBufferSourceNode,GainNode>();
     const connect=AudioBufferSourceNode.prototype.connect;
-    if(voice)AudioBufferSourceNode.prototype.connect=function(...args:unknown[]){
+    if(voice)AudioBufferSourceNode.prototype.connect=function(this:AudioBufferSourceNode,...args:unknown[]){
       if(args[0] instanceof GainNode)outputs.set(this,args[0]);
       return Reflect.apply(connect,this,args);
     } as typeof connect;

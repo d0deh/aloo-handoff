@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import { ConversationController, type ConversationAudio, type ConversationSettings } from '../src/core/conversation';
+import { ConversationController, type ConversationAudio, type ConversationSettings, type SpeakArabic } from '../src/core/conversation';
 import type { AudioFrame, SessionCredential, Side, SocketTransport, TextEvent, TranslationProvider } from '../src/providers/types';
 import { GeminiProvider } from '../src/providers/gemini';
 import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
@@ -60,12 +60,12 @@ class FakeProvider implements TranslationProvider {
   onError(callback:(code:string)=>void) {this.error=callback;}
   onTurnEnd(callback:()=>void) {this.done=callback;}
 }
-function make(settings: Partial<ConversationSettings> = {}) {
+function make(settings: Partial<ConversationSettings> = {}, speakArabic?: SpeakArabic) {
   const audio = new FakeAudio();
   const sessions: Record<Side, FakeProvider[]> = {a:[],b:[]};
   const metrics: UtteranceMetric[] = [];
   const getCredentials = vi.fn(async () => ({a:{token:'ephemeral-a',expiresAt:999999,target:'en'},b:{token:'ephemeral-b',expiresAt:999999,target:'ar'}} as Record<Side,SessionCredential>));
-  const controller = new ConversationController({settings:{provider:'gemini',a:'ar',b:'en',mode:'hold',...settings},audio,getCredentials,
+  const controller = new ConversationController({settings:{provider:'gemini',a:'ar',b:'en',mode:'hold',...settings},audio,getCredentials,speakArabic,
     createProvider:side => {const provider=new FakeProvider();sessions[side].push(provider);return provider;},onMetric:metric=>metrics.push(metric),now:()=>Date.now()});
   return {controller,audio,sessions,metrics,getCredentials};
 }
@@ -73,6 +73,72 @@ async function settle(audio:FakeAudio) {await vi.advanceTimersByTimeAsync(250);a
 
 beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
+
+describe('Saudi voice', () => {
+  it('streams finished sentences in order, gates capture, and replays only synthesized Arabic', async () => {
+    const synthesize = vi.fn<SpeakArabic>(async (_text, _signal, emit) => emit(frame(.3)));
+    const {controller,audio,sessions} = make({}, synthesize);
+    await controller.start();
+    controller.hold('b');
+    audio.frameHandler(frame());
+    const provider = sessions.b[0];
+    provider.text({text:'وين المدخل؟ الثاني'});
+    provider.audio(frame(.7));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(synthesize.mock.calls.map(call=>call[0])).toEqual(['وين المدخل؟']);
+    expect(audio.playCalls).toHaveLength(0);
+    controller.release('b');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(audio.playCalls).toHaveLength(1);
+    provider.text({text:' على اليمين'});
+    provider.done();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(synthesize.mock.calls.map(call=>call[0])).toEqual(['وين المدخل؟','الثاني على اليمين']);
+    expect(audio.playCalls.map(call=>Math.round(call.frame.samples[0]*10))).toEqual([3,3]);
+    expect(audio.playCalls.every(call=>!call.captureAtPlay)).toBe(true);
+    audio.drainHandler();await vi.advanceTimersByTimeAsync(350);
+    controller.replay();
+    expect(audio.playCalls.map(call=>Math.round(call.frame.samples[0]*10))).toEqual([3,3,3,3]);
+    expect(synthesize).toHaveBeenCalledTimes(2);
+    controller.end();
+  });
+
+  it('flushes a punctuation-free tail, interrupts its stream, and keeps English on Live', async () => {
+    let lateFrame!: Parameters<SpeakArabic>[2];
+    let finish!: () => void;
+    const synthesize = vi.fn<SpeakArabic>((_text, _signal, emit) => new Promise(resolve => {
+      lateFrame = emit; finish = resolve; emit(frame(.3));
+    }));
+    const {controller,audio,sessions} = make({}, synthesize);
+    await controller.start();
+    controller.hold('b');audio.frameHandler(frame());controller.release('b');
+    await vi.advanceTimersByTimeAsync(250);
+    sessions.b[0].text({text:'المدخل على اليمين'});
+    await vi.advanceTimersByTimeAsync(649);expect(synthesize).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);expect(synthesize).toHaveBeenCalledOnce();
+    expect(controller.getSnapshot().phase).toBe('speaking');
+    controller.hold('a');
+    expect(synthesize.mock.calls[0][1].aborted).toBe(true);
+    expect(audio.capture).toBe(true);
+    lateFrame(frame(.9));finish();
+    audio.frameHandler(frame());controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    sessions.a[0].text({text:'On the right.'});sessions.a[0].audio(frame(.55));
+    expect(audio.playCalls.map(call=>Math.round(call.frame.samples[0]*100))).toEqual([30,55]);
+    expect(synthesize).toHaveBeenCalledOnce();controller.end();
+  });
+
+  it('keeps the text and gives the existing no-audio notice when synthesis fails', async () => {
+    const synthesize = vi.fn<SpeakArabic>(async () => { throw new Error('speech_unavailable'); });
+    const {controller,audio,sessions} = make({}, synthesize);
+    await controller.start();controller.hold('b');audio.frameHandler(frame());controller.release('b');
+    await vi.advanceTimersByTimeAsync(250);
+    sessions.b[0].text({text:'المدخل هناك.'});sessions.b[0].audio(frame(.7));
+    await vi.advanceTimersByTimeAsync(5);
+    expect(controller.getSnapshot()).toMatchObject({phase:'ready',error:'no_translation',micLive:false,captions:{b:{translation:'المدخل هناك.'}}});
+    expect(synthesize).toHaveBeenCalledOnce();expect(audio.playCalls).toHaveLength(0);
+    controller.end();
+  });
+});
 
 describe('Hold takeover and connection ownership',()=>{
   it('retains the continuous Auto connections when replay drains and listening resumes',async()=>{

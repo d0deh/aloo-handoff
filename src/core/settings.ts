@@ -10,6 +10,12 @@ export const SETTINGS_STORAGE_KEY = 'alo.settings.v2';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'alo.settings';
 export type ConversationLayout = 'upright' | 'face-to-face';
 export const LAYOUT_STORAGE_KEY = 'alo.conversation-layout';
+export const ARABIC_VOICE_STORAGE_KEY = 'alo.arabic-voice';
+export type ArabicVoice = 'live' | 'saudi';
+
+export function readArabicVoice(raw: string | null): ArabicVoice {
+  return raw === 'saudi' ? 'saudi' : 'live';
+}
 
 export function readConversationLayout(raw: string | null): ConversationLayout {
   return raw === 'face-to-face' ? 'face-to-face' : 'upright';

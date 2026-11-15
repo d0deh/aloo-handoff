@@ -18,6 +18,15 @@ export interface ConversationAudio {
   close(): void;
 }
 export type ConversationSettings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
+export type SpeakArabic = (sentence: string, signal: AbortSignal, onFrame: (frame: AudioFrame) => void) => Promise<void>;
+type SaudiTurn = {
+  abort: AbortController;
+  cursor: number;
+  sentences: string[];
+  running: boolean;
+  failed: boolean;
+  remainderTimer?: ReturnType<typeof setTimeout>;
+};
 type Captions = {source:string;translation:string;sourceLanguage?:Language;translationLanguage?:Language};
 export type Exchange = Captions & {id:number;side:Side};
 export type ConversationState = {
@@ -40,6 +49,7 @@ type Options = {
   audio: ConversationAudio;
   createProvider: (side: Side) => TranslationProvider;
   getCredentials: (side?: Side) => Promise<Partial<Record<Side, SessionCredential>>>;
+  speakArabic?: SpeakArabic;
   initialHistory?: Exchange[];
   onMetric?: (metric: UtteranceMetric) => void;
   now?: () => number;
@@ -76,6 +86,7 @@ type Turn = {
   input: AudioFrame[];
   bufferedSeconds: number;
   connecting: boolean;
+  saudi?: SaudiTurn;
 };
 const sides: Side[] = ['a', 'b'];
 const opposite = (side: Side): Side => side === 'a' ? 'b' : 'a';
@@ -160,7 +171,12 @@ export class ConversationController {
     session.onTranslatedText(event => { if (output()) this.translatedText(side,event); });
     session.onTranslatedAudio(frame => { if (output()) this.translatedAudio(side,frame); });
     session.onError(code => { if (current()) { if (code === 'interrupted') this.rejectAmbiguous(); else if (code === 'session_expired') this.pause(code); else this.fail(code); } });
-    session.onTurnEnd(() => { if (output() && this.turn?.hasVoice) { this.turn.finished[side] = true; this.scheduleFinish(); } });
+    session.onTurnEnd(() => {
+      if (!output() || !this.turn?.hasVoice) return;
+      this.turn.finished[side] = true;
+      if (this.turn.side === side) this.queueSaudiSpeech(this.turn);
+      this.scheduleFinish();
+    });
     return session;
   }
   private closeSession(side: Side) {
@@ -394,6 +410,7 @@ export class ConversationController {
     const destinations = turn.mode === 'auto' ? sides : [turn.side!];
     if (!turn.connecting) for (const side of destinations) this.providers[side]?.endInput();
     this.update({phase:'translating'});
+    this.queueSaudiSpeech(turn);
     this.flushAudio();
     this.scheduleFinish();
   }
@@ -417,6 +434,7 @@ export class ConversationController {
     if (turn.side !== side) return;
     turn.lastEvent = this.now();
     this.showCaptions();
+    if (!turn.saudi) this.queueSaudiSpeech(turn);
     this.flushAudio();
     this.scheduleFinish();
   }
@@ -430,7 +448,72 @@ export class ConversationController {
     if (turn.side !== side) return;
     turn.lastEvent = this.now();
     this.showCaptions();
+    this.queueSaudiSpeech(turn);
     this.scheduleFinish();
+  }
+
+  private usesSaudiVoice(side: Side) {
+    return !!this.options.speakArabic && this.options.settings.provider === 'gemini' && this.options.settings[opposite(side)] === 'ar';
+  }
+
+  private queueSaudiSpeech(turn: Turn, flushRemainder = false) {
+    const side = turn.side;
+    if (!side || !this.usesSaudiVoice(side) || !turn.translated[side]) return;
+    const speech = turn.saudi ??= { abort: new AbortController(), cursor: 0, sentences: [], running: false, failed: false };
+    if (speech.failed) return;
+    clearTimeout(speech.remainderTimer);
+    speech.remainderTimer = undefined;
+    const translated = turn.translated[side];
+    const finished = turn.end !== null && (flushRemainder || turn.finished[side]);
+    while (speech.cursor < translated.length) {
+      const remaining = translated.slice(speech.cursor);
+      const end = /[.!?؟…]+(?=\s|$)/u.exec(remaining);
+      const sentenceEnd = end && end.index + end[0].length;
+      let length = sentenceEnd || (finished ? remaining.length : 0);
+      // Bound each request and split at a word boundary when possible.
+      if (length > 240 || !length && remaining.length > 240) {
+        length = remaining.slice(0, 240).lastIndexOf(' ') || 240;
+        if (length < 1) length = 240;
+      }
+      if (!length) break;
+      const sentence = remaining.slice(0, length).trim();
+      speech.cursor += length;
+      if (/\p{Script=Arabic}/u.test(sentence)) speech.sentences.push(sentence);
+    }
+    if (turn.end !== null && speech.cursor < translated.length) {
+      // Live Translate often omits a completion event. Speak the final
+      // punctuation-free fragment after a short text-only quiet window.
+      speech.remainderTimer = setTimeout(() => {
+        if (this.turn !== turn || speech.abort.signal.aborted) return;
+        this.queueSaudiSpeech(turn, true);
+        this.scheduleFinish();
+      }, 650);
+    }
+    if (!speech.running && speech.sentences.length) void this.playSaudiSentences(turn, side, speech);
+  }
+
+  private async playSaudiSentences(turn: Turn, side: Side, speech: SaudiTurn) {
+    speech.running = true;
+    const { signal } = speech.abort;
+    try {
+      while (speech.sentences.length && this.turn === turn && !signal.aborted) {
+        const sentence = speech.sentences.shift()!;
+        await this.options.speakArabic!(sentence, signal, frame => {
+          if (this.turn === turn && !signal.aborted) this.translatedAudio(side, frame, true);
+        });
+      }
+    } catch {
+      if (!signal.aborted) speech.failed = true;
+      speech.sentences.length = 0;
+      clearTimeout(speech.remainderTimer);
+      speech.remainderTimer = undefined;
+    } finally {
+      speech.running = false;
+      if (this.turn === turn && !signal.aborted) {
+        this.scheduleHoldReady(turn);
+        this.scheduleFinish();
+      }
+    }
   }
   private showCaptions() {
     const turn = this.turn;
@@ -443,13 +526,18 @@ export class ConversationController {
     captions[side] = {source,translation,...(sourceLanguage?{sourceLanguage}:{}),...(translationLanguage?{translationLanguage}:{})};
     this.update({captions});
   }
-  private translatedAudio(side: Side, frame: AudioFrame) {
+  private translatedAudio(side: Side, frame: AudioFrame, synthetic = false) {
     const turn = this.turn;
     if (!turn?.hasVoice || !frame.samples.length || (turn.side && turn.side !== side)) return;
+    if (!synthetic && this.usesSaudiVoice(side)) return;
     // Continuous streams can keep emitting after a prior turn. Output before
     // this speaker's first voice, including deferred leading silence, is stale.
-    if (turn.firstReceived[side] === null && frame.samples.every(sample => sample === 0)) return;
-    turn.finished[side] = false;
+    if (turn.firstReceived[side] === null) {
+      const first = frame.samples.findIndex(sample => sample !== 0);
+      if (first < 0) return;
+      if (synthetic && first) frame = { ...frame, samples: frame.samples.subarray(first) };
+    }
+    if (!synthetic) turn.finished[side] = false;
     turn.firstReceived[side] ??= this.now();
     // Bound in-memory audio to 90 seconds per utterance; no audio goes to storage.
     turn.outputSeconds += frame.samples.length / frame.sampleRate;
@@ -503,7 +591,7 @@ export class ConversationController {
     }
   }
   private scheduleHoldReady(turn: Turn) {
-    if (turn.mode !== 'hold' || !turn.replay.length || turn.playing) return;
+    if (turn.mode !== 'hold' || !turn.replay.length || turn.playing || turn.saudi?.running || turn.saudi?.remainderTimer) return;
     if (this.readyTimer) clearTimeout(this.readyTimer);
     this.readyTimer = setTimeout(() => {
       this.readyTimer = null;
@@ -518,6 +606,7 @@ export class ConversationController {
     const turn = this.turn;
     if (!turn || turn.end === null || turn.connecting) return;
     if (this.timer) clearTimeout(this.timer);
+    if (turn.saudi?.running || turn.saudi?.remainderTimer) return;
     const hasOutput = turn.replay.length > 0;
     const completeSignal = this.options.settings.provider === 'gemini' && turn.side && turn.finished[turn.side];
     const quiet = this.options.settings.provider === 'openai' ? OPENAI_QUIET_MS : GEMINI_FALLBACK_MS;
@@ -527,10 +616,16 @@ export class ConversationController {
     // Without a signal, early streamed output cannot spend the quiet window
     // before the speaker's final voice and cut off the new input's response.
     const responseStart = turn.responseStart ?? turn.end;
-    const wait = completeSignal ? (turn.mode === 'hold' ? Math.max(0,HOLD_ECHO_MS - (this.now() - (turn.lastDrainAt ?? this.now()))) : 0) : hasOutput ? Math.max(0, quiet - (this.now() - Math.max(turn.lastEvent, responseStart))) : Math.max(1, NO_OUTPUT_MS - (this.now() - responseStart));
+    const wait = turn.saudi?.failed ? 0 : completeSignal ? (turn.mode === 'hold' ? Math.max(0,HOLD_ECHO_MS - (this.now() - (turn.lastDrainAt ?? this.now()))) : 0) : hasOutput ? Math.max(0, quiet - (this.now() - Math.max(turn.lastEvent, responseStart))) : Math.max(1, NO_OUTPUT_MS - (this.now() - responseStart));
     this.timer = setTimeout(() => {
       if (this.turn !== turn) return;
       if (turn.playing) return;
+      if (turn.saudi?.failed) {
+        if (turn.mode === 'auto') this.update({fallback:'no_translation'});
+        this.complete('no_output');
+        this.update({error:'no_translation'});
+        return;
+      }
       // Noise can produce neither a direction nor a translation. Retry only a
       // bounded number of empty Auto turns; ambiguous output still needs a user.
       if (turn.mode === 'auto' && !hasTranslatedOutput(turn)) {
@@ -552,6 +647,11 @@ export class ConversationController {
   private complete(outcome: UtteranceMetric['outcome'], allowCapture = true) {
     const turn = this.turn;
     this.clearTimers();
+    if (turn?.saudi) {
+      clearTimeout(turn.saudi.remainderTimer);
+      turn.saudi.abort.abort();
+      turn.saudi.sentences.length = 0;
+    }
     for (const side of sides) this.providers[side]?.finishTurn?.();
     if (turn) {
       if (outcome === 'completed' && turn.side && turn.replay.length) this.lastReplay = {side:turn.side,frames:turn.replay};

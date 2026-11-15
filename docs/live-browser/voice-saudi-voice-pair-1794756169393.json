@@ -1,0 +1,385 @@
+{
+  "case": "voice-pair",
+  "at": "2026-11-15T15:22:49.392Z",
+  "origin": "https://alo-next.d0deh7.workers.dev",
+  "evidencePhase": "voice-saudi",
+  "outcome": "finished",
+  "step": "complete",
+  "mints": 1,
+  "credentialUnits": 2,
+  "budget": {
+    "scope": "gemini-live-fix-2026-11-12",
+    "used": 162,
+    "limit": 174,
+    "remaining": 12
+  },
+  "guardFailure": null,
+  "provenance": {
+    "input": "controlled-WebAudio-stream",
+    "nonLooping": true,
+    "physicalDevice": false,
+    "browserProcessing": "synthetic-stream-bypasses-capture-DSP",
+    "applicationPath": "normal-getUserMedia-acquisition-capture-gate-worklet-16k-resampler-Gemini-transport",
+    "processingReference": "continuous-clone-of-same-input-stream-before-application-gate",
+    "referenceSpeechTiming": "callback-receipt-minus-packet-duration-plus-first-sample-above-0.0005; message-delivery-and-processing-threshold-uncertainty-remain; not-acoustic-onset",
+    "rawData": "bounded-page-memory-cleared-on-end-and-failure",
+    "fixtures": [
+      {
+        "language": "en",
+        "file": "tests/fixtures/speech/en.wav",
+        "sha256": "722191f10009a86d5e952df92e5f54f32b0f56bfcd9459d2de1c8fd26c13296f",
+        "sampleRate": 24000
+      },
+      {
+        "language": "ar",
+        "file": "tests/fixtures/speech/ar-live.wav",
+        "sha256": "3adf563c1b4f0210ae6c8271d48a1658eceecd56449336aef7420514d443f0cd",
+        "sampleRate": 24000
+      }
+    ],
+    "cold": "first-utterance-on-new-browser-audio-provider-setup",
+    "warm": "subsequent-utterance-in-same-conversation-Hold-reuse-renews-provider-direction",
+    "inputGeneratorLeadMs": 30,
+    "speechStartsAfter": "accepted-press-and-interruption-target-checks"
+  },
+  "startup": {
+    "readyAt": 4850.5,
+    "microphoneAt": 2972.60000000149,
+    "microphoneToReadyMs": 1878
+  },
+  "fixtureSetupOnTime": true,
+  "violations": [],
+  "turns": [
+    {
+      "turn": 1,
+      "source": "en",
+      "target": "ar",
+      "captureTemperature": "cold",
+      "directionTemperature": "first-use",
+      "sourceCaption": true,
+      "translatedCaption": true,
+      "nonSilentPlayback": true,
+      "inputFrames": 12,
+      "playbackEndToReadyMs": 366,
+      "inputEndToReadyMs": 5807,
+      "completionSignal": false,
+      "probe": {
+        "micRequests": 1,
+        "firstInput": 5205.20000000298,
+        "lastInput": 6295.39999999851,
+        "inputFrames": 12,
+        "sourceAt": 8101.80000000447,
+        "translationAt": 8352.70000000298,
+        "playbackAt": 10235.39999999851,
+        "playbackPeak": 1,
+        "renderedSourceAnySide": true,
+        "renderedTranslationAnySide": true,
+        "recoveryAction": "Pause",
+        "wireSource": true,
+        "lastWireSourceAt": 8095.20000000298,
+        "sourceLanguageCodes": [
+          "en"
+        ],
+        "sourceCodesByTarget": {
+          "ar": [
+            "en"
+          ]
+        },
+        "firstWordPresent": true,
+        "wireTranslation": true,
+        "lastWireTranslationAt": 8349.70000000298,
+        "lastWireAudioAt": 11979.39999999851,
+        "wireAudioSeconds": 4.25,
+        "wireNonzeroSeconds": 1.4359583333333334,
+        "lastNonzeroWireAt": 9476.30000000447,
+        "playbackNodesStarted": 16,
+        "scheduledPlaybackSeconds": 1.5153750000000004,
+        "maximumPlaybackQueueMs": 1315.374999999995,
+        "lastAudibleAt": 11735.10000000149,
+        "playbackNodesEnded": 16,
+        "playbackEndedAt": 11736.39999999851,
+        "readyAt": 12102
+      },
+      "press": {
+        "phaseAtAttempt": "ready",
+        "activePlaybackNodes": 0,
+        "acceptedMs": 44.9,
+        "stopMs": null,
+        "queueEmptyBeforeCapture": true,
+        "currentCaptionsClear": true,
+        "listenerHidden": true,
+        "input": {
+          "scheduledAt": 4977.80000000447,
+          "language": "en"
+        }
+      },
+      "timing": {
+        "referenceSpeechAt": 5068.92500000447,
+        "referenceSpeechObservedAt": 5136.30000000447,
+        "referencePacketMs": 100,
+        "readyToReferenceSpeechMs": 218,
+        "readyToCapturedSpeechMs": 355,
+        "pressToReferenceSpeechMs": 210,
+        "pressToCapturedSpeechMs": 346
+      },
+      "voice": {
+        "gaps": 0,
+        "gapMs": 0,
+        "overlaps": 0,
+        "overlapMs": 0,
+        "late": 0,
+        "peak": 0.826446533203125,
+        "maximumGain": 1,
+        "captureDispatchMs": 0.8000000044703484,
+        "firstTranslationAt": 8349.70000000298,
+        "ttsRequestAt": 8350.10000000149,
+        "firstWireAt": 8376,
+        "providerRate": 24000,
+        "ttsStatus": 200,
+        "ttsAt": 10037.10000000149,
+        "previousEnd": 8.746041666666661,
+        "bufferRate": 24000,
+        "contextRate": 48000,
+        "playbackRate": 1,
+        "firstScheduledAt": 10037.30000000447,
+        "micEnabled": false,
+        "sampleAt": 10273.328999998508,
+        "endAt": 11736.39999999851,
+        "nativeAudioSessionAvailable": false,
+        "firstChunkToMeterMs": 198,
+        "firstChunkToOutputEstimateMs": 236,
+        "liveChunkToMeterMs": 1859,
+        "translatedTextToMeterMs": 1886,
+        "voicedInputEndToMeterMs": 3940,
+        "longTaskCount": 0,
+        "longTaskMs": 0
+      },
+      "onset": {
+        "inputPackets": 48,
+        "referencePackets": 72,
+        "firstSentVoicedAt": 5208.80000000447,
+        "referenceSpeechAt": 5068.92500000447,
+        "referenceSpeechObservedAt": 5136.30000000447,
+        "referencePacketMs": 100,
+        "inputSocketIds": [
+          1
+        ],
+        "sourceSocketIds": [
+          1
+        ],
+        "foreignCaptionSocketIds": [],
+        "waveform": {
+          "status": "inconclusive",
+          "reason": "head_changed_or_processed",
+          "comparedMs": 300,
+          "alignmentMs": 151.6,
+          "anchorCorrelation": 0.9807,
+          "headCorrelation": 0.8604,
+          "headNormalizedError": 0.5339,
+          "missingPrefixMs": 0
+        },
+        "sourceEnvelope": {
+          "comparedMs": 300,
+          "alignmentMs": 210,
+          "anchorCorrelation": 0.9703,
+          "headEnvelopeCorrelation": 0.8983,
+          "headEnergyCoverage": 1
+        },
+        "processedReference": {
+          "status": "not_clipped",
+          "reason": "source_head_present",
+          "comparedMs": 300,
+          "alignmentMs": 141.6,
+          "anchorCorrelation": 1,
+          "headCorrelation": 1,
+          "headNormalizedError": 0.0001,
+          "missingPrefixMs": 0
+        },
+        "sourceFirstWord": {
+          "expected": "where",
+          "observed": "where",
+          "exactMatch": true,
+          "questionWord": true
+        }
+      },
+      "appClipping": {
+        "verdict": "not_clipped",
+        "reason": "same_processed_reference"
+      }
+    },
+    {
+      "turn": 2,
+      "source": "ar",
+      "target": "en",
+      "captureTemperature": "warm",
+      "directionTemperature": "first-use",
+      "sourceCaption": true,
+      "translatedCaption": true,
+      "nonSilentPlayback": true,
+      "inputFrames": 14,
+      "playbackEndToReadyMs": 355,
+      "inputEndToReadyMs": 4434,
+      "completionSignal": false,
+      "probe": {
+        "micRequests": 1,
+        "firstInput": 12385.70000000298,
+        "lastInput": 13686,
+        "inputFrames": 14,
+        "sourceAt": 15434.89999999851,
+        "translationAt": 15584.39999999851,
+        "playbackAt": 15785,
+        "playbackPeak": 1,
+        "renderedSourceAnySide": true,
+        "renderedTranslationAnySide": true,
+        "recoveryAction": "Pause",
+        "wireSource": true,
+        "lastWireSourceAt": 15419.30000000447,
+        "sourceLanguageCodes": [
+          "ar"
+        ],
+        "sourceCodesByTarget": {
+          "en": [
+            "ar"
+          ]
+        },
+        "firstWordPresent": true,
+        "wireTranslation": true,
+        "lastWireTranslationAt": 15576.20000000298,
+        "lastWireAudioAt": 17995.60000000149,
+        "wireAudioSeconds": 3,
+        "wireNonzeroSeconds": 1.752625,
+        "lastNonzeroWireAt": 17000.39999999851,
+        "playbackNodesStarted": 8,
+        "scheduledPlaybackSeconds": 1.9942083333333334,
+        "maximumPlaybackQueueMs": 764.2083333333325,
+        "lastAudibleAt": 17635,
+        "playbackNodesEnded": 8,
+        "playbackEndedAt": 17765.10000000149,
+        "readyAt": 18119.70000000298
+      },
+      "press": {
+        "phaseAtAttempt": "ready",
+        "activePlaybackNodes": 0,
+        "acceptedMs": 48.2,
+        "stopMs": null,
+        "queueEmptyBeforeCapture": true,
+        "currentCaptionsClear": true,
+        "listenerHidden": true,
+        "input": {
+          "scheduledAt": 12269.80000000447,
+          "language": "ar"
+        }
+      },
+      "timing": {
+        "referenceSpeechAt": 12280.80000000447,
+        "referenceSpeechObservedAt": 12336.30000000447,
+        "referencePacketMs": 100,
+        "readyToReferenceSpeechMs": 179,
+        "readyToCapturedSpeechMs": 284,
+        "pressToReferenceSpeechMs": 143,
+        "pressToCapturedSpeechMs": 248
+      },
+      "voice": {
+        "gaps": 0,
+        "gapMs": 0,
+        "overlaps": 0,
+        "overlapMs": 0,
+        "late": 0,
+        "peak": 0.762664794921875,
+        "maximumGain": 1,
+        "captureDispatchMs": 1.0999999940395355,
+        "firstTranslationAt": 15576.20000000298,
+        "firstWireAt": 15590.5,
+        "providerRate": 24000,
+        "previousEnd": 14.774208333333332,
+        "bufferRate": 24000,
+        "contextRate": 48000,
+        "playbackRate": 1,
+        "firstScheduledAt": 15591.70000000298,
+        "micEnabled": false,
+        "sampleAt": 15816.808666666666,
+        "endAt": 17765.10000000149,
+        "nativeAudioSessionAvailable": false,
+        "firstChunkToMeterMs": 195,
+        "firstChunkToOutputEstimateMs": 226,
+        "liveChunkToMeterMs": 195,
+        "translatedTextToMeterMs": 209,
+        "voicedInputEndToMeterMs": 2099,
+        "longTaskCount": 0,
+        "longTaskMs": 0
+      },
+      "onset": {
+        "inputPackets": 50,
+        "referencePackets": 65,
+        "firstSentVoicedAt": 12487,
+        "referenceSpeechAt": 12280.80000000447,
+        "referenceSpeechObservedAt": 12336.30000000447,
+        "referencePacketMs": 100,
+        "inputSocketIds": [
+          2
+        ],
+        "sourceSocketIds": [
+          2
+        ],
+        "foreignCaptionSocketIds": [],
+        "waveform": {
+          "status": "not_clipped",
+          "reason": "source_head_present",
+          "comparedMs": 300,
+          "alignmentMs": 106.4,
+          "anchorCorrelation": 0.9898,
+          "headCorrelation": 0.9858,
+          "headNormalizedError": 0.1698,
+          "missingPrefixMs": 0
+        },
+        "sourceEnvelope": {
+          "comparedMs": 300,
+          "alignmentMs": 250,
+          "anchorCorrelation": 0.9906,
+          "headEnvelopeCorrelation": 0.9973,
+          "headEnergyCoverage": 1
+        },
+        "processedReference": {
+          "status": "not_clipped",
+          "reason": "source_head_present",
+          "comparedMs": 300,
+          "alignmentMs": 96.4,
+          "anchorCorrelation": 1,
+          "headCorrelation": 1,
+          "headNormalizedError": 0.0001,
+          "missingPrefixMs": 0
+        },
+        "sourceFirstWord": {
+          "expected": "فين",
+          "observed": "فين",
+          "exactMatch": true,
+          "questionWord": true
+        }
+      },
+      "appClipping": {
+        "verdict": "not_clipped",
+        "reason": "same_processed_reference"
+      }
+    }
+  ],
+  "endCleanup": {
+    "sockets": 2,
+    "closedSockets": 2,
+    "tracks": 1,
+    "endedTracks": 1,
+    "pendingMicrophones": 0
+  },
+  "referenceCleanup": {
+    "tracks": 1,
+    "ended": 1
+  },
+  "inputCleanup": {
+    "tracks": 1,
+    "endedTracks": 1,
+    "contexts": 1,
+    "closedContexts": 1,
+    "activeSources": 0
+  },
+  "ttsRequests": 1,
+  "gesture": "30ms pointer tap; microphone off observed without another gesture before checking each translation"
+}
