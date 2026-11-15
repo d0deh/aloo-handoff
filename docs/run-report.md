@@ -291,3 +291,6 @@ Needs the owner:
 - Part 3: build, lint, typecheck, 457 units and 267 browser tests passed; four optional recordings skipped. One dark Arabic/English review at 320×568 and 375×812 and twelve 390×844 guide images, including blank access fields, were inspected. [Tester guide images](guide/README.md)
 - Remaining: 1.6 seconds of silence can end a turn during a long pause in thought; the Auto recovery button still says Hold. Real-phone, acoustic, and broader dialect reliability remain unverified.
 - Deployed `7a6b5e4` to alo-next Worker `90c06153-1feb-4f1f-a8bd-5a1aa59202b3` at 100%; alo-test and the passcode stayed unchanged. A single live pair passed: both taps ended capture without further input and returned captions/audio; playback-to-ready 365ms (en→ar) and 618ms (ar→en). Both sockets and all input resources closed. English first-word waveform comparison remains inconclusive. Total 10/10 units, ledger 154/154. [Safe receipt](live-browser/uncle-final-uncle-tap-1794751109198.json).
+
+## 2026-11-15 — POLISH_DEPLOY
+- Approved upright polish adds the half-disc voice field, prompts above their buttons, and caption fades. Build, lint, typecheck, 457 unit tests and 267 browser tests passed. Four optional recordings skipped. Release target is `alo-next` with public header verification.

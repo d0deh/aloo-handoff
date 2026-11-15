@@ -208,3 +208,21 @@ button.hold-button[aria-disabled=true] { cursor:default; }
   .voice-transfer { background:var(--transfer-voice); }
   .conversation[data-transfer-active=true] .voice-transfer { opacity:.06; }
 }
+
+/* Polish: the voice field is a flat half disc rising behind the speaker's button, like the mark. */
+.conversation[data-layout=upright] .voice-field {
+  --disc:min(150vi,720px);
+  inline-size:var(--disc); block-size:var(--disc); inset-inline:calc(50% - var(--disc) / 2) auto; inset-block-end:calc(var(--disc) / -2);
+  border-radius:50%; background:var(--fill); opacity:0; transform-origin:50% 50%;
+  transform:scale(calc(.55 + var(--voice-level) * .45));
+  transition:opacity var(--motion-state) var(--ease-settle),transform var(--motion-press) var(--ease-settle);
+}
+.conversation[data-layout=upright] .speaker[data-listening=true] .voice-field { opacity:.22; }
+.conversation[data-layout=upright][data-fields-off=true] .speaker .voice-field { opacity:0; }
+/* First prompts sit above the button they describe. */
+.conversation[data-layout=upright] .conversation-empty { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:end; align-items:start; gap:var(--s3); }
+.conversation[data-layout=upright] .conversation-empty .first-turn-prompt { font-size:var(--text-lg); font-weight:600; }
+.conversation-thread > .caption-source { font-size:var(--text-xl); font-weight:500; color:var(--text); }
+/* New text and the listener card fade in; nothing moves, so measurements stay exact. */
+@keyframes appear { from { opacity:0; } }
+.listener-overlay,.current-exchange p,.conversation-thread > .caption-source { animation:appear var(--motion-state) var(--ease-settle) both; }
