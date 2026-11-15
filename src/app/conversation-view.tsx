@@ -142,6 +142,7 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'||stoppedAuto?copy.paused:blocked?copy.wait:copy.ready;
   const canFinish=latched&&listening;
   const label=canFinish?copy.finish:listening?copy.listening:blocked?status:copy.hold;
+  const buttonText=canFinish?label:layout==='upright'||(!listening&&!blocked)?language.native:label;
   const singleAuto=layout==='upright'&&snapshot.mode==='auto';
   const detected=singleAuto&&snapshot.activeSide?languages.find(value=>value.code===settings[snapshot.activeSide!])!:null;
   const [noticeBefore,noticeAfter]=copy.notice.split('{provider}');
@@ -197,13 +198,13 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
         <p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>
       </div>}
     </div>}
-    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={layout==='upright'?`${language.native} — ${label}`:label}
+    {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={`${language.native} — ${label}`}
       onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){closeLatch();return;}holdHaptic(!blocked);if(blocked)return;pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();setLatched(false);heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
       onPointerMove={movePointer}
       onPointerLeave={movePointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
       onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){closeLatch();return;}holdHaptic(!blocked);if(!blocked){pressedAt.current=performance.now();onPress();setLatched(false);heldKey.current=event.key;controller.hold(side);}}}}
       onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();if(quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);}}} onBlur={event=>{if(heldKey.current!==null||!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('.layout-switch')))endHold(event.currentTarget);}}>
-      <TalkSignal meter={meter} side={side}/><span>{layout==='upright'&&!canFinish?language.native:label}</span>
+      <TalkSignal meter={meter} side={side}/><span>{buttonText}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'} role={singleAuto?'status':undefined} aria-live={singleAuto?'polite':undefined} aria-atomic={singleAuto||undefined} lang={detected?.code??language.code} dir={(detected??language).rtl?'rtl':'ltr'}><TalkSignal meter={meter} side={side} captureOff={stoppedAuto}/><span>{stoppedAuto?panelCopy[(detected??language).code].paused:detected?.native??status}</span></div>}
   </section>;
 }
@@ -218,6 +219,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const [presented,setPresented]=useState<{id:number;side:Side;text:string}|null>(null);
   const [dismissed,setDismissed]=useState(0);
   const followCaptionEnd=useRef(new WeakMap<HTMLElement,boolean>());
+  const captionViewport=useRef(new WeakMap<HTMLElement,{width:number;height:number}>());
   const lastContent=useRef<{id:number;captions:Snapshot['captions'];reader?:string}|null>(null);
   const from=snapshot.activeSide??(['a','b'] as const).find(side=>snapshot.captions[side].source||snapshot.captions[side].translation)??'a';
   const currentCaption=snapshot.captions[from];
@@ -243,14 +245,19 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     const newTurn=previous?.id!==snapshot.turnId;
     const newText=newTurn||previous?.captions!==snapshot.captions||previous?.reader!==presented?.text;
     lastContent.current={id:snapshot.turnId,captions:snapshot.captions,reader:presented?.text};
-    const follow=followCaptionEnd.current;
+    const follow=followCaptionEnd.current,viewports=captionViewport.current;
     const paint=(followNewText=false)=>scrollers.forEach(scroll=>{
       measureCaptionOverflow(scroll);
       const choice=follow.get(scroll);
+      const previousViewport=viewports.get(scroll);
+      const width=scroll.clientWidth,height=scroll.clientHeight;
+      const resized=previousViewport&&(previousViewport.width!==width||previousViewport.height!==height);
+      viewports.set(scroll,{width,height});
       // Leave an opening full-size reader at its first line. Subsequent
-      // arrivals follow the end until the user scrolls back.
+      // arrivals follow the end until the user scrolls back. Remeasuring
+      // overflow at the same viewport size must preserve the scroll position.
       const reader=scroll.classList.contains('listener-text-box');
-      if((reader?followNewText&&choice!==undefined:followNewText||choice===true)&&
+      if((reader?followNewText&&choice!==undefined:followNewText||resized&&choice===true)&&
         (newTurn||choice!==false))scroll.scrollTop=scroll.scrollHeight;
       if(newTurn||choice===undefined)follow.set(scroll,true);
       clipCaptions(scroll);
@@ -353,10 +360,10 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     return()=>{cancelAnimationFrame(frame);reset();};
   },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode,snapshot.muted,waiting,layout]);
   const ar=locale==='ar';
-  const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use hold to talk',home:'Home',mic:'Microphone live',off:'Microphone off'};
+  const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use tap to talk',home:'Home',mic:'Microphone live',off:'Microphone off'};
   const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
   const messageCode=snapshot.error==='idle'?'idle':issue??(phase==='paused'?'paused':null);
-  const noticeOnly=issue==='speech_partial'||(issue==='no_translation'&&snapshot.phase==='ready'&&snapshot.mode==='hold')||
+  const noticeOnly=issue==='speech_partial'||issue==='language_mismatch'||(issue==='no_translation'&&snapshot.phase==='ready'&&snapshot.mode==='hold')||
     (issue==='long_utterance'&&(snapshot.mode==='hold'||snapshot.phase!=='ready')&&snapshot.phase!=='paused');
   const recovery=!!issue&&!noticeOnly;
   const needsHome=issue==='tester_access_required'||issue==='rate_limited'||issue==='daily_budget_exhausted';

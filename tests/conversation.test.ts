@@ -229,6 +229,17 @@ describe('Saudi voice', () => {
 });
 
 describe('Hold takeover and connection ownership',()=>{
+  it.each(['source','target'] as const)('drops audio when the provider reports an out-of-pair %s language',async kind=>{
+    const f=make();await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());
+    const provider=f.sessions.a[0];
+    f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    if(kind==='source')provider.source({text:'ありがとうございます',language:'ja'});
+    else provider.text({text:'Guten Tag.',language:'de'});
+    provider.audio(frame());
+    expect(f.audio.playCalls).toHaveLength(0);
+    expect(f.controller.getSnapshot()).toMatchObject({phase:'ready',error:'language_mismatch',micLive:false});
+    f.controller.end();
+  });
   it('retains the continuous Auto connections when replay drains and listening resumes',async()=>{
     const f=make({mode:'auto'});await f.controller.start();f.audio.frameHandler(frame());f.sessions.a[0].source({text:'fixture source',language:'ar'});
     await vi.advanceTimersByTimeAsync(600);f.audio.frameHandler(frame(0));f.sessions.a[0].audio(frame());f.sessions.a[0].done();f.audio.drainHandler();await vi.advanceTimersByTimeAsync(800);

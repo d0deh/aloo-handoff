@@ -1,3 +1,4 @@
+import { tapTiming } from '../src/core/tap';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {test,expect} from './browser-fixtures';
 import {installFixture,hold,tone} from './conversation-fixture';
@@ -56,6 +57,7 @@ for(const layout of ['upright','face-to-face'] as const)test(`layout interruptio
     await expect(page.getByTestId(`source-${side}`)).toHaveText(source==='ar'?'أين المدخل؟':'Where is the entrance?');
     if(index%2===0){await page.locator('.layout-switch').click();await phase('listening');}
     await shot(`interrupt-${index+1}-capturing`);
+    await page.waitForTimeout(tapTiming.holdMs + 30);
     await page.locator(`.speaker-${side} .hold-button`).dispatchEvent('pointerup',{pointerId:101+index,pointerType:'touch',button:0});await fixture.voice(false);await phase('translating');
     fixture.translate(target,'',target==='en'?'There by the blue door.':'هناك عند الباب الأزرق.',source,index===5?.3:8);await phase('speaking');await shot(`interrupt-${index+1}-translated`);
     checks.push({turn:index+1,side,...measurement,staleCaptionAbsent:true,staleAudioNotScheduled:true});

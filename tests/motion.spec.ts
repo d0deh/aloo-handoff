@@ -1,3 +1,4 @@
+import { tapTiming } from '../src/core/tap';
 import { expect, test, type Page } from './browser-fixtures';
 import { installFixture, startEnglish, hold, ready, tone } from './conversation-fixture';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -254,7 +255,7 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   await page.mouse.move(mouse.x, mouse.y);
   await page.mouse.down();
   await expect.poll(() => page.evaluate(() => ({ feedback: window.__aloMotionProbe.feedback.length, targets: window.__aloMotionProbe.pointerTargets }))).toMatchObject({ feedback: 1 });
-  await page.waitForTimeout(360);
+  await page.waitForTimeout(tapTiming.holdMs + 30);
   await page.mouse.up();
   await ready(page);
   const cdp = await context.newCDPSession(page);
@@ -262,7 +263,7 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   const touch = await point();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...touch, id: 1 }] });
   await expect.poll(() => page.evaluate(() => window.__aloMotionProbe.feedback.length)).toBe(2);
-  await page.waitForTimeout(360);
+  await page.waitForTimeout(tapTiming.holdMs + 30);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await ready(page);
   const probe = await page.evaluate(() => window.__aloMotionProbe);

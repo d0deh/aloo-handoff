@@ -187,7 +187,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
       probe.renderedSourceAnySide ||= Array.from(document.querySelectorAll('[data-testid^="source-"]')).some(node=>!!node.textContent?.trim());
       probe.renderedTranslationAnySide ||= Array.from(document.querySelectorAll('[data-testid^="translation-"]')).some(node=>!!node.textContent?.trim());
       const action=document.querySelector('.session-primary')?.getAttribute?.('aria-label');
-      probe.recoveryAction=action&&['Pause','Resume','Reconnect','Home','Use hold to talk'].includes(action)?action:null;
+      probe.recoveryAction=action&&['Pause','Resume','Reconnect','Home','Use tap to talk'].includes(action)?action:null;
     }
     const source=probe.firstInput?document.querySelector(`[data-testid="source-${sourceSide}"]`)?.textContent?.trim():undefined;
     if(source){probe.sourceAt ||= now;probe.firstWordPresent=firstLanguage==='en'?/^where\b/i.test(source):/^(?:فين|أين|اين)/.test(source);}

@@ -43,8 +43,9 @@ test('a quick tap stays open, the second tap closes, and a long press releases w
   await expect(mic).toHaveText('Microphone off');expect(blockedNetwork).toEqual([]);
 });
 
-test('a 500 ms press still latches and offers a localized finish action',async({page})=>{
-  await installFixture(page);await startEnglish(page);
+for(const layout of ['upright','face-to-face'] as const)test(`a 500 ms press still latches and offers a localized finish action in ${layout}`,async({page})=>{
+  await installFixture(page);await page.addInitScript(layout=>localStorage.setItem('alo.conversation-layout',layout),layout);await startEnglish(page);
+  await expect(page.locator('.conversation')).toHaveAttribute('data-layout',layout);
   const talk=page.locator('.speaker-a .hold-button');
   await talk.click({delay:500});
   await expect(page.locator('.mic-state')).toHaveText('Microphone live');
@@ -361,9 +362,9 @@ for(const layout of ['upright','face-to-face'] as const)test(`Auto conflicting F
   // Exact live failure metadata: Arabic-target stream identifies Arabic;
   // English-target stream labels the same next utterance as Finnish.
   fixture.source('ar','أين المدخل؟','ar');fixture.translate('en','أين المدخل؟','The entrance is over there.','fi',3);
-  const sheet=page.locator('.recovery-sheet'),manual=sheet.getByRole('button',{name:'Use hold to talk',exact:true});
+  const sheet=page.locator('.recovery-sheet'),manual=sheet.getByRole('button',{name:'Use tap to talk',exact:true});
   await expect(sheet.getByText('Speaker not identified.',{exact:true})).toBeVisible();await expect(sheet.getByText('لم يتضح المتحدث.',{exact:true})).toBeVisible();
-  await expect(manual).toBeVisible();await expect(manual).toBeEnabled();await expect(manual.locator('[lang=en]')).toHaveText('Use hold to talk');await expect(manual.locator('[lang=ar]')).toHaveText('استخدم الضغط للتحدث');
+  await expect(manual).toBeVisible();await expect(manual).toBeEnabled();await expect(manual.locator('[lang=en]')).toHaveText('Use tap to talk');await expect(manual.locator('[lang=ar]')).toHaveText('استخدم الضغط للتحدث');
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','ready');
   const inputAtStop=fixture.nonzeroCount();
   fixture.translate('en','late source','late translation','ar',3);fixture.translate('ar','late source','ترجمة متأخرة','en',3);

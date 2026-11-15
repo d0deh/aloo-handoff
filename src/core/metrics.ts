@@ -9,6 +9,7 @@ export type UtteranceMetric = {
   sourceLanguage: Language | null;
   targetLanguage: Language | null;
   mode: Mode;
+  playbackVoice?: 'live'|'saudi';
   firstTranslatedCaptionMs: number | null;
   firstSourceCaptionMs: number | null;
   firstAudioReceivedMs: number | null;
@@ -37,6 +38,7 @@ export type MetricSummary = {
   languageA: Language;
   languageB: Language;
   mode: Mode;
+  playbackVoice?: UtteranceMetric['playbackVoice'];
   count: number;
   captionSamples: number;
   audioSamples: number;
@@ -55,7 +57,7 @@ export type MetricSummary = {
 export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummary[] {
   const groups = new Map<string, UtteranceMetric[]>();
   for (const row of rows) {
-    const key = `${row.provider}:${row.languageA}:${row.languageB}:${row.mode}`;
+    const key = `${row.provider}:${row.languageA}:${row.languageB}:${row.mode}:${row.playbackVoice??''}`;
     const group = groups.get(key) ?? [];
     group.push(row);
     groups.set(key, group);
@@ -67,7 +69,7 @@ export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummar
     const samples = (key: 'firstSourceCaptionMs'|'firstAudioReceivedMs'|'playbackOnsetMs') => valid.flatMap(row => row[key] === null || (key === 'playbackOnsetMs' && row.muted) ? [] : [row[key]]);
     return {
       provider: group[0].provider, languageA: group[0].languageA, languageB: group[0].languageB,
-      mode: group[0].mode, count: group.length, captionSamples: caption.length, audioSamples: audio.length,
+      mode: group[0].mode, playbackVoice:group[0].playbackVoice, count: group.length, captionSamples: caption.length, audioSamples: audio.length,
       firstCaptionMedian: percentile(caption, 50), firstCaptionP95: percentile(caption, 95),
       endToAudioMedian: percentile(audio, 50), endToAudioP95: percentile(audio, 95),
       sourceMedian: percentile(samples('firstSourceCaptionMs'), 50), sourceP95: percentile(samples('firstSourceCaptionMs'), 95),
@@ -77,7 +79,7 @@ export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummar
   });
 }
 
-const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstSourceCaptionMs', 'firstTranslatedCaptionMs', 'firstAudioReceivedMs', 'playbackOnsetMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome'];
+const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstSourceCaptionMs', 'firstTranslatedCaptionMs', 'firstAudioReceivedMs', 'playbackOnsetMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome', 'playbackVoice'];
 export function metricsToCsv(rows: readonly UtteranceMetric[]): string {
   const cell = (value: unknown) => {
     const valueString = value === null || value === undefined ? '' : String(value);
@@ -104,6 +106,8 @@ export function parseMetrics(raw: string | null): UtteranceMetric[] {
         timing(item.firstSourceCaptionMs) && timing(item.firstTranslatedCaptionMs) && timing(item.firstAudioReceivedMs) && timing(item.playbackOnsetMs) && timing(item.endToAudioMs) &&
         typeof item.audioSecondsSent === 'number' && Number.isFinite(item.audioSecondsSent) && item.audioSecondsSent >= 0 &&
         typeof item.muted === 'boolean' && ['completed','cancelled','no_output','ambiguous','error'].includes(String(item.outcome));
-    }).slice(-MAX_METRICS).map(row => Object.fromEntries(metricColumns.map(key => [key, row[key]])) as UtteranceMetric);
+    }).slice(-MAX_METRICS).map(row => Object.fromEntries(metricColumns
+      .filter(key=>key!=='playbackVoice'||row.playbackVoice==='live'||row.playbackVoice==='saudi')
+      .map(key => [key, row[key]])) as UtteranceMetric);
   } catch { return []; }
 }

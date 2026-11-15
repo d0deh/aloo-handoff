@@ -9,6 +9,7 @@ export const messages = {
   no_translation: { en:'No translated audio arrived. Try speaking again.', ar:'لم يصل صوت مترجم. حاول التحدث مجددًا.' },
   speech_partial: { en:'Read the translation for any missing audio.', ar:'اقرأ الترجمة للأجزاء التي لم تُشغَّل.' },
   ambiguous_direction: { en:'Speaker not identified.', ar:'لم يتضح المتحدث.' },
+  language_mismatch: { en:'The detected language differs from the selected languages. Check the pair and try again.', ar:'اللغة المكتشفة تختلف عن اللغات المختارة. تحقّق من الاختيار وحاول مجددًا.' },
   tester_access_required: { en:'Tester access expired. Return Home and enter the passcode.', ar:'انتهت صلاحية الدخول. ارجع للرئيسية وأدخل الرمز.' },
   tester_not_configured: { en:'Tester access is not available yet.', ar:'دخول المختبرين غير متاح بعد.' },
   rate_limited: { en:'Session limit reached.', ar:'بلغنا حد الجلسات.' },

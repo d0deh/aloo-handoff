@@ -5,7 +5,7 @@ import { panelCopy } from './panel-copy';
 export type RecoveryAction = 'resume' | 'reconnect' | 'home' | 'manual';
 export const recoveryActions: Record<Language, Record<RecoveryAction, string>> = {
   ar: { resume:'متابعة', reconnect:'إعادة الاتصال', home:'الرئيسية', manual:'استخدم الضغط للتحدث' },
-  en: { resume:'Resume', reconnect:'Reconnect', home:'Home', manual:'Use hold to talk' },
+  en: { resume:'Resume', reconnect:'Reconnect', home:'Home', manual:'Use tap to talk' },
   zh: { resume:'继续', reconnect:'重新连接', home:'主页', manual:'按住说话' },
   ur: { resume:'جاری رکھیں', reconnect:'دوبارہ جڑیں', home:'ابتدائی صفحہ', manual:'بولنے کے لیے دبائے رکھیں' },
   hi: { resume:'जारी रखें', reconnect:'फिर से जोड़ें', home:'होम', manual:'बोलने के लिए दबाए रखें' },
@@ -24,7 +24,7 @@ const problemCodes: Record<string, Problem> = {
   daily_budget_exhausted:'daily', rate_limited:'limit',
   long_utterance:'long', output_too_long:'long',
   no_translation:'empty', no_output:'empty', translation_timeout:'empty',
-  ambiguous_direction:'direction', tester_access_required:'access',
+  ambiguous_direction:'direction', language_mismatch:'direction', tester_access_required:'access',
   unsupported_pair:'unsupported', audio_unsupported:'unsupported', provider_not_configured:'unavailable', tester_not_configured:'unavailable',
 };
 // Short participant-facing recovery copy. Server/debug details remain in messages.ts.

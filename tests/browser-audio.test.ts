@@ -53,6 +53,17 @@ it.each([.513,.855])('rebuilds a cushion after an audit packet gap of %s seconds
   for(let i=2;i<context.starts.length;i++)expect(context.starts[i]-context.starts[i-1]).toBeCloseTo(.1,8);
   audio.close();
 });
+it.each([[154,0],[513,548],[855,890]])('plays both audit packets at %d ms spacing with a %d ms gap', (spacing,gap)=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const audio=new BrowserAudio(),context=audio.context as unknown as Context;
+  const packet={samples:new Float32Array(2400).fill(.2),sampleRate:24000};
+  audio.play(packet);
+  context.currentTime=spacing/1000;vi.advanceTimersByTime(spacing);audio.play(packet);
+  context.currentTime+=.3;vi.advanceTimersByTime(300);
+  expect(context.starts).toHaveLength(2);
+  expect(Math.round((context.starts[1]-context.starts[0]-.1)*1000)).toBe(gap);
+  audio.close();
+});
 it('keeps last-millisecond arrivals contiguous and plays a short tail at the bounded rebuffer deadline', () => {
   vi.useFakeTimers();vi.stubGlobal('window', { AudioContext: Context });
   const audio = new BrowserAudio();

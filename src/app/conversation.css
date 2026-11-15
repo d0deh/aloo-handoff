@@ -39,6 +39,8 @@
 .caption-scroll[data-more-before=true] { --scroll-before:var(--line-strong); }
 .caption-scroll[data-more-after=true] { --scroll-after:var(--line-strong); }
 .translation-wait { margin-block:var(--s2); color:var(--muted); font-size:var(--text-sm); }
+.speaker[data-waiting=true] .caption-source { font-size:var(--text-lg); }
+.speaker[data-waiting=true] .translation-wait { margin-block:var(--s1) 0; line-height:1.35; }
 .caption-bridge { position:fixed; z-index:6; inset:0; overflow:hidden; pointer-events:none; }
 .conversation[data-view-moving=true] .speaker { overflow:visible; z-index:4; }
 .caption-scroll .caption-main { position:relative; font-size:var(--text-caption); line-height:1.15; font-weight:600; }

@@ -248,7 +248,7 @@ test('Auto fixture detects direction, gates audio playback and offers manual fal
   fixture.source('en', 'bonjour', 'fr-FR');
   await expect(page.getByText('Speaker not identified.', { exact: true })).toBeVisible();
   await expect(page.locator('.mic-state')).toHaveText('Microphone off');
-  await page.getByRole('button', { name: 'Use hold to talk', exact: true }).click();
+  await page.getByRole('button', { name: 'Use tap to talk', exact: true }).click();
   await ready(page);
   await fixture.voice(false);
   await page.getByRole('button', { name: 'End', exact: true }).click();
@@ -628,7 +628,10 @@ test('both facing panels retain waiting feedback and a new voiced Hold renews it
   await hold(page,button);await expect.poll(()=>fixture.nonzeroCount()).toBeGreaterThan(0);
   await page.keyboard.up('Space');await fixture.voice(false);await expect(conversation).toHaveAttribute('data-phase','translating');
   const waiting=page.locator('.speaker[data-waiting=true] .hold-button');
-  await expect(waiting).toHaveCount(2);await expect(waiting).toHaveText(['Tap to talk','اضغط للتحدث']);
+  await expect(waiting).toHaveCount(1);await expect(waiting).toHaveText('العربية');
+  await expect(waiting).toHaveAccessibleName('العربية — اضغط للتحدث');
+  await expect(page.locator('.translation-wait')).toHaveText('Translation is coming…');
+  for(const pill of await page.locator('.speaker .hold-button').all())await expect(pill).toHaveAttribute('aria-disabled','false');
   for(const button of await waiting.all())await expect(button).toHaveAttribute('aria-disabled','false');
   await expect(page.locator('.processing-notice')).toHaveCount(0);
   await expect(conversation).toHaveAttribute('data-transfer-active','true');
@@ -662,7 +665,8 @@ test('first Home paint keeps the Start label and Terms gives privacy a full touc
   await page.goto('/');const start=page.getByRole('button',{name:'ابدأ المحادثة',exact:true});
   await expect(start).toHaveAttribute('aria-busy','true');await expect(start).toBeDisabled();release();await expect(start).toBeEnabled();
   await start.click();await page.getByLabel('رمز الدخول',{exact:true}).fill('fixture-only');await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await expect(page.locator('.consent-facts bdi')).toHaveText(['OpenAI','Google']);
+  await expect(page.locator('.consent-facts bdi[dir=ltr]')).toHaveText(['OpenAI','Google','Google']);
+  await expect(page.locator('.consent-facts p').nth(1)).toContainText('النص العربي المترجم إلى نموذج ثانٍ من Google');
   await page.goto('/terms');const privacy=page.locator('article a[href="/privacy"]');await expect(privacy).toBeVisible();
   expect((await privacy.boundingBox())!.height).toBeGreaterThanOrEqual(48);expect(blockedNetwork).toEqual([]);
 });

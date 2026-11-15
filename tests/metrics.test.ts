@@ -16,6 +16,12 @@ describe('local timing measurements',()=>{
   it('groups modes and pairs separately so a slow provider sample is not compared to another language',()=>{
     expect(summarizeMetrics([row(),row({mode:'auto'}),row({languageB:'zh'}),row({provider:'openai',languageA:'fr'})])).toHaveLength(4);
   });
+  it('separates Live, Saudi and unattributed legacy timings',()=>{
+    const values=[row({playbackVoice:'live'}),row({playbackVoice:'saudi',endToAudioMs:1900}),row()];
+    expect(summarizeMetrics(values).map(group=>group.playbackVoice)).toEqual(['live','saudi',undefined]);
+    expect(parseMetrics(JSON.stringify(values)).map(metric=>metric.playbackVoice)).toEqual(['live','saudi',undefined]);
+    expect(metricsToCsv(values).split('\r\n')[0]).toContain('playbackVoice');
+  });
   it('parses damaged storage safely and strips transcript/audio fields',()=>{
     expect(parseMetrics('garbage')).toEqual([]);expect(parseMetrics('{}')).toEqual([]);
     const parsed=parseMetrics(JSON.stringify([{...row(),transcript:'private words',audio:'private bytes'},row({audioSecondsSent:-1}),row({firstTranslatedCaptionMs:-10})]));

@@ -99,6 +99,10 @@ type Turn = {
 const sides: Side[] = ['a', 'b'];
 const opposite = (side: Side): Side => side === 'a' ? 'b' : 'a';
 const emptyCaptions = (): Record<Side, Captions> => ({a: {source:'',translation:''}, b:{source:'',translation:''}});
+function languageMismatch(code: string|undefined, allowed: readonly Language[]) {
+  const base=code?.toLowerCase().split('-')[0];
+  return !!base&&/^[a-z]{2,3}$/.test(base)&&!['und','mul','zxx'].includes(base)&&!allowed.some(language=>language===normalizeLanguage(base));
+}
 const OPENAI_QUIET_MS = 2500;
 // Continuous translation does not always emit completion flags. Keep a bounded
 // quiet fallback; any new caption/audio restarts it, including quiet nonzero PCM.
@@ -436,6 +440,9 @@ export class ConversationController {
   private sourceText(side: Side, event: TextEvent) {
     const turn = this.turn;
     if (!turn || !(turn.hasVoice || turn.probing) || !event.text) return;
+    if (turn.mode==='hold'&&languageMismatch(event.language,[this.options.settings.a,this.options.settings.b])) {
+      this.rejectHoldLanguage();return;
+    }
     if (turn.tap && /[\p{L}\p{N}]/u.test(event.text)) {
       const now = this.now();
       turn.tap.words(now);
@@ -465,6 +472,9 @@ export class ConversationController {
   private translatedText(side: Side, event: TextEvent) {
     const turn = this.turn;
     if (!turn?.hasVoice || !event.text) return;
+    if (turn.mode==='hold'&&languageMismatch(event.language,[this.options.settings[opposite(side)]])) {
+      this.rejectHoldLanguage();return;
+    }
     turn.firstTranslation[side] ??= this.now();
     turn.finished[side] = false;
     turn.translated[side] = this.speechState(turn,side)
@@ -719,6 +729,12 @@ export class ConversationController {
     this.complete('ambiguous');
     this.capture(false);
   }
+  private rejectHoldLanguage() {
+    this.capture(false);
+    this.options.audio.stopPlayback();
+    this.complete('ambiguous');
+    this.update({captions:emptyCaptions(),error:'language_mismatch'});
+  }
   private complete(outcome: UtteranceMetric['outcome'], allowCapture = true) {
     const turn = this.turn;
     this.clearTimers();
@@ -741,6 +757,7 @@ export class ConversationController {
         sourceLanguage:turn.side ? this.options.settings[turn.side] : null,
         targetLanguage:turn.side ? this.options.settings[opposite(turn.side)] : null,
         mode:turn.mode,
+        playbackVoice:turn.side&&turn.firstReceived[turn.side]!==null?(turn.saudi?.generated?'saudi':'live'):undefined,
         firstSourceCaptionMs:turn.side && turn.firstSource[turn.side] !== null ? Math.max(0,turn.firstSource[turn.side]!-turn.start) : null,
         firstTranslatedCaptionMs:turn.side && turn.firstTranslation[turn.side] !== null ? Math.max(0,turn.firstTranslation[turn.side]!-turn.start) : null,
         firstAudioReceivedMs:turn.side && turn.firstReceived[turn.side] !== null ? Math.max(0,turn.firstReceived[turn.side]!-turn.start) : null,
