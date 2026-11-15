@@ -356,7 +356,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use hold to talk',home:'Home',mic:'Microphone live',off:'Microphone off'};
   const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
   const messageCode=snapshot.error==='idle'?'idle':issue??(phase==='paused'?'paused':null);
-  const noticeOnly=(issue==='no_translation'&&snapshot.phase==='ready'&&snapshot.mode==='hold')||
+  const noticeOnly=issue==='speech_partial'||(issue==='no_translation'&&snapshot.phase==='ready'&&snapshot.mode==='hold')||
     (issue==='long_utterance'&&(snapshot.mode==='hold'||snapshot.phase!=='ready')&&snapshot.phase!=='paused');
   const recovery=!!issue&&!noticeOnly;
   const needsHome=issue==='tester_access_required'||issue==='rate_limited'||issue==='daily_budget_exhausted';

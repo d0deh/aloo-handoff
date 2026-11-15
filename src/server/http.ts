@@ -9,7 +9,7 @@ export function checkRequest(request: NextRequest) {
   if (request.headers.get('origin') !== expected || request.headers.get('sec-fetch-site') === 'cross-site') throw new SessionError('invalid_origin', 403);
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new SessionError('invalid_request', 415);
 }
-export async function readRequestBody(request: NextRequest): Promise<unknown> {
+export async function readRequestBody(request: NextRequest, maxBytes = 1024): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) throw new SessionError('invalid_request', 400);
   const decoder = new TextDecoder(); let bytes = 0; let raw = '';
@@ -17,7 +17,7 @@ export async function readRequestBody(request: NextRequest): Promise<unknown> {
     while (true) {
       const { done, value } = await reader.read(); if (done) break;
       bytes += value.byteLength;
-      if (bytes > 1024) { void reader.cancel().catch(() => {}); throw new SessionError('invalid_request', 413); }
+      if (bytes > maxBytes) { void reader.cancel().catch(() => {}); throw new SessionError('invalid_request', 413); }
       raw += decoder.decode(value, { stream: true });
     }
     raw += decoder.decode();

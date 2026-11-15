@@ -1,43 +1,50 @@
 import { decodePcm16Bytes } from '../providers/pcm';
 import type { SpeakArabic } from '../core/conversation';
+import { speechFirstAudioMs } from '../core/speech-sentences';
 
 export const speakSaudiArabic: SpeakArabic = async (text, signal, onFrame) => {
+  const deadline = new AbortController();
+  const timeout = setTimeout(()=>deadline.abort(),speechFirstAudioMs+500);
+  const requestSignal=AbortSignal.any([signal,deadline.signal]);
   const response = await fetch('/api/arabic-voice', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }), signal, cache: 'no-store', redirect: 'error',
-  });
+    body: JSON.stringify({ text }), signal:requestSignal, cache: 'no-store', redirect: 'error',
+  }).catch(error=>{clearTimeout(timeout);throw error;});
   if (!response.ok || !response.body || response.headers.get('Content-Type') !== 'audio/pcm;rate=24000') {
+    clearTimeout(timeout);
     void response.body?.cancel().catch(() => {});
     throw new Error('speech_unavailable');
   }
   const reader = response.body.getReader();
-  // Feed the scheduler 100 ms buffers, independent of transport chunk sizes.
-  const packet = new Uint8Array(4800);
-  let used = 0;
+  // Play the first complete samples as they arrive. Only a split sample needs
+  // to wait for another transport chunk.
+  let trailing: number|undefined;
   let received = false;
   try {
-    while (!signal.aborted) {
+    while (!requestSignal.aborted) {
       const { done, value } = await reader.read();
-      if (signal.aborted) break;
+      if (requestSignal.aborted) break;
       if (done) {
-        if (used) onFrame(decodePcm16Bytes(packet.subarray(0, used)));
-        if (!received) throw new Error('speech_unavailable');
+        if (!received||trailing!==undefined) throw new Error('speech_unavailable');
         return;
       }
-      received ||= value.length > 0;
-      let offset = 0;
-      while (offset < value.length && !signal.aborted) {
-        const length = Math.min(packet.length - used, value.length - offset);
-        packet.set(value.subarray(offset, offset + length), used);
-        offset += length;
-        used += length;
-        if (used === packet.length) {
-          onFrame(decodePcm16Bytes(packet));
-          used = 0;
-        }
+      if (!value.length) continue;
+      let bytes=value;
+      if (trailing!==undefined) {
+        bytes=new Uint8Array(value.length+1);
+        bytes[0]=trailing;bytes.set(value,1);
+      }
+      trailing=bytes.length%2?bytes[bytes.length-1]:undefined;
+      const length=bytes.length-(trailing===undefined?0:1);
+      if (length) {
+        clearTimeout(timeout);
+        received=true;
+        onFrame(decodePcm16Bytes(bytes.subarray(0,length)));
       }
     }
+    if (!signal.aborted) throw new Error('speech_unavailable');
   } finally {
+    clearTimeout(timeout);
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }

@@ -8,9 +8,9 @@ const rows: UtteranceMetric[] = [
   { id: 'fixture-empty', startedAt: '2026-11-12T10:01:00Z', provider: 'gemini', languageA: 'en', languageB: 'ar', sourceLanguage: null, targetLanguage: null, mode: 'hold', firstSourceCaptionMs: null, firstTranslatedCaptionMs: null, firstAudioReceivedMs: null, playbackOnsetMs: null, endToAudioMs: null, audioSecondsSent: 1.5, muted: true, outcome: 'no_output' },
 ];
 
-test('Arabic voice defaults to Live and the saved Saudi option speaks the current Arabic sentence', async ({ page, blockedNetwork }) => {
+test('Arabic voice defaults to Saudi, honors saved Live, and speaks the current Arabic sentence', async ({ page, blockedNetwork }) => {
   await page.addInitScript(() => localStorage.setItem('alo.locale','en'));
-  const fixture = await installFixture(page);
+  const fixture = await installFixture(page,{defaultArabicVoice:true});
   const requests: unknown[] = [];
   await page.route('**/api/arabic-voice', async route => {
     requests.push(route.request().postDataJSON());
@@ -18,6 +18,9 @@ test('Arabic voice defaults to Live and the saved Saudi option speaks the curren
   });
   await page.goto('/debug');
   const voice = page.getByRole('group',{name:'Arabic voice',exact:true});
+  await expect(voice.getByRole('button',{name:'Saudi',exact:true})).toHaveAttribute('aria-pressed','true');
+  await voice.getByRole('button',{name:'Live',exact:true}).click();
+  await page.reload();
   await expect(voice.getByRole('button',{name:'Live',exact:true})).toHaveAttribute('aria-pressed','true');
   await voice.getByRole('button',{name:'Saudi',exact:true}).click();
   await page.reload();

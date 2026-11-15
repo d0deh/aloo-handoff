@@ -110,8 +110,12 @@ export async function limitMint(request: NextRequest, store = rateStore(), now =
 export async function limitSaudiSpeech(request: NextRequest, store = rateStore(), now = Date.now()) {
   const ip = await store.takeWithRetry(`tts:${clientKey(request)}`, 12, 600);
   if (!ip.allowed) throw new SessionError('rate_limited', 429, ip.retryAfterSeconds);
+  // Google exposes the active project quota in AI Studio. Bound preview use
+  // conservatively and still expect the upstream service to refuse sometimes.
+  const minute = await store.takeWithRetry('tts:minute',3,60);
+  if (!minute.allowed) throw new SessionError('rate_limited',429,minute.retryAfterSeconds);
   const day = new Date(now).toISOString().slice(0, 10);
   const seconds = Math.ceil((Date.parse(`${day}T00:00:00Z`) + 86400000 - now) / 1000);
-  const daily = await store.takeWithRetry(`tts:daily:${day}`, 30, seconds);
+  const daily = await store.takeWithRetry(`tts:daily:${day}`, 10, seconds);
   if (!daily.allowed) throw new SessionError('daily_budget_exhausted', 429, daily.retryAfterSeconds);
 }

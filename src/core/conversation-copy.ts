@@ -39,10 +39,22 @@ const problems: Record<Exclude<Language,'ar'|'en'>, Record<Problem,string>> = {
   bn: { unavailable:'অনুবাদ সেবা এখনও চালু হয়নি।', permission:'ব্রাউজারের সেটিংসে মাইক্রোফোন ব্যবহারের অনুমতি দিন।', microphone:'মাইক্রোফোন পাওয়া যাচ্ছে না। পরীক্ষা করে আবার চেষ্টা করুন।', connection:'সংযোগ বিচ্ছিন্ন হয়েছে। আবার যুক্ত হোন।', session:'কথোপকথনে বিরতি হয়েছে। চালিয়ে যান।', daily:'আজকের পরীক্ষার সীমা শেষ। আগামীকাল চেষ্টা করুন।', limit:'সেশনের সীমা শেষ।', long:'কথা বলার সময়সীমা শেষ। পরের পালায় চালিয়ে যান।', empty:'অনুবাদের শব্দ আসেনি। আবার বলুন।', direction:'বক্তাকে শনাক্ত করা যায়নি। চেপে ধরে কথা বলুন।', access:'প্রবেশের মেয়াদ শেষ। মূল পাতা থেকে আবার প্রবেশ করুন।', unsupported:'এই ভাষা বা ব্রাউজার সমর্থিত নয়।' },
 };
 
+const readMissingAudio: Record<Exclude<Language,'ar'|'en'>,string> = {
+  zh:'请阅读译文，补充未播放的部分。',
+  ur:'جہاں آواز نہ آئی ہو وہاں ترجمہ پڑھیں۔',
+  hi:'जहाँ आवाज़ नहीं आई, वहाँ अनुवाद पढ़ें।',
+  id:'Baca terjemahan untuk bagian tanpa suara.',
+  tr:'Sesi gelmeyen bölümler için çeviriyi okuyun.',
+  fr:'Lisez la traduction pour les passages sans audio.',
+  es:'Lee la traducción de las partes sin audio.',
+  bn:'যে অংশের শব্দ শোনা যায়নি, তার অনুবাদ পড়ুন।',
+};
+
 export function participantRecovery(language: Language, code: string): string {
   if(code==='paused')return panelCopy[language].paused;
   if(code==='idle')return panelCopy[language].idle;
   if(language==='ar'||language==='en')return messageFor(code,language);
+  if(code==='speech_partial')return readMissingAudio[language];
   return problems[language][problemCodes[code]??'connection'];
 }
 

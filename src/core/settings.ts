@@ -14,7 +14,7 @@ export const ARABIC_VOICE_STORAGE_KEY = 'alo.arabic-voice';
 export type ArabicVoice = 'live' | 'saudi';
 
 export function readArabicVoice(raw: string | null): ArabicVoice {
-  return raw === 'saudi' ? 'saudi' : 'live';
+  return raw === 'live' ? 'live' : 'saudi';
 }
 
 export function readConversationLayout(raw: string | null): ConversationLayout {

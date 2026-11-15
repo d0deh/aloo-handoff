@@ -7,6 +7,7 @@ export const messages = {
   long_utterance: { en:'Speaking limit reached. Continue in a new turn.', ar:'بلغت الحد الأقصى للتحدث. أكمل في دور جديد.' },
   output_too_long: { en:'The translation exceeded the audio limit. Reconnect and use shorter turns.', ar:'تجاوزت الترجمة الحد الصوتي. أعد الاتصال وتحدث بجمل أقصر.' },
   no_translation: { en:'No translated audio arrived. Try speaking again.', ar:'لم يصل صوت مترجم. حاول التحدث مجددًا.' },
+  speech_partial: { en:'Read the translation for any missing audio.', ar:'اقرأ الترجمة للأجزاء التي لم تُشغَّل.' },
   ambiguous_direction: { en:'Speaker not identified.', ar:'لم يتضح المتحدث.' },
   tester_access_required: { en:'Tester access expired. Return Home and enter the passcode.', ar:'انتهت صلاحية الدخول. ارجع للرئيسية وأدخل الرمز.' },
   tester_not_configured: { en:'Tester access is not available yet.', ar:'دخول المختبرين غير متاح بعد.' },

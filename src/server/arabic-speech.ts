@@ -1,5 +1,6 @@
 import 'server-only';
 import { SessionError } from './session';
+import { speechFirstAudioMs, speechTextLimit } from '../core/speech-sentences';
 
 export const SAUDI_SPEECH_MODEL = 'gemini-3.1-flash-tts-preview';
 export const SAUDI_SPEECH_VOICE = 'Sulafat';
@@ -12,7 +13,7 @@ export function parseArabicSentence(body: unknown): string {
     throw new SessionError('invalid_request', 400);
   }
   const text = body.text.replace(/[<>]/g, '').trim();
-  if (text.length > 240 || !/\p{Script=Arabic}/u.test(text)) throw new SessionError('invalid_request', 400);
+  if (text.length > speechTextLimit || !/\p{Script=Arabic}/u.test(text)) throw new SessionError('invalid_request', 400);
   return text;
 }
 
@@ -58,6 +59,7 @@ async function* audioEvents(reader: ReadableStreamDefaultReader<string>) {
 
 export async function streamSaudiSpeech(text: string, key: string, requestSignal: AbortSignal, fetcher = fetch) {
   const abort = new AbortController();
+  const firstAudio = setTimeout(()=>abort.abort(),speechFirstAudioMs);
   const response = await fetcher(endpoint, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
@@ -74,8 +76,12 @@ export async function streamSaudiSpeech(text: string, key: string, requestSignal
     // without sending the API key to a second origin.
     redirect: 'manual',
     signal: AbortSignal.any([requestSignal, abort.signal, AbortSignal.timeout(18000)]),
+  }).catch(()=>{
+    clearTimeout(firstAudio);
+    throw new SessionError('speech_unavailable',502);
   });
   if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+    clearTimeout(firstAudio);
     void response.body?.cancel().catch(() => {});
     throw new SessionError('speech_unavailable', 502);
   }
@@ -85,14 +91,17 @@ export async function streamSaudiSpeech(text: string, key: string, requestSignal
     async pull(controller) {
       try {
         const item = await chunks.next();
+        clearTimeout(firstAudio);
         if (item.done) controller.close();
         else controller.enqueue(item.value);
       } catch {
+        clearTimeout(firstAudio);
         abort.abort();
         controller.error(new Error('speech_unavailable'));
       }
     },
     async cancel() {
+      clearTimeout(firstAudio);
       abort.abort();
       await reader.cancel().catch(() => {});
       await chunks.return(undefined).catch(() => {});

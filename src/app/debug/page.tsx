@@ -15,7 +15,7 @@ export default function Debug(){
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [storageError,setStorageError]=useState(false);
   const [loading,setLoading]=useState(true);
-  const [arabicVoice,setArabicVoice]=useState<ArabicVoice>('live');
+  const [arabicVoice,setArabicVoice]=useState<ArabicVoice>('saudi');
   useEffect(()=>{const read=()=>{try{setRows(parseMetrics(readStoredValue(METRICS_STORAGE_KEY)));setSettings(readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)));setArabicVoice(readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)));setStorageError(false);}catch{setStorageError(true);}finally{setLoading(false);}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
   function selectProvider(provider:ProviderId){const next=changeProvider(settings,provider);try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
   function selectMode(mode:Settings['mode']){const next={...settings,mode};try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
@@ -41,7 +41,7 @@ export default function Debug(){
         <button disabled={loading} aria-pressed={arabicVoice==='saudi'} onClick={()=>selectArabicVoice('saudi')}>{ar?'سعودي':'Saudi'}</button>
       </div>
     </fieldset>
-    {arabicVoice==='saudi'&&<p className="debug-note">{ar?'يرسل خادمنا النص العربي المترجم إلى Google لتحويله إلى صوت.':'Our server sends translated Arabic text to Google to generate speech.'}</p>}
+    {arabicVoice==='saudi'&&<p className="debug-note">{ar?'يرسل خادمنا النص العربي المترجم إلى نموذج صوتي ثانٍ من Google ليقرأه.':'Our server sends translated Arabic text to a second Google model to read it aloud.'}</p>}
     {settings.provider==='openai'&&<p className="debug-note">{t.unsupported.split(/(OpenAI|Gemini)/).map((part,index)=>part==='OpenAI'||part==='Gemini'?<bdi key={index} dir="ltr">{part}</bdi>:part)}</p>}
     {storageError&&<p className="debug-error" role="alert">{t.error}</p>}
     {loading?<p role="status" className="empty">{t.loading}</p>:!rows.length?<section className="debug-empty"><p className="empty">{t.empty}</p><Link className="debug-home recovery-action" href="/"><Icon name="back"/>{t.home}</Link></section>:<>

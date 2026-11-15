@@ -19,9 +19,12 @@ export function tone(seconds = 1.2): string {
   return bytes.toString('base64');
 }
 
-export async function installFixture(page: Page, options: { denied?: boolean } = {}) {
+export async function installFixture(page: Page, options: { denied?: boolean; defaultArabicVoice?: boolean } = {}) {
   await page.route('**/api/access', route => route.fulfill({ json: { access: true, providers: {openai:true,gemini:true} } }));
   const sessions: { socket: WebSocketRoute; target: string; audioFrames: number; nonzeroFrames: number; setup?: Record<string, unknown> }[] = [];
+  if (!options.defaultArabicVoice) await page.addInitScript(()=>{
+    if (localStorage.getItem('alo.arabic-voice')===null) localStorage.setItem('alo.arabic-voice','live');
+  });
   const credentials = new Map<string, string>();
   let requests = 0;
   await page.addInitScript(({ denied }) => {

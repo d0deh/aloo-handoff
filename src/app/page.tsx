@@ -29,8 +29,8 @@ import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGAC
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
 const copy={
-  ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:['تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية.','لا نخزن الصوت أو النصوص على خادمنا.','قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.'],agree:'أوافق وأبدأ',cancel:'رجوع',unavailable:(provider:string)=>`خدمة ${provider} غير مهيأة لهذا التطبيق.`,changeProvider:'تغيير الخدمة'},
-  en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:['OpenAI or Google processes your audio outside Saudi Arabia.','We do not store audio or transcripts on our server.','Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.'],agree:'Agree and start',cancel:'Go back',unavailable:(provider:string)=>`${provider} is not configured for this app.`,changeProvider:'Change provider'},
+  ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',mode:'طريقة التحدث',hold:'اضغط للتحدث',auto:'تلقائي',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:['تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية.','يرسل الصوت السعودي النص العربي المترجم إلى نموذج ثانٍ من Google ليقرأه. لا نخزن الصوت أو النصوص.','قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.'],agree:'أوافق وأبدأ',cancel:'رجوع',unavailable:(provider:string)=>`خدمة ${provider} غير مهيأة لهذا التطبيق.`,changeProvider:'تغيير الخدمة'},
+  en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',mode:'Speaking mode',hold:'Hold to talk',auto:'Auto',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:['OpenAI or Google processes your audio outside Saudi Arabia.','Saudi voice sends translated Arabic text to a second Google model to read aloud. We do not store audio or transcripts.','Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.'],agree:'Agree and start',cancel:'Go back',unavailable:(provider:string)=>`${provider} is not configured for this app.`,changeProvider:'Change provider'},
 };
 function safeWrite(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* Private browsing/storage full: the session still works. */}}
 function errorText(code:string|null|undefined,t:typeof copy.en){return messageFor(code,t===copy.ar?'ar':'en');}
@@ -200,9 +200,9 @@ export default function Home(){
       initialHistory.push({id:previous.turnId,side:sourceSide,...currentCaption});
     }
     controller.current?.end();
-    let speakArabic: typeof speakSaudiArabic | undefined;
+    let speakArabic: typeof speakSaudiArabic | undefined = speakSaudiArabic;
     try {
-      if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'saudi') speakArabic = speakSaudiArabic;
+      if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'live') speakArabic = undefined;
     } catch { /* Storage can be unavailable; Live is the default. */ }
     try{
       const audio=new BrowserAudio();
