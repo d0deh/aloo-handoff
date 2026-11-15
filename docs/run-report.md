@@ -313,3 +313,4 @@ Needs the owner:
 ## 2026-11-15 — AUDIT_FIX
 
 - Part 1 cause was the 350 ms gesture split and fixed RMS gate, which never sent the audit's quiet packet. Fixture now latches at 500 ms, holds 1.5/2/2.4 s pauses, sends RMS .004, and closes 2.5 s after words in steady noise or 4 s with recurring peaks. 5 s onset, cough, 7 s no-speech and 30 s cap covered.
+- Part 2 causes were dismissal on the closing gesture, unconditional waiting-pill dimming, and captions clipped without following overflow. Pointer and Enter now open the reader, source and listener-language wait text stay visible, and Arabic at 320×568 follows until scrolled back. Rotated recovery and reader edge checks passed.

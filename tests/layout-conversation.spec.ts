@@ -82,6 +82,44 @@ test('tap ends after speech goes quiet; streamed English stays left to right on 
   expect(fixture.requests).toBe(1);expect(blockedNetwork).toEqual([]);
 });
 
+for (const input of ['pointer','Enter'] as const) test(`closing with ${input} keeps waiting copy and opens the listener card`,async({page})=>{
+  const fixture=await installFixture(page);await startEnglish(page);
+  const button=page.locator('.speaker-b .hold-button');
+  const tap=async()=>{if(input==='pointer')await button.click({delay:25});else{await button.focus();await page.keyboard.press(input);}};
+  await tap();await fixture.voice(true);await expect.poll(fixture.nonzeroCount).toBeGreaterThan(1);
+  fixture.source('ar','Can we meet after prayer?','en');
+  await expect(page.getByTestId('source-b')).toHaveText('Can we meet after prayer?');
+  await fixture.voice(false);await tap();
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
+  const wait=page.locator('.translation-wait');
+  await expect(wait).toHaveAttribute('lang','ar');await expect(wait).toBeVisible();
+  await expect(page.getByTestId('source-b')).toBeVisible();
+  await expect(button).toHaveAttribute('aria-disabled','false');
+  await expect(button).toHaveCSS('background-color','rgb(62, 200, 255)');
+  fixture.translate('ar','','ممكن نتقابل بعد الصلاة؟','en',2);
+  await expect(page.getByTestId('listener-translation')).toHaveText('ممكن نتقابل بعد الصلاة؟');
+});
+
+test('320 px Arabic facing captions follow new text until the reader scrolls away',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));
+  const fixture=await installFixture(page);await startEnglish(page);
+  const button=page.locator('.speaker-b .hold-button');
+  await button.click({delay:25});await fixture.voice(true);await expect.poll(fixture.nonzeroCount).toBeGreaterThan(1);
+  await fixture.voice(false);await button.click({delay:25});
+  await expect(page.locator('.conversation')).toHaveAttribute('data-phase','translating');
+  fixture.translate('ar','','قابل سارة عند البوابة 12 الساعة 12:30. '.repeat(7),'en',3);
+  const captions=page.locator('.speaker-a .captions');
+  await expect(captions).toHaveAttribute('data-more-before','true');
+  await expect(captions).toHaveAttribute('data-more-after','false');
+  await captions.evaluate(node=>{node.scrollTop=0;node.dispatchEvent(new Event('scroll'));});
+  await expect(captions).toHaveAttribute('data-more-after','true');
+  const socket=fixture.sessions.find(session=>session.target==='ar')!.socket;
+  socket.send(JSON.stringify({serverContent:{outputTranscription:{text:' اسأل عن الحافلة.',languageCode:'ar'}}}));
+  await expect(captions).toContainText('اسأل عن الحافلة.');
+  expect(await captions.evaluate(node=>node.scrollTop)).toBe(0);
+});
+
 for(const viewport of [{width:320,height:568},{width:844,height:390}])for(const language of ['ar','en'] as const)test(`rotated recovery clips resized caption lines before another animation frame ${language} ${viewport.width}`,async({page,blockedNetwork},testInfo)=>{
   await page.setViewportSize(viewport);await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));

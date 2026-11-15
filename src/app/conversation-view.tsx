@@ -29,6 +29,8 @@ function measureCaptionOverflow(scroll:HTMLElement){
   scroll.scrollTop=position;
 }
 function clipCaptions(scroll:HTMLElement){
+  scroll.dataset.moreBefore=String(scroll.scrollTop>2);
+  scroll.dataset.moreAfter=String(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>2);
   scroll.querySelectorAll<HTMLElement>('.caption-main,.caption-source').forEach(text=>{
     const top=text.offsetTop-scroll.scrollTop,height=text.offsetHeight,line=parseFloat(getComputedStyle(text).lineHeight);
     const start=Math.max(0,Math.ceil(-top/line)*line),end=Math.min(height,Math.floor((scroll.clientHeight-top+.5)/line)*line);
@@ -36,6 +38,9 @@ function clipCaptions(scroll:HTMLElement){
     // A nearly empty inset can leave a fractional border strip at an edge.
     text.style.clipPath=end<=start?'inset(50%)':`inset(${start}px 0 ${Math.max(0,height-end)}px 0)`;
   });
+}
+function TranslationWait({language}:{language:Language}){
+  return <p className="translation-wait" role="status" {...textAttributes(language)}>{panelCopy[language].arriving}</p>;
 }
 function rotation(element:HTMLElement){
   const matrix=new DOMMatrix(getComputedStyle(element).transform);
@@ -131,7 +136,7 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const incoming=snapshot.captions[other].translation;
   const listening=snapshot.micLive&&(snapshot.activeSide===side||snapshot.mode==='auto'&&(!snapshot.activeSide||layout==='upright'));
   const speaking=snapshot.phase==='speaking'&&snapshot.speakingSide===side;
-  const waiting=isWaiting(snapshot);
+  const waiting=isWaiting(snapshot)&&(snapshot.activeSide??'a')===side;
   const blocked=snapshot.phase!=='ready'&&!(snapshot.mode==='hold'&&['translating','speaking'].includes(snapshot.phase))&&!(snapshot.phase==='listening'&&snapshot.activeSide===side);
   const stoppedAuto=snapshot.mode==='auto'&&!snapshot.micLive&&snapshot.phase==='ready'&&!!(snapshot.fallback||snapshot.error);
   const status=listening?copy.listening:speaking?copy.speaking:snapshot.phase==='connecting'?copy.connecting:snapshot.phase==='paused'||snapshot.phase==='error'||stoppedAuto?copy.paused:blocked?copy.wait:copy.ready;
@@ -186,16 +191,17 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
     {layout==='face-to-face'&&<div className="captions caption-scroll" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
       {incoming&&<p className="caption-main" {...textAttributes(snapshot.captions[other].translationLanguage??language.code)} data-testid={`translation-${side}`}>{incoming}</p>}
       {own&&<p className="caption-source" {...textAttributes(snapshot.captions[side].sourceLanguage??language.code)} data-testid={`source-${side}`}>{own}</p>}
+      {waiting&&<TranslationWait language={settings[other]}/>}
       {!own&&!incoming&&snapshot.phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="first-turn">
         <p className="first-turn-prompt">{snapshot.mode==='hold'?copy.hold:firstTurnPrompt[language.code]}</p>
         <p className="processing-notice">{noticeBefore}<bdi dir="ltr">{provider}</bdi>{noticeAfter}</p>
       </div>}
     </div>}
     {snapshot.mode==='hold'?<button className="hold-button" data-state={listening?'listening':blocked?'blocked':'idle'} aria-disabled={blocked} aria-label={layout==='upright'?`${language.native} — ${label}`:label}
-      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();holdHaptic(!blocked);if(blocked)return;setLatched(false);heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
+      onPointerDown={event=>{event.preventDefault();if(event.button!==0||heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){closeLatch();return;}holdHaptic(!blocked);if(blocked)return;pressedAt.current=performance.now();const pressedBounds=event.currentTarget.getBoundingClientRect();onPress();setLatched(false);heldPointer.current=event.pointerId;heldBounds.current=pressedBounds;controller.hold(side);try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Hold still starts when browser capture is unavailable. */}}}
       onPointerMove={movePointer}
       onPointerLeave={movePointer} onPointerUp={endPointer} onPointerCancel={endPointer} onLostPointerCapture={endPointer} onContextMenu={event=>event.preventDefault()}
-      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){onPress();closeLatch();return;}pressedAt.current=performance.now();onPress();holdHaptic(!blocked);if(!blocked){setLatched(false);heldKey.current=event.key;controller.hold(side);}}}}
+      onKeyDown={event=>{if((event.key===' '||event.key==='Enter')&&!event.repeat){event.preventDefault();if(heldPointer.current!==null||heldKey.current!==null)return;if(latchedRef.current){closeLatch();return;}holdHaptic(!blocked);if(!blocked){pressedAt.current=performance.now();onPress();setLatched(false);heldKey.current=event.key;controller.hold(side);}}}}
       onKeyUp={event=>{if(event.key===heldKey.current){event.preventDefault();if(quick())keepOpen(event.currentTarget);else endHold(event.currentTarget);}}} onBlur={event=>{if(heldKey.current!==null||!(event.relatedTarget instanceof Element&&event.relatedTarget.closest('.layout-switch')))endHold(event.currentTarget);}}>
       <TalkSignal meter={meter} side={side}/><span>{layout==='upright'&&!canFinish?language.native:label}</span>
     </button>:<div className="hold-button auto-indicator" data-state={listening?'listening':'blocked'} role={singleAuto?'status':undefined} aria-live={singleAuto?'polite':undefined} aria-atomic={singleAuto||undefined} lang={detected?.code??language.code} dir={(detected??language).rtl?'rtl':'ltr'}><TalkSignal meter={meter} side={side} captureOff={stoppedAuto}/><span>{stoppedAuto?panelCopy[(detected??language).code].paused:detected?.native??status}</span></div>}
@@ -211,9 +217,8 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const stopped=phase==='paused'||phase==='error'||phase==='ended';
   const [presented,setPresented]=useState<{id:number;side:Side;text:string}|null>(null);
   const [dismissed,setDismissed]=useState(0);
-  const thread=useRef<HTMLDivElement>(null);
-  const previousTurn=useRef(-1);
-  const nearBottom=useRef(true);
+  const followCaptionEnd=useRef(new WeakMap<HTMLElement,boolean>());
+  const lastContent=useRef<{id:number;captions:Snapshot['captions'];reader?:string}|null>(null);
   const from=snapshot.activeSide??(['a','b'] as const).find(side=>snapshot.captions[side].source||snapshot.captions[side].translation)??'a';
   const currentCaption=snapshot.captions[from];
   const {translation}=currentCaption;
@@ -230,26 +235,37 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   useLayoutEffect(()=>{transitionCleanup.current?.();},[snapshot.turnId,stopped]);
   useLayoutEffect(()=>()=>transitionCleanup.current?.(),[]);
   useLayoutEffect(()=>{
-    const scroll=thread.current;
-    if(scroll&&(previousTurn.current!==snapshot.turnId||nearBottom.current))scroll.scrollTop=scroll.scrollHeight;
-    previousTurn.current=snapshot.turnId;
-  },[snapshot.turnId,snapshot.captions,layout]);
-  useLayoutEffect(()=>{
     const root=surface.current;if(!root)return;
     // Clip at full line-box boundaries, not at arbitrary scroll pixels. Text
     // stays real/selectable; scrolling reveals the next complete line.
     const scrollers=Array.from(root.querySelectorAll<HTMLElement>('.caption-scroll'));
-    // Local coordinates stay correct through the far half's rotation and FLIP.
-    const paint=()=>{scrollers.forEach(measureCaptionOverflow);scrollers.forEach(clipCaptions);};
-    // Scroll events already run before paint. Deferring them another frame
-    // briefly applies the previous viewport's clipping to the new text range.
-    const clip=()=>scrollers.forEach(clipCaptions);
+    const previous=lastContent.current;
+    const newTurn=previous?.id!==snapshot.turnId;
+    const newText=newTurn||previous?.captions!==snapshot.captions||previous?.reader!==presented?.text;
+    lastContent.current={id:snapshot.turnId,captions:snapshot.captions,reader:presented?.text};
+    const follow=followCaptionEnd.current;
+    const paint=(followNewText=false)=>scrollers.forEach(scroll=>{
+      measureCaptionOverflow(scroll);
+      const choice=follow.get(scroll);
+      // Leave an opening full-size reader at its first line. Subsequent
+      // arrivals follow the end until the user scrolls back.
+      const reader=scroll.classList.contains('listener-text-box');
+      if((reader?followNewText&&choice!==undefined:followNewText||choice===true)&&
+        (newTurn||choice!==false))scroll.scrollTop=scroll.scrollHeight;
+      if(newTurn||choice===undefined)follow.set(scroll,true);
+      clipCaptions(scroll);
+    });
+    const clip=(event:Event)=>{
+      const scroll=event.currentTarget as HTMLElement;
+      follow.set(scroll,scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=24);
+      clipCaptions(scroll);
+    };
     // ResizeObserver also runs before paint; another RAF would leave the old
     // clipping on a newly shortened recovery viewport for an entire frame.
-    const observer=new ResizeObserver(paint);scrollers.forEach(scroll=>{scroll.addEventListener('scroll',clip,{passive:true});observer.observe(scroll);});
-    paint();void document.fonts.ready.then(paint);
+    const observer=new ResizeObserver(()=>paint());scrollers.forEach(scroll=>{scroll.addEventListener('scroll',clip,{passive:true});observer.observe(scroll);});
+    paint(newText);void document.fonts.ready.then(()=>paint());
     return()=>{observer.disconnect();scrollers.forEach(scroll=>scroll.removeEventListener('scroll',clip));};
-  },[layout,snapshot.captions,snapshot.history,showListener,phase,snapshot.error,snapshot.fallback]);
+  },[layout,snapshot.captions,snapshot.history,snapshot.turnId,showListener,presented?.text,phase,snapshot.error,snapshot.fallback]);
   function switchLayout(){
     const root=surface.current;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -352,9 +368,10 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const primaryLabel=phase==='paused'?labels.resume:labels.pause;
   return <main ref={surface} className="conversation" data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-inline-notice={!!messageCode&&!namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
     <span className="voice-transfer" aria-hidden="true"/>
-    {layout==='upright'&&<div ref={thread} className="conversation-thread caption-scroll" tabIndex={0} role="log" inert={showListener} aria-hidden={showListener||undefined} aria-label={ar?'المحادثة':'Conversation'} onScroll={event=>{const node=event.currentTarget;nearBottom.current=node.scrollHeight-node.scrollTop-node.clientHeight<48;}}>
+    {layout==='upright'&&<div className="conversation-thread caption-scroll" tabIndex={0} role="log" inert={showListener} aria-hidden={showListener||undefined} aria-label={ar?'المحادثة':'Conversation'}>
       <div className="exchange-history">{snapshot.history.map(exchange=><ExchangeText key={exchange.id} {...exchange} settings={settings}/>)}</div>
       <ExchangeText current side={from} {...currentCaption} settings={settings}/>
+      {waiting&&<TranslationWait language={settings[from==='a'?'b':'a']}/>}
       {phase==='listening'&&!currentCaption.source&&<p className="caption-source" data-testid="listening-copy" {...textAttributes(listeningLanguage)}>{panelCopy[listeningLanguage].listening}</p>}
       {!snapshot.history.length&&!snapshot.captions.a.source&&!snapshot.captions.b.source&&!translation&&phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="conversation-empty">{(['a','b'] as const).map(side=>{
         const language=languages.find(value=>value.code===settings[side])!,copy=panelCopy[language.code],notice=copy.notice.split('{provider}');
