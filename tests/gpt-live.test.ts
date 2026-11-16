@@ -26,7 +26,7 @@ describe('GPT-Live server boundary', () => {
     expect(result).toEqual({ sdp: 'v=0\r\nanswer' });
     expect(JSON.stringify(result)).not.toContain('fixture-secret');
     const payload = JSON.parse(fetcher.mock.calls[0][1].body);
-    expect(payload.session).toMatchObject({ model: 'gpt-live-1', store: false, delegation: null, audio: { output: { voice: 'gleam' } } });
+    expect(payload.session).not.toHaveProperty('delegation'); expect(payload.session).toMatchObject({ model: 'gpt-live-1', store: false, audio: { output: { voice: 'gleam' } } });
     expect(payload.session.tools).toBeUndefined();
     expect(payload.session.instructions).toContain('Riyadh');
     expect(liveInstructions('en', 'fr')).not.toContain('Riyadh');
