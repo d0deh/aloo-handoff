@@ -58,3 +58,19 @@ test('GPT-Live is disabled without a key and requires its own consent when avail
  await expect(consent).toContainText('OpenAI'); await expect(consent).toContainText('30 days');
  expect(blockedNetwork).toEqual([]);
 });
+
+test('GPT-Live daily refusal tells both participants to try tomorrow',async({page,blockedNetwork})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('alo.locale','en');
+  localStorage.setItem('alo.settings.v2',JSON.stringify({provider:'gpt-live',a:'en',b:'ar',mode:'auto'}));
+  localStorage.setItem('alo.gpt-live-consent.v1','yes');
+ });
+ await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true,'gpt-live':true}}}));
+ await page.route('**/api/gpt-live',route=>route.fulfill({status:429,json:{error:'daily_budget_exhausted'}}));
+ await page.goto('/');
+ await expect(page.locator('.language-tile[data-side="a"]')).toHaveAttribute('data-language','en');
+ await page.getByRole('button',{name:'Start conversation',exact:true}).click();
+ await expect(page.locator('[data-message-side="a"]')).toContainText('Try tomorrow');
+ await expect(page.locator('[data-message-side="b"]')).toContainText('حاول غدًا');
+ expect(blockedNetwork).toEqual([]);
+});

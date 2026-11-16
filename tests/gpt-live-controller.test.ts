@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AudioFrame } from '../src/providers/types';
 import type { BrowserAudio } from '../src/browser/audio';
 import { DEFAULT_SETTINGS } from '../src/core/settings';
+import { participantRecovery } from '../src/core/conversation-copy';
 
 const fixture = vi.hoisted(() => ({ current: null as null | { handlers?: {message:(value:unknown)=>void;audio:(frame:AudioFrame)=>void;error:(code:string)=>void}; close:ReturnType<typeof vi.fn>; setInputMuted:ReturnType<typeof vi.fn>; sendAudio:ReturnType<typeof vi.fn> } }));
 vi.mock('../src/browser/openai-transport', () => ({ OpenAIWebRTCTransport: class {
@@ -46,5 +47,27 @@ describe('GPT-Live conversation lifecycle', () => {
     vi.advanceTimersByTime(60000); expect(controller.getSnapshot().phase).toBe('paused'); expect(first.close).toHaveBeenCalledOnce();
     await controller.resume(); expect(fixture.current).not.toBe(first); expect(controller.getSnapshot().micLive).toBe(true);
     controller.end();
+  });
+  it('reports the five-minute cap rather than claiming inactivity', async () => {
+    const f = audioFixture(); const controller = new GptLiveController({...DEFAULT_SETTINGS,provider:'gpt-live'}, f.audio as unknown as BrowserAudio);
+    await controller.start();
+    for(let i=0;i<9;i++){vi.advanceTimersByTime(30000);fixture.current!.handlers!.message({type:'session.input_transcript.delta',delta:'x',start_ms:i*1000,end_ms:i*1000+1});}
+    vi.advanceTimersByTime(30000);
+    expect(controller.getSnapshot()).toMatchObject({phase:'paused',error:'session_limit'});
+    controller.end();
+  });
+  it('reports a dropped connection instead of a generic setup error', async () => {
+    const f = audioFixture(); const controller = new GptLiveController({...DEFAULT_SETTINGS,provider:'gpt-live'}, f.audio as unknown as BrowserAudio);
+    await controller.start(); fixture.current!.handlers!.error('connection_lost');
+    expect(controller.getSnapshot()).toMatchObject({phase:'paused',error:'gpt_live_connection_lost'});
+    controller.end();
+  });
+  it('gives both participants actionable messages for the cap, refusal and drop', () => {
+    expect(participantRecovery('en','session_limit')).toMatch(/five-minute.*Resume/);
+    expect(participantRecovery('ar','session_limit')).toMatch(/خمس دقائق.*متابعة/);
+    expect(participantRecovery('en','daily_budget_exhausted')).toMatch(/limit.*tomorrow/i);
+    expect(participantRecovery('ar','daily_budget_exhausted')).toMatch(/حد.*غدًا/);
+    expect(participantRecovery('en','gpt_live_connection_lost')).toMatch(/lost.*Resume/);
+    expect(participantRecovery('ar','gpt_live_connection_lost')).toMatch(/انقطع.*متابعة/);
   });
 });

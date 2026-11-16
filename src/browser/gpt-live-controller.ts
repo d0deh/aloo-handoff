@@ -70,7 +70,7 @@ export class GptLiveController {
       });
       await transport.connect('', { message: event => { if (epoch === this.epoch) this.event(event); }, audio: frame => { if (epoch === this.epoch) this.output(frame); }, error: code => { if (epoch === this.epoch) this.pause(code); } });
       if (epoch !== this.epoch) return;
-      this.gate = new LiveGate(enabled => this.capture(enabled), () => this.pause('idle'));
+      this.gate = new LiveGate(enabled => this.capture(enabled), reason => this.pause(reason));
       this.gate.start();
     } catch (error) {
       if (epoch === this.epoch) this.pause(error instanceof Error ? error.message : 'connection_failed');
@@ -84,7 +84,7 @@ export class GptLiveController {
     this.transport?.close(); this.transport = undefined;
     this.audio.setCapture(false); this.audio.stopPlayback(); this.audio.releaseMicrophone();
     this.playing = false;
-    this.update({ phase:'paused', error:reason, micLive:false, activeSide:null, speakingSide:null, liveCurrent:undefined, captions:{a:{source:'',translation:''},b:{source:'',translation:''}} });
+    this.update({ phase:'paused', error:reason==='connection_lost'?'gpt_live_connection_lost':reason, micLive:false, activeSide:null, speakingSide:null, liveCurrent:undefined, captions:{a:{source:'',translation:''},b:{source:'',translation:''}} });
   }
   async resume() { if (this.state.phase === 'paused') await this.connect(); }
   end() { if (this.state.phase === 'ended') return; this.pause(); this.audio.close(); this.update({ phase:'ended', history:[], liveHistory:[] }); }

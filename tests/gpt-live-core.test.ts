@@ -29,9 +29,9 @@ describe('GPT-Live capture guard', () => {
   });
   it('pauses after silence and at the session limit even when speech continues', () => {
     vi.useFakeTimers(); const pause = vi.fn(); let gate = new LiveGate(vi.fn(), pause);
-    gate.start(); vi.advanceTimersByTime(60000); expect(pause).toHaveBeenCalledTimes(1);
+    gate.start(); vi.advanceTimersByTime(60000); expect(pause).toHaveBeenCalledWith('idle');
     pause.mockClear(); gate = new LiveGate(vi.fn(), pause); gate.start();
     for (let i = 0; i < 9; i++) { vi.advanceTimersByTime(30000); gate.speech(); }
-    vi.advanceTimersByTime(30000); expect(pause).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30000); expect(pause).toHaveBeenCalledWith('session_limit');
   });
 });

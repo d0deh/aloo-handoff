@@ -76,6 +76,8 @@ The [redesign matrix](qa/redesign/matrix/index.html) passed 64 combinations and 
 
 No fixture timing is measured provider latency or an acoustic result. No physical-device or translation-quality success is inferred.
 
+The later [GPT-Live test](gptlive-test.md) used one deployed English–Arabic session with synthetic inputs. It records confirmed session usage and limited wire/caption observations separately from fixture checks; other language pairs, real speakers and phones remain open. The five-minute server-side close has not been confirmed and its retry remains under investigation.
+
 ## Cloudflare deployment
 
 Pinned OpenNext 1.20.17 supports the retained Next16.4.6; ordinary Node/Vercel builds remain available. Current official docs, compatibility, free limits and removal instructions are recorded in [Cloudflare research](cloudflare-research.md). The signed-in account was observed on Workers Free ($0); no upgrade, billing change or unrelated project edit was made.

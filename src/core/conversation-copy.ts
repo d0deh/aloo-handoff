@@ -20,7 +20,7 @@ type Problem = 'permission' | 'microphone' | 'connection' | 'session' | 'daily' 
 const problemCodes: Record<string, Problem> = {
   mic_denied:'permission', microphone_denied:'permission', NotAllowedError:'permission',
   mic_unavailable:'microphone', audio_processing_failed:'microphone',
-  session_expired:'session', audio_interrupted:'session', offline:'session',
+  session_expired:'session', session_limit:'session', audio_interrupted:'session', offline:'session', gpt_live_connection_lost:'connection',
   daily_budget_exhausted:'daily', rate_limited:'limit',
   long_utterance:'long', output_too_long:'long',
   no_translation:'empty', no_output:'empty', translation_timeout:'empty',

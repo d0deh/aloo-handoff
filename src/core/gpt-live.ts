@@ -53,11 +53,11 @@ export class LiveGate {
   private tail?: ReturnType<typeof setTimeout>;
   private closed = false;
   private playing = false;
-  constructor(private readonly capture: (enabled: boolean) => void, private readonly pause: () => void) {}
-  start() { if (this.closed) return; this.capture(true); this.speech(); this.limit = setTimeout(() => this.stop(), LIVE_SESSION_MS); }
-  speech() { if (this.closed) return; clearTimeout(this.idle); this.idle = setTimeout(() => this.stop(), 60000); }
+  constructor(private readonly capture: (enabled: boolean) => void, private readonly pause: (reason: 'idle'|'session_limit') => void) {}
+  start() { if (this.closed) return; this.capture(true); this.speech(); this.limit = setTimeout(() => this.stop('session_limit'), LIVE_SESSION_MS); }
+  speech() { if (this.closed) return; clearTimeout(this.idle); this.idle = setTimeout(() => this.stop('idle'), 60000); }
   output() { if (this.closed) return; clearTimeout(this.tail); this.playing = true; this.capture(false); }
   drained() { if (this.closed || !this.playing) return; clearTimeout(this.tail); this.tail = setTimeout(() => { if (!this.closed) { this.playing = false; this.capture(true); } }, 250); }
-  stop() { if (this.closed) return; this.close(); this.pause(); }
+  stop(reason: 'idle'|'session_limit') { if (this.closed) return; this.close(); this.pause(reason); }
   close() { if (this.closed) return; this.closed = true; clearTimeout(this.idle); clearTimeout(this.limit); clearTimeout(this.tail); this.capture(false); }
 }

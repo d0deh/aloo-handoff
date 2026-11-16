@@ -29,6 +29,8 @@ describe('GPT-Live server boundary', () => {
     expect(payload.session).not.toHaveProperty('delegation'); expect(payload.session).toMatchObject({ model: 'gpt-live-1', store: false, audio: { output: { voice: 'gleam' } } });
     expect(payload.session.tools).toBeUndefined();
     expect(payload.session.instructions).toContain('Riyadh');
+    expect(payload.session.instructions).toContain('أبغى');
+    expect(payload.session.instructions).toContain('متى يطلع الباص');
     expect(liveInstructions('en', 'fr')).not.toContain('Riyadh');
   });
   it('fails closed at the daily start limit per UTC day across all IPs', async () => {

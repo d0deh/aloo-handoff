@@ -2,6 +2,8 @@ export const messages = {
   mic_unavailable: { en:'The microphone is unavailable. Check your microphone and try again.', ar:'الميكروفون غير متاح. تحقق منه ثم حاول مجددًا.' },
   mic_denied: { en:'Allow microphone access in your browser settings, then try again.', ar:'اسمح باستخدام الميكروفون من إعدادات المتصفح، ثم أعد المحاولة.' },
   session_expired: { en:'The session timed out. Tap Resume.', ar:'انتهت مهلة الجلسة. اضغط متابعة.' },
+  session_limit: { en:'The five-minute session ended. Tap Resume to continue.', ar:'انتهت الجلسة بعد خمس دقائق. اضغط متابعة للاستمرار.' },
+  gpt_live_connection_lost: { en:'The connection was lost. Tap Resume to reconnect.', ar:'انقطع الاتصال. اضغط متابعة لإعادة الاتصال.' },
   audio_interrupted: { en:'Audio was interrupted. Tap Resume.', ar:'انقطع الصوت. اضغط متابعة.' },
   offline: { en:'Connection lost. Tap Resume to continue.', ar:'انقطع الاتصال. اضغط متابعة.' },
   long_utterance: { en:'Speaking limit reached. Continue in a new turn.', ar:'بلغت الحد الأقصى للتحدث. أكمل في دور جديد.' },

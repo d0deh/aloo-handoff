@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { transpileModule, ModuleKind, ScriptTarget } from 'typescript';
 import { CloudflareRateLimitStore } from '../src/server/cloudflare';
+import { limitLiveStart } from '../src/server/gpt-live';
+import { NextRequest } from 'next/server';
 import type {RateLimitResult} from '../src/server/access';
 
 // Actual production SQL/class runs in workerd. The test-only fetch entry has no
@@ -61,6 +63,11 @@ afterAll(async () => {
 });
 
 describe('SQLite Durable Object through RateLimitStore', () => {
+  it('refuses the seventh GPT-Live start in the shared SQLite store', async () => {
+    const request=new NextRequest('https://test.example/api/gpt-live',{method:'POST'}), shared=store(), now=Date.now();
+    for(let i=0;i<6;i++)await limitLiveStart(request,shared,now);
+    await expect(limitLiveStart(request,shared,now)).rejects.toMatchObject({code:'daily_budget_exhausted',status:429});
+  });
   it('schedules a sideband close and waits for confirmation without a client', async () => {
     const failure = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_failure',Date.now()+200])});
     expect(failure.ok).toBe(true);

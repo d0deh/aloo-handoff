@@ -169,7 +169,14 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
       });
       assertCurrent();
       // Do not put upstream response bodies or credentials into error messages.
-      if (!response.ok) throw new Error(response.status === 401 ? 'session_expired' : 'provider_unavailable');
+      if (!response.ok) {
+        if (this.livePair) {
+          const body: unknown = await response.json().catch(() => null);
+          const code = body && typeof body === 'object' ? (body as {error?: unknown}).error : null;
+          if (typeof code === 'string' && ['daily_budget_exhausted','rate_limited','tester_access_required','tester_not_configured','provider_not_configured','provider_access_denied'].includes(code)) throw new Error(code);
+        }
+        throw new Error(response.status === 401 ? 'session_expired' : 'provider_unavailable');
+      }
       const answer = this.livePair ? (await response.json() as {sdp:string}).sdp : await response.text();
       assertCurrent();
       await peer.setRemoteDescription({ type: 'answer', sdp: answer });

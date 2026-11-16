@@ -133,3 +133,21 @@ test('GPT-Live transport exchanges SDP through the app and receives a local WebR
   });
   expect(result.requests).toBe(1);expect(result.offerHasPair).toBe(true);expect(result.failed).toBe(false);expect(result.peak).toBeGreaterThan(0.01);expect(result.closed).toBe(true);
 });
+
+test('GPT-Live preserves a daily-limit refusal for the recovery message', async ({page}) => {
+  await page.goto('/');
+  const source=readFileSync('src/browser/openai-transport.ts','utf8');
+  const javascript=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+  await page.addScriptTag({content:javascript.replace('export class OpenAIWebRTCTransport','window.OpenAIWebRTCTransport = class OpenAIWebRTCTransport')});
+  const result=await page.evaluate(async()=>{
+    const context=new AudioContext();await context.resume();const original=window.fetch;
+    window.fetch=async(url,init)=>String(url)==='/api/gpt-live'?Response.json({error:'daily_budget_exhausted'},{status:429}):original(url,init);
+    type Transport={connect:(token:string,handlers:{message:()=>void;audio:()=>void;error:()=>void})=>Promise<void>;close:()=>void};
+    const Constructor=(window as unknown as {OpenAIWebRTCTransport:new(context:AudioContext,pair:{a:string;b:string})=>Transport}).OpenAIWebRTCTransport;
+    const transport=new Constructor(context,{a:'en',b:'ar'});
+    try{await transport.connect('',{message(){},audio(){},error(){}});return 'unexpected_success';}
+    catch(error){return error instanceof Error?error.message:'unknown';}
+    finally{transport.close();window.fetch=original;await context.close();}
+  });
+  expect(result).toBe('daily_budget_exhausted');
+});
