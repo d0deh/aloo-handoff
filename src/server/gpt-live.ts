@@ -5,6 +5,7 @@ import { languages } from '../providers/languages';
 import { clientKey, rateStore, type RateLimitStore } from './access';
 import { SessionError } from './session';
 import { cloudflareLimits } from './cloudflare';
+import { LIVE_DAILY_STARTS, LIVE_SESSION_MS } from '../core/gpt-live';
 
 export const GPT_LIVE_VOICE = 'gleam';
 const names = Object.fromEntries(languages.map(language => [language.code, language.en])) as Record<Language, string>;
@@ -26,7 +27,7 @@ export async function limitLiveStart(request: NextRequest, store: RateLimitStore
   if (!ip.allowed) throw new SessionError('rate_limited', 429, ip.retryAfterSeconds);
   const day = new Date(now).toISOString().slice(0, 10);
   const seconds = Math.ceil((Date.parse(`${day}T00:00:00Z`) + 86400000 - now) / 1000);
-  const daily = await store.takeWithRetry(`gpt-live:daily:${day}`, 40, seconds);
+  const daily = await store.takeWithRetry(`gpt-live:daily:${day}`, LIVE_DAILY_STARTS, seconds);
   if (!daily.allowed) throw new SessionError('daily_budget_exhausted', 429, daily.retryAfterSeconds);
 }
 
@@ -47,7 +48,7 @@ export async function createLiveSession(offer: ReturnType<typeof liveOffer>, key
       const limiter = limits.getByName('alo-limits');
       if (!limiter.scheduleLiveClose) throw new Error('rate_store_unavailable');
       const validAnswer = transport?.type === 'webrtc' && typeof transport.sdp === 'string' && transport.sdp.startsWith('v=0') && transport.sdp.length <= 64000;
-      await limiter.scheduleLiveClose(session.id, validAnswer ? started + 600000 : Date.now());
+      await limiter.scheduleLiveClose(session.id, validAnswer ? started + LIVE_SESSION_MS : Date.now());
     }
     if (transport?.type !== 'webrtc' || typeof transport.sdp !== 'string' || !transport.sdp.startsWith('v=0') || transport.sdp.length > 64000) throw new Error('invalid_answer');
   } catch {

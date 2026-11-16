@@ -1,6 +1,10 @@
 import { normalizeLanguage } from '../providers/languages';
 import type { Language, Side } from '../providers/types';
 
+/** Testing limits. Each open minute is billed, silence included. */
+export const LIVE_SESSION_MS = 300000; // One session ends after five minutes.
+export const LIVE_DAILY_STARTS = 6; // Sessions per UTC day across all testers: at most 30 billed minutes.
+
 export type LiveExchange = { source: string; translation: string; side: Side | null; outputLanguage?: Language };
 type Fragment = { type?: unknown; delta?: unknown; start_ms?: unknown; end_ms?: unknown; language?: unknown };
 
@@ -50,7 +54,7 @@ export class LiveGate {
   private closed = false;
   private playing = false;
   constructor(private readonly capture: (enabled: boolean) => void, private readonly pause: () => void) {}
-  start() { if (this.closed) return; this.capture(true); this.speech(); this.limit = setTimeout(() => this.stop(), 600000); }
+  start() { if (this.closed) return; this.capture(true); this.speech(); this.limit = setTimeout(() => this.stop(), LIVE_SESSION_MS); }
   speech() { if (this.closed) return; clearTimeout(this.idle); this.idle = setTimeout(() => this.stop(), 60000); }
   output() { if (this.closed) return; clearTimeout(this.tail); this.playing = true; this.capture(false); }
   drained() { if (this.closed || !this.playing) return; clearTimeout(this.tail); this.tail = setTimeout(() => { if (!this.closed) { this.playing = false; this.capture(true); } }, 250); }

@@ -89,7 +89,7 @@ export class GptLiveController {
   async resume() { if (this.state.phase === 'paused') await this.connect(); }
   end() { if (this.state.phase === 'ended') return; this.pause(); this.audio.close(); this.update({ phase:'ended', history:[], liveHistory:[] }); }
   setMuted(muted: boolean) { this.audio.setMuted(muted); this.update({ muted }); }
-  recordInteraction() { /* Continuous sessions have their own ten-minute lifetime. */ }
+  recordInteraction() { /* Continuous sessions have their own bounded lifetime. */ }
   hold(side: Side) { void side; /* No push-to-talk on GPT-Live. */ }
   release(side: Side, notifyIfSilent = false) { void side; void notifyIfSilent; /* No push-to-talk on GPT-Live. */ }
   tapRelease(side: Side, turnId: number): 'silent' | 'speech' | null { void side; void turnId; return null; }

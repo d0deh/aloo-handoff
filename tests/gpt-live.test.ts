@@ -1,3 +1,4 @@
+import { LIVE_DAILY_STARTS } from '../src/core/gpt-live';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { MemoryRateLimitStore } from '../src/server/access';
@@ -30,9 +31,9 @@ describe('GPT-Live server boundary', () => {
     expect(payload.session.instructions).toContain('Riyadh');
     expect(liveInstructions('en', 'fr')).not.toContain('Riyadh');
   });
-  it('fails closed at 40 starts per UTC day across all IPs', async () => {
+  it('fails closed at the daily start limit per UTC day across all IPs', async () => {
     const store = new MemoryRateLimitStore(); const now = Date.now();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < LIVE_DAILY_STARTS; i++) {
       const req = request();
       // Isolate the shared daily bucket from the separate per-IP cap.
       await limitLiveStart(req, { ...store, take: store.take.bind(store), takeWithRetry: (key, ...args) => key.startsWith('mint:') ? Promise.resolve({ allowed: true, retryAfterSeconds: 0 }) : store.takeWithRetry(key, ...args) }, now);
