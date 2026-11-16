@@ -14,6 +14,8 @@ export interface ConversationAudio {
   onInterruption?(callback: (code: string) => void): void;
   setCapture(enabled: boolean): void;
   flushCapture?(): Promise<void>;
+  beginReply?(): void;
+  preparePlayback?(frame: AudioFrame): AudioFrame;
   play(frame: AudioFrame, onStart?: () => void): void;
   stopPlayback(): void;
   setMuted(muted: boolean): void;
@@ -628,7 +630,9 @@ export class ConversationController {
     if (!pending.length) return;
     this.capture(false);
     while (pending.length) {
-      const frame = pending.shift()!;
+      if(!turn.replay.length)this.options.audio.beginReply?.();
+      const raw = pending.shift()!;
+      const frame = this.options.audio.preparePlayback?.(raw) ?? raw;
       turn.replay.push(frame);
       let playback = frame;
       if (this.options.settings.provider === 'gemini' && !turn.playing && turn.lastDrainAt !== null && frame.samples.every(sample => sample === 0)) {

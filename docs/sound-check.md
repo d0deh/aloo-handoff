@@ -16,3 +16,9 @@ Cutoff is the frequency below which 99.9% of the measured energy sits. For Live 
 The clean and 4 kHz-filtered input copies gave raw Arabic reply cutoffs of 4.15 and 3.56 kHz with RMS −19.7 and −20.7 dBFS. Both replies arrived narrow from the provider. One matched pair leaves natural provider variation unresolved. This controlled input bypasses system mic DSP.
 
 The fresh Saudi attempt received HTTP 502 and reached the playback meter at 6.782 s after voiced input ended. The existing route/client hides the endpoint failure category. Stopped before another Saudi request. Baseline used 8 Live credential units and 1 speech request.
+
+## Playback changes
+
+Conversion images reproduced in the app scheduler and native per-packet conversion. The 128-sample Blackman window uses a 10.8 kHz center cutoff for 24 kHz input and adds 64 input samples of filter delay (2.67 ms at 24 kHz). The output sample count follows integer phase and same-rate conversion remains a pass-through. Odd-packet 9.25 kHz fixture energy above 12 kHz went from about −7/−9 dBc to −64.6/−64.4 dBc at 48/44.1 kHz. The 16 kHz downsample fixture also rejected the 6 kHz alias from 10 kHz input.
+
+Raw speech had peaks to −2.4 dBFS before the app. One −18 dBFS active-speech leveller and −3 dBFS sample ceiling apply ahead of mute and metering. The −24/−18/−10 dBFS fixture levels all reached −18.01 dBFS. A large signed step passed the ceiling check and near-silence retained its gain cap. Replay reuses the prepared frames. Capture processing remains as measured in production settings.

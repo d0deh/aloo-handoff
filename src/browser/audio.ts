@@ -1,6 +1,7 @@
 import type { AudioFrame } from '../providers/types';
 import type { ConversationAudio } from '../core/conversation';
-import { PcmInterpolator } from '../providers/pcm';
+import { PcmPlaybackResampler } from '../providers/pcm';
+import { ReplyLevel, limitPlayback } from './playback-level';
 
 type AudioSession = { type: string };
 type QueuedPlayback = {frame:AudioFrame; onStart?:()=>void};
@@ -19,7 +20,8 @@ export class BrowserAudio implements ConversationAudio {
   private microphoneMeter?: AnalyserNode;
   private readonly output: GainNode;
   private readonly playbackMeter: AnalyserNode;
-  private readonly interpolator: PcmInterpolator;
+  private readonly resampler: PcmPlaybackResampler;
+  private readonly replyLevel = new ReplyLevel();
   private readonly microphoneSamples = new Float32Array(256);
   private readonly playbackSamples = new Float32Array(256);
   private readonly levels = { microphone: 0, playback: 0 };
@@ -45,7 +47,7 @@ export class BrowserAudio implements ConversationAudio {
     const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) throw new Error('audio_unsupported');
     this.context = new Context({ latencyHint: 'interactive' });
-    this.interpolator = new PcmInterpolator(this.context.sampleRate);
+    this.resampler = new PcmPlaybackResampler(this.context.sampleRate);
     this.output = this.context.createGain();
     this.playbackMeter = this.context.createAnalyser();
     this.playbackMeter.fftSize = 256;
@@ -221,6 +223,10 @@ export class BrowserAudio implements ConversationAudio {
     });
   }
 
+  beginReply() { this.replyLevel.reset(); }
+
+  preparePlayback(frame:AudioFrame) { return this.replyLevel.prepare(frame); }
+
   play(frame: AudioFrame, onStart?: () => void) {
     if (this.closed || !frame.samples.length) return;
     // Enforce half duplex even if a caller forgets its own gate.
@@ -240,7 +246,7 @@ export class BrowserAudio implements ConversationAudio {
       if(this.rebuffer.seconds+.0001>=this.playbackLead)this.resumePlayback();
       return;
     }
-    if (!this.nextPlayTime) this.interpolator.reset();
+    if (!this.nextPlayTime) this.resampler.reset();
     this.schedulePlayback(frame,onStart,this.nextPlayTime||now+this.playbackLead);
   }
 
@@ -249,7 +255,7 @@ export class BrowserAudio implements ConversationAudio {
     if(!queued||this.closed)return;
     clearTimeout(queued.timer);
     this.rebuffer=undefined;
-    this.interpolator.reset();
+    this.resampler.reset();
     let start=this.context.currentTime+schedulingLead;
     for (const {frame,onStart} of queued.packets) {
       this.schedulePlayback(frame,onStart,start);
@@ -258,14 +264,15 @@ export class BrowserAudio implements ConversationAudio {
   }
 
   private schedulePlayback(frame:AudioFrame,onStart:(()=>void)|undefined,startAt:number) {
-    // Convert to the device rate as one continuous signal and start on a whole
-    // output sample. Letting the browser convert each packet alone leaves a
-    // click at every join when the rates are not an exact multiple.
-    const rate = this.context.sampleRate, samples = this.interpolator.process(frame);
+    this.scheduleSamples(this.resampler.process(frame),onStart,startAt);
+  }
+
+  private scheduleSamples(samples:Float32Array,onStart:(()=>void)|undefined,startAt:number) {
     if (!samples.length) return;
+    const rate=this.context.sampleRate;
     startAt = Math.ceil(startAt * rate - 1e-6) / rate;
     const buffer = this.context.createBuffer(1, samples.length, rate);
-    buffer.getChannelData(0).set(samples);
+    limitPlayback(samples,buffer.getChannelData(0));
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
@@ -283,7 +290,10 @@ export class BrowserAudio implements ConversationAudio {
     node.onended = () => {
       node.disconnect();
       this.nodes.delete(node);
-      if (!this.closed && generation === this.playbackGeneration && !this.nodes.size&&!this.rebuffer) this.drainHandler();
+      if (this.closed || generation !== this.playbackGeneration || this.nodes.size || this.rebuffer) return;
+      const tail=this.resampler.finish();
+      if(tail?.length)this.scheduleSamples(tail,undefined,Math.max(this.nextPlayTime,this.context.currentTime));
+      else this.drainHandler();
     };
     if (onStart && first) {
       const timer = setTimeout(() => {
@@ -306,6 +316,8 @@ export class BrowserAudio implements ConversationAudio {
     }
     this.nodes.clear();
     this.nextPlayTime = 0;
+    this.resampler.reset();
+    this.replyLevel.reset();
     this.playbackSamples.fill(0);
     this.levels.playback = 0;
   }

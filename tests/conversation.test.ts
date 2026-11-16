@@ -74,6 +74,24 @@ async function settle(audio:FakeAudio) {await vi.advanceTimersByTimeAsync(250);a
 beforeEach(()=>{vi.useFakeTimers();vi.setSystemTime(0);});
 afterEach(()=>{vi.useRealTimers();});
 
+it('levels a reply only once and replays the identical prepared frames', async()=>{
+  const f=make();
+  const prepare=vi.fn((source:AudioFrame)=>({...source,samples:source.samples.map(value=>value*.5)}));
+  const begin=vi.fn();
+  Object.assign(f.audio,{preparePlayback:prepare,beginReply:begin});
+  await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());
+  f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+  f.sessions.a[0].audio(frame(.8));
+  f.sessions.a[0].audio(frame(.4));
+  await settle(f.audio);
+  f.controller.replay();
+  expect(begin).toHaveBeenCalledOnce();
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(f.audio.playCalls.map(call=>call.frame)).toEqual([prepare.mock.results[0].value,prepare.mock.results[1].value,prepare.mock.results[0].value,prepare.mock.results[1].value]);
+  expect(f.audio.playCalls.every(call=>!call.captureAtPlay)).toBe(true);
+  f.controller.end();
+});
+
 it('sends quiet held speech so the provider can detect source words', async () => {
   const f=make();await f.controller.start();f.controller.hold('b');
   f.audio.frameHandler(frame(.004));

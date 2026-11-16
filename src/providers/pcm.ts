@@ -102,43 +102,77 @@ export class PcmResampler {
 }
 
 /**
- * Continuous linear interpolation for playback. State carries across frames so
- * that consecutive provider packets join without a discontinuity.
+ * Causal Blackman-windowed sinc playback conversion. Integer phase tracks
+ * the output sample clock across packets. The filter delays audio by 64 input
+ * samples and emits its remaining response through finish().
  */
-export class PcmInterpolator {
+const playbackRadius = 64;
+const playbackTaps = playbackRadius * 2 + 1;
+export class PcmPlaybackResampler {
   private inputRate = 0;
-  private previous = 0;
-  private position = 0;
+  private phase = 0;
+  private readonly history = new Float32Array(playbackTaps - 1);
+  private readonly kernels = new Map<number,Float64Array>();
+  private active = false;
 
   constructor(private readonly outputRate: number) {
-    if (!Number.isFinite(outputRate) || outputRate <= 0) throw new Error('invalid_audio');
+    if (!Number.isSafeInteger(outputRate) || outputRate <= 0) throw new Error('invalid_audio');
   }
 
   reset(): void {
-    this.inputRate = 0;
-    this.previous = 0;
-    this.position = 0;
+    this.phase = 0;
+    this.history.fill(0);
+    this.active = false;
+  }
+
+  private kernel(phase:number) {
+    let weights = this.kernels.get(phase);
+    if (weights) return weights;
+    // Leave a transition band below the smaller Nyquist frequency.
+    const cutoff = .45 * Math.min(1, this.outputRate / this.inputRate);
+    weights = Float64Array.from({length:playbackTaps}, (_,lag) => {
+      const x = lag - playbackRadius + phase / this.outputRate;
+      const window = .42 - .5 * Math.cos(Math.PI * lag / playbackRadius) + .08 * Math.cos(2 * Math.PI * lag / playbackRadius);
+      return window * (x === 0 ? 2 * cutoff : Math.sin(2 * Math.PI * cutoff * x) / (Math.PI * x));
+    });
+    const total=weights.reduce((sum,value)=>sum+value,0);
+    for(let i=0;i<weights.length;i++)weights[i]/=total;
+    // Typical device rates use at most 147 phases. Bound arbitrary inputs.
+    if(this.kernels.size<512)this.kernels.set(phase,weights);
+    return weights;
   }
 
   process(frame: AudioFrame): Float32Array {
-    if (!Number.isFinite(frame.sampleRate) || frame.sampleRate <= 0) throw new Error('invalid_audio');
+    if (!Number.isSafeInteger(frame.sampleRate) || frame.sampleRate <= 0) throw new Error('invalid_audio');
     if (this.inputRate !== frame.sampleRate) {
       this.reset();
       this.inputRate = frame.sampleRate;
+      this.kernels.clear();
     }
-    const input = frame.samples, last = input.length - 1;
-    if (last < 0) return new Float32Array(0);
-    if (frame.sampleRate === this.outputRate) return input;
-    const step = frame.sampleRate / this.outputRate;
-    const result = new Float32Array(Math.max(0, Math.floor((last - this.position) / step + 1e-9) + 1));
-    let position = this.position;
-    for (let index = 0; index < result.length; index++, position += step) {
-      const whole = Math.floor(position), part = position - whole;
-      const before = whole < 0 ? this.previous : input[Math.min(whole, last)];
-      result[index] = part ? before + (input[Math.min(whole + 1, last)] - before) * part : before;
+    if (!frame.samples.length || frame.sampleRate === this.outputRate) return frame.samples;
+    const input = new Float32Array(this.history.length + frame.samples.length);
+    input.set(this.history);
+    input.set(frame.samples,this.history.length);
+    const end = frame.samples.length * this.outputRate;
+    const result = new Float32Array(Math.max(0,Math.ceil((end-this.phase)/this.inputRate)));
+    let phase = this.phase;
+    for(let i=0;i<result.length;i++,phase+=this.inputRate){
+      const at=this.history.length+Math.floor(phase/this.outputRate);
+      const weights=this.kernel(phase%this.outputRate);
+      let sample=0;
+      for(let lag=0;lag<weights.length;lag++)sample+=input[at-lag]*weights[lag];
+      result[i]=sample;
     }
-    this.position = position - input.length;
-    this.previous = input[last];
+    this.phase=phase-end;
+    this.history.set(input.subarray(frame.samples.length));
+    this.active=true;
     return result;
+  }
+
+  finish(): Float32Array|undefined {
+    if(!this.active)return;
+    const tail=this.process({samples:new Float32Array(this.history.length),sampleRate:this.inputRate});
+    this.reset();
+    return tail;
   }
 }
