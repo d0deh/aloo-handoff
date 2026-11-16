@@ -1,5 +1,6 @@
 import type { AudioFrame } from '../providers/types';
 import type { ConversationAudio } from '../core/conversation';
+import { PcmInterpolator } from '../providers/pcm';
 
 type AudioSession = { type: string };
 type QueuedPlayback = {frame:AudioFrame; onStart?:()=>void};
@@ -18,6 +19,7 @@ export class BrowserAudio implements ConversationAudio {
   private microphoneMeter?: AnalyserNode;
   private readonly output: GainNode;
   private readonly playbackMeter: AnalyserNode;
+  private readonly interpolator: PcmInterpolator;
   private readonly microphoneSamples = new Float32Array(256);
   private readonly playbackSamples = new Float32Array(256);
   private readonly levels = { microphone: 0, playback: 0 };
@@ -43,6 +45,7 @@ export class BrowserAudio implements ConversationAudio {
     const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) throw new Error('audio_unsupported');
     this.context = new Context({ latencyHint: 'interactive' });
+    this.interpolator = new PcmInterpolator(this.context.sampleRate);
     this.output = this.context.createGain();
     this.playbackMeter = this.context.createAnalyser();
     this.playbackMeter.fftSize = 256;
@@ -237,6 +240,7 @@ export class BrowserAudio implements ConversationAudio {
       if(this.rebuffer.seconds+.0001>=this.playbackLead)this.resumePlayback();
       return;
     }
+    if (!this.nextPlayTime) this.interpolator.reset();
     this.schedulePlayback(frame,onStart,this.nextPlayTime||now+this.playbackLead);
   }
 
@@ -245,6 +249,7 @@ export class BrowserAudio implements ConversationAudio {
     if(!queued||this.closed)return;
     clearTimeout(queued.timer);
     this.rebuffer=undefined;
+    this.interpolator.reset();
     let start=this.context.currentTime+schedulingLead;
     for (const {frame,onStart} of queued.packets) {
       this.schedulePlayback(frame,onStart,start);
@@ -253,15 +258,22 @@ export class BrowserAudio implements ConversationAudio {
   }
 
   private schedulePlayback(frame:AudioFrame,onStart:(()=>void)|undefined,startAt:number) {
-    const buffer = this.context.createBuffer(1, frame.samples.length, frame.sampleRate);
-    buffer.getChannelData(0).set(frame.samples);
+    // Convert to the device rate as one continuous signal and start on a whole
+    // output sample. Letting the browser convert each packet alone leaves a
+    // click at every join when the rates are not an exact multiple.
+    const rate = this.context.sampleRate, samples = this.interpolator.process(frame);
+    if (!samples.length) return;
+    startAt = Math.ceil(startAt * rate - 1e-6) / rate;
+    const buffer = this.context.createBuffer(1, samples.length, rate);
+    buffer.getChannelData(0).set(samples);
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);
     const first = this.nodes.size === 0;
     node.start(startAt);
-    this.nextPlayTime = startAt + buffer.duration;
-    this.cleanSeconds+=buffer.duration;
+    const duration = samples.length / rate;
+    this.nextPlayTime = startAt + duration;
+    this.cleanSeconds+=duration;
     if(this.cleanSeconds>=cleanWindow){
       this.playbackLead=Math.max(minimumLead,this.playbackLead-cleanStep);
       this.cleanSeconds=0;

@@ -100,3 +100,45 @@ export class PcmResampler {
     return Float32Array.from(result);
   }
 }
+
+/**
+ * Continuous linear interpolation for playback. State carries across frames so
+ * that consecutive provider packets join without a discontinuity.
+ */
+export class PcmInterpolator {
+  private inputRate = 0;
+  private previous = 0;
+  private position = 0;
+
+  constructor(private readonly outputRate: number) {
+    if (!Number.isFinite(outputRate) || outputRate <= 0) throw new Error('invalid_audio');
+  }
+
+  reset(): void {
+    this.inputRate = 0;
+    this.previous = 0;
+    this.position = 0;
+  }
+
+  process(frame: AudioFrame): Float32Array {
+    if (!Number.isFinite(frame.sampleRate) || frame.sampleRate <= 0) throw new Error('invalid_audio');
+    if (this.inputRate !== frame.sampleRate) {
+      this.reset();
+      this.inputRate = frame.sampleRate;
+    }
+    const input = frame.samples, last = input.length - 1;
+    if (last < 0) return new Float32Array(0);
+    if (frame.sampleRate === this.outputRate) return input;
+    const step = frame.sampleRate / this.outputRate;
+    const result = new Float32Array(Math.max(0, Math.floor((last - this.position) / step + 1e-9) + 1));
+    let position = this.position;
+    for (let index = 0; index < result.length; index++, position += step) {
+      const whole = Math.floor(position), part = position - whole;
+      const before = whole < 0 ? this.previous : input[Math.min(whole, last)];
+      result[index] = part ? before + (input[Math.min(whole + 1, last)] - before) * part : before;
+    }
+    this.position = position - input.length;
+    this.previous = input[last];
+    return result;
+  }
+}

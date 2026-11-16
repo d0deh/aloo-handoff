@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { TapSpeech, tapTiming } from '../src/core/tap';
 
 describe('tap turn evidence', () => {
-  it.each([1500, 2000, 2400])('preserves a %i ms thinking pause', pause => {
+  it.each([800, 1200, 1400])('preserves a %i ms thinking pause', pause => {
     const tap = new TapSpeech(0);
     tap.energy(.1, 500);
     tap.words(600);
     expect(tap.releaseAt(600 + pause)).toBeNull();
     tap.words(700 + pause);
-    expect(tap.releaseAt(3199 + pause)).toBeNull();
-    expect(tap.releaseAt(3200 + pause)).toBe('speech');
+    expect(tap.releaseAt(699 + tapTiming.quietMs + pause)).toBeNull();
+    expect(tap.releaseAt(700 + tapTiming.quietMs + pause)).toBe('speech');
   });
 
   it('learns steady loud noise as the floor and ends after the last short sentence', () => {
@@ -18,8 +18,8 @@ describe('tap turn evidence', () => {
     expect(tap.energy(.19,1700)).toBe(false);
     tap.words(1800);
     for (let time=1900; time<=4200; time+=100) tap.energy(.19,time);
-    expect(tap.releaseAt(4299)).toBeNull();
-    expect(tap.releaseAt(4300)).toBe('speech');
+    expect(tap.releaseAt(1799 + tapTiming.quietMs)).toBeNull();
+    expect(tap.releaseAt(1800 + tapTiming.quietMs)).toBe('speech');
   });
 
   it('caps noisy bursts with no new words, even if above-floor energy continues', () => {
@@ -35,8 +35,8 @@ describe('tap turn evidence', () => {
     expect(late.releaseAt(4999)).toBeNull();
     late.energy(.004,5000);
     late.words(5100);
-    expect(late.releaseAt(7000)).toBeNull();
-    expect(late.releaseAt(7600)).toBe('speech');
+    expect(late.releaseAt(5099 + tapTiming.quietMs)).toBeNull();
+    expect(late.releaseAt(5100 + tapTiming.quietMs)).toBe('speech');
     const cough = new TapSpeech(0);
     cough.energy(.36,150);
     cough.energy(.36,250);

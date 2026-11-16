@@ -1,7 +1,7 @@
 export const tapTiming = {
   holdMs: 800, // Shorter presses latch on release.
   checkMs: 100, // Match the microphone packet cadence.
-  quietMs: 2500, // Both words and above-floor energy have stopped.
+  quietMs: 1600, // Both words and above-floor energy have stopped. Hold the button to pause longer.
   transcriptLimitMs: 4000, // Room noise cannot extend a turn without words.
   noSpeechMs: 7000, // Allow time for the speaker to begin.
   hardLimitMs: 30000, // Bound even continuous speech.

@@ -130,7 +130,7 @@ describe('Saudi voice', () => {
     const provider=f.sessions.b[0],id=f.controller.getSnapshot().turnId;
     provider.source({text:'Please ask Sara'});
     provider.text({text:'تقدر تسأل سارة عند البوابة؟ ثم'});
-    await vi.advanceTimersByTimeAsync(2400);
+    await vi.advanceTimersByTimeAsync(1500);
     expect(f.controller.tapRelease('b',id)).toBeNull();
     expect(speak.mock.calls.map(call=>call[0])).toEqual(['تقدر تسأل سارة عند البوابة؟']);
     provider.source({text:' and come back'});f.audio.frameHandler(frame(.004));
