@@ -2,7 +2,7 @@
 const CACHE_PREFIX = 'alo-offline-';
 // Match only this application's previous offline cache namespace.
 const LEGACY_CACHE_PREFIX = String.fromCharCode(116,97,114,106,105,109,97,107) + '-offline-';
-const CACHE_NAME = CACHE_PREFIX + '4fab907b6d1e8dc3';
+const CACHE_NAME = CACHE_PREFIX + 'ac423e07c6a87647';
 const OFFLINE_ASSETS = [
   '/offline.html', '/offline.css', '/offline.js', '/icon.svg',
   '/offline-fonts/latin.woff2', '/offline-fonts/arabic.woff2',

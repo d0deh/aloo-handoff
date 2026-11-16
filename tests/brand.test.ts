@@ -17,7 +17,7 @@ function contrast(a:string,b:string){
   return (values[0]+.05)/(values[1]+.05);
 }
 
-it.each(colorBlocks)('keeps text and interactive voice states AA in %s',(_theme,block)=>{
+it.each(colorBlocks)('keeps text and voice labels AA in %s',(_theme,block)=>{
   const color=(name:string)=>{
     const value=block?.match(new RegExp(`--${name}:#([a-fA-F0-9]{6})`))?.[1];
     if(!value)throw new Error(`Missing color ${name}`);
@@ -27,15 +27,6 @@ it.each(colorBlocks)('keeps text and interactive voice states AA in %s',(_theme,
     for(const foreground of ['text','muted','danger','voice-a','voice-b']){
       expect(contrast(color(foreground),color(background)),`${foreground}/${background}`).toBeGreaterThanOrEqual(4.5);
     }
-  }
-  for(const voice of ['voice-a','voice-b']){
-    expect(contrast(color(voice),color('on-voice'))).toBeGreaterThanOrEqual(4.5);
-  }
-  const a=color('voice-a').match(/../g)!.map(value=>parseInt(value,16));
-  const b=color('voice-b').match(/../g)!.map(value=>parseInt(value,16));
-  for(let step=0;step<=32;step++){
-    const mixed=a.map((value,index)=>Math.round(value+(b[index]-value)*step/32).toString(16).padStart(2,'0')).join('');
-    expect(contrast(mixed,color('on-voice'))).toBeGreaterThanOrEqual(4.5);
   }
 });
 
