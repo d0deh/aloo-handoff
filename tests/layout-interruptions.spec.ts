@@ -1,5 +1,6 @@
 import { tapTiming } from '../src/core/tap';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {qaEvidencePath} from '../scripts/evidence-paths.mjs';
 import {test,expect} from './browser-fixtures';
 import {installFixture,hold,tone} from './conversation-fixture';
 
@@ -12,7 +13,7 @@ const layoutReview=['before','after'].includes(process.env.LAYOUT_REVIEW??'')?pr
 if(layoutReview&&process.env.SELF_REVIEW!==layoutReview)throw new Error('Use playwright.layout-review.config.ts for LAYOUT_REVIEW captures');
 for(const layout of ['upright','face-to-face'] as const)test(`layout interruptions: six alternating playback takeovers, stale output, view changes and replay in ${layout}`,async({page,blockedNetwork})=>{
   test.setTimeout(120000);
-  const directory=layoutReview?`docs/qa/layout-review-${layoutReview}/interruptions/${layout}`:`test-results/layout-interruptions/${layout}`;
+  const directory=layoutReview?qaEvidencePath(`layout-review-${layoutReview}/interruptions/${layout}`,process.env.TRACK_EVIDENCE==='1'):`test-results/layout-interruptions/${layout}`;
   await mkdir(directory,{recursive:true});
   const shots:string[]=[],checks:Record<string,unknown>[]=[];
   const shot=async(name:string)=>{const file=`${directory}/${name}.png`;await page.screenshot({path:file,animations:'disabled'});shots.push(file);};

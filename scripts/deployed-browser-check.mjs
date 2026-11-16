@@ -2,6 +2,7 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {qaEvidencePath} from './evidence-paths.mjs';
 import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 
 export const AUTHORIZED_ORIGIN='https://alo-test.d0deh7.workers.dev';
@@ -13,6 +14,7 @@ export function parseArguments(args){
   const options={url:'',phase:''};const seen=new Set();
   for(let i=0;i<args.length;i++){
     const flag=args[i];
+    if(flag==='--track-evidence'&&!seen.has(flag)){seen.add(flag);Object.assign(options,{trackEvidence:true});continue;}
     if(!['--url','--phase'].includes(flag)||seen.has(flag)||!args[i+1]||args[i+1].startsWith('--'))throw Error('invalid_arguments');
     seen.add(flag);options[flag.slice(2)]=args[++i];
   }
@@ -66,11 +68,11 @@ async function screenshotEmptyShell(page,path){
   await page.screenshot({path,fullPage:true,animations:'disabled',caret:'hide'});
 }
 
-/** @param {{url:string,phase:string}} input
+/** @param {{url:string,phase:string,trackEvidence?:boolean}} input
  * @param {()=>Promise<import('@playwright/test').Browser>} [launch] */
 export async function runBrowserCheck(input,launch=launchChromium){
-  const options=parseArguments(['--url',input.url,'--phase',input.phase]);
-  const directory=resolve('docs/qa/deployed',options.phase);
+  const options=parseArguments(['--url',input.url,'--phase',input.phase,...(input.trackEvidence?['--track-evidence']:[])]);
+  const directory=resolve(qaEvidencePath('deployed','trackEvidence' in options),options.phase);
   const traffic={offline:false,allowedRequests:0,blockedApiRequests:0,blockedOtherRequests:0,blockedWebSockets:0,rejectedRedirects:0,requestFailures:0};
   const report={checkedAt:new Date().toISOString(),origin:options.url,phase:options.phase,passed:false,providerCalls:0,apiRequestsSent:0,
     manifest:{present:false,errorCount:0,criticalErrorCount:0,expectedUrl:false,standalone:false},
@@ -140,7 +142,7 @@ export async function runBrowserCheck(input,launch=launchChromium){
 }
 
 export async function main(args=process.argv.slice(2)){
-  const options=parseArguments(args);const directory=resolve('docs/qa/deployed',options.phase);
+  const options=parseArguments(args);const directory=resolve(qaEvidencePath('deployed','trackEvidence' in options),options.phase);
   await mkdir(directory,{recursive:true});
   const report=await runBrowserCheck(options);
   const path=resolve(directory,'browser-installability.json');

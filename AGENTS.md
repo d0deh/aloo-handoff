@@ -8,7 +8,7 @@ Next.js App Router and TypeScript. Home and Conversation are Arabic-first with a
 - Before every requested milestone commit run `npm run build`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run test:e2e`, in that order. E2E runs the production build on port 3000 with fixture-only credentials and blocked external traffic.
 - `npm run live:check -- --fixture` is safe without credentials or network. Any real provider call requires explicit authorization. Follow [alo-live-check](.agents/skills/alo-live-check/SKILL.md).
 - Use guarded Cloudflare commands only. See [release and architecture notes](docs/engineering.md) for deploy, settings, motion and security details.
-- Deployed layout review uses `playwright.layout-review.config.ts` with `LAYOUT_REVIEW=before|after` and a unique `SELF_REVIEW_RUN_ID`. Its API/provider responses are fixtures; require complete current-run manifests and visual inspection. See [alo-rtl-audit](.agents/skills/alo-rtl-audit/SKILL.md) for coverage and commands.
+- Deployed layout review uses `playwright.layout-review.config.ts` with `LAYOUT_REVIEW=before|after` and a unique `SELF_REVIEW_RUN_ID`. Its API/provider responses are fixtures; require complete current-run manifests and visual inspection. Layout and self-review captures default to `.live-results/qa/`. Set `TRACK_EVIDENCE=1` for tracked captures. See [alo-rtl-audit](.agents/skills/alo-rtl-audit/SKILL.md) for coverage and commands.
 
 ## Boundaries
 

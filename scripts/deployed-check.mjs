@@ -2,6 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { qaEvidencePath } from './evidence-paths.mjs';
 import { securityHeaders, serviceWorkerCacheControl } from '../config/security-headers.mjs';
 import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 
@@ -20,6 +21,7 @@ export function parseArguments(args) {
     const flag = args[index];
     if (seen.has(flag)) throw new Error('duplicate_argument');
     seen.add(flag);
+    if (flag === '--track-evidence') { Object.assign(options, { trackEvidence: true }); continue; }
     if (flag === '--follow-up') { options.followUp = true; continue; }
     if (!['--url', '--check', '--phase'].includes(flag) || !args[index + 1] || args[index + 1].startsWith('--')) throw new Error('invalid_arguments');
     options[flag.slice(2)] = args[++index];
@@ -140,7 +142,7 @@ export async function runDeployedCheck(options, fetcher = globalThis.fetch) {
 export async function main(args = process.argv.slice(2)) {
   const options = parseArguments(args);
   const report = await runDeployedCheck(options);
-  const directory = resolve('docs/qa/deployed', options.phase);
+  const directory = resolve(qaEvidencePath('deployed', 'trackEvidence' in options), options.phase);
   await mkdir(directory, { recursive: true });
   const path = resolve(directory, `${options.check}${options.followUp ? '-follow-up' : ''}.json`);
   await writeFile(path, JSON.stringify(report, null, 2) + '\n');

@@ -1,10 +1,14 @@
 import {test,expect,chromium,devices,type Page,type Browser,type BrowserContext,type CDPSession} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {qaEvidencePath} from '../../scripts/evidence-paths.mjs';
 import {acquireTaskLease} from '../../scripts/live-budget';
 import {prepareMicrophone,prepareMicrophoneSequence} from '../../scripts/live-browser-input.mjs';
 import {liveSessionRequestAllowed,liveAppRequest} from '../../scripts/live-browser-options.mjs';
 import {installLiveProbe,nativeCleanupComplete,playbackAfterInputMs,safeScreenshot,type Probe,type NativeCleanup} from './browser-evidence';
+
+const trackEvidence=process.env.TRACK_EVIDENCE==='1';
+const receiptDirectory=trackEvidence?'docs/live-browser':'.live-results/live-browser';
 
 const cases=[
   {name:'en-ar-hold',source:'en',target:'ar',mode:'hold',file:'en.wav',device:null},
@@ -35,7 +39,7 @@ for(const item of cases)test(item.name,async({},info)=>{
   const shots:string[]=[];
   const shot=async(name:string,conversation=false)=>{
     if(!item.device)return;
-    const directory=resolve('docs/qa/deployed',evidence,item.device);mkdirSync(directory,{recursive:true});
+    const directory=resolve(qaEvidencePath('deployed',trackEvidence),evidence,item.device);mkdirSync(directory,{recursive:true});
     await page!.evaluate(async()=>{await document.fonts.ready;});
     await safeScreenshot(page!,resolve(directory,`${name}.png`),!conversation);shots.push(name);
   };
@@ -154,7 +158,7 @@ for(const item of cases)test(item.name,async({},info)=>{
           playbackNodesStarted:probe.playbackNodesStarted??0,playbackNodesEnded:probe.playbackNodesEnded??0,scheduledPlaybackSeconds:probe.scheduledPlaybackSeconds??0,maximumPlaybackQueueMs:probe.maximumPlaybackQueueMs??0}:{}),
         ...(evidence.startsWith('fix-')?{firstWordPresent:probe.firstWordPresent??null,wireSource:!!probe.wireSource,wireTranslation:!!probe.wireTranslation,sourceLanguageCodes:probe.sourceLanguageCodes??[],wireAudioSeconds:probe.wireAudioSeconds??0,wireNonzeroSeconds:probe.wireNonzeroSeconds??0,playbackEndToReadyMs:probe.readyAt&&probe.playbackEndedAt?Math.round(probe.readyAt-probe.playbackEndedAt):null,playbackEndAfterInputMs:probe.playbackEndedAt?Math.round(probe.playbackEndedAt-probe.lastInput):null,readyAfterInputMs:probe.readyAt?Math.round(probe.readyAt-probe.lastInput):null,audibleEndToReadyMs:probe.readyAt&&probe.lastAudibleAt?Math.round(probe.readyAt-probe.lastAudibleAt):null,lastWireAudioAfterInputMs:probe.lastWireAudioAt?Math.round(probe.lastWireAudioAt-probe.lastInput):null,generationCompleteAfterInputMs:probe.generationCompleteAt?Math.round(probe.generationCompleteAt-probe.lastInput):null,turnCompleteAfterInputMs:probe.turnCompleteAt?Math.round(probe.turnCompleteAt-probe.lastInput):null}:{}),
         sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput),playbackAfterLastInputMs:playbackAfterInputMs(probe)}:null};
-    mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${evidence?evidence+'-':''}${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
+    mkdirSync(receiptDirectory,{recursive:true});writeFileSync(`${receiptDirectory}/${evidence?evidence+'-':''}${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
     info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});
     if(cleanupFailed)throw new Error('live_browser_cleanup_failed');
   }

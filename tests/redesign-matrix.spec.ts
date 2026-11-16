@@ -9,6 +9,7 @@ import {runLayoutStates,runLayoutAutoStates,layoutHoldStates,uprightStates,layou
 import {languages} from '../src/providers/languages';
 import type {Language} from '../src/providers/types';
 import type {UtteranceMetric} from '../src/core/metrics';
+import {qaEvidencePath} from '../scripts/evidence-paths.mjs';
 
 // UPDATE_REDESIGN=1 runs all 64 combinations and writes screenshot evidence.
 // Normal E2E runs four representatives; neither mode contacts a provider.
@@ -17,7 +18,7 @@ const selfReview=['before','after'].includes(process.env.SELF_REVIEW??'')?proces
 if(layoutReview&&selfReview!==layoutReview)throw new Error('Use playwright.layout-review.config.ts for LAYOUT_REVIEW captures');
 const update=!!selfReview||process.env.UPDATE_REDESIGN==='1';
 const runId=selfReview?process.env.SELF_REVIEW_RUN_ID??`self-review-${selfReview}`:process.env.REDESIGN_RUN_ID??'representative';
-const evidenceRoot=layoutReview?`docs/qa/layout-review-${layoutReview}`:selfReview?`docs/qa/self-review-${selfReview}`:'docs/qa/redesign';
+const evidenceRoot=qaEvidencePath(layoutReview?`layout-review-${layoutReview}`:selfReview?`self-review-${selfReview}`:'redesign',process.env.TRACK_EVIDENCE==='1');
 const autoReview=!!selfReview&&process.env.SELF_REVIEW_AUTO==='1';
 const directory=`${evidenceRoot}/${autoReview?'matrix-auto':'matrix'}`;
 const viewports=[{width:320,height:568},{width:375,height:812},{width:844,height:390},...(selfReview&&!layoutReview?[]:[{width:1280,height:800}])];

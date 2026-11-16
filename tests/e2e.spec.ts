@@ -1,10 +1,14 @@
 import { expect, test, type Page } from './browser-fixtures';
 import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import {qaEvidencePath} from '../scripts/evidence-paths.mjs';
 import { METRICS_STORAGE_KEY } from '../src/core/metrics';
 import { SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY } from '../src/core/settings';
 
 import { configureGemini, installFixture, startEnglish, chooseAuto, hold, ready } from './conversation-fixture';
+
+const refreshQa=process.env.UPDATE_QA==='1';
+const overhaul=qaEvidencePath('overhaul',refreshQa);
 
 // These established panel regressions exercise the retained table layout.
 test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('alo.conversation-layout','face-to-face'));});
@@ -308,7 +312,7 @@ for(const locale of ['ar','en'] as const){
         if(route.request().method()==='POST')locked=false;
         return route.fulfill({json:{access:!locked,providers:{openai:true,gemini:true}}});
       });
-      const directory='docs/qa/overhaul';await mkdir(directory,{recursive:true});
+      const directory=overhaul;await mkdir(directory,{recursive:true});
       const shot=async(name:string,conversation=false)=>{
         await page.evaluate(async()=>{await Promise.all(Array.from(document.fonts,face=>face.load()));await document.fonts.ready;});await assertLayout(page,conversation);
         expect(await page.evaluate(()=>Array.from(document.fonts).filter(font=>font.status==='loaded').length)).toBeGreaterThanOrEqual(2);
@@ -349,7 +353,7 @@ for(const viewport of [{width:320,height:568},{width:844,height:390}]){
     await hold(page,page.getByTestId('speaker-a').getByRole('button'));await expect.poll(()=>fixture.count()).toBeGreaterThan(0);
     fixture.translate('en','أين المدخل؟','Where is the entrance?','ar',0.3);await page.keyboard.up('Space');await ready(page);await assertLayout(page,true);
     fixture.disconnect('en');await expect(page.locator('.session-message')).toBeVisible();await assertLayout(page,true);
-    const path=`docs/qa/overhaul/compact-error-en-${viewport.width}x${viewport.height}.png`;
+    const path=`${overhaul}/compact-error-en-${viewport.width}x${viewport.height}.png`;
     if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path});
   });
 }
@@ -358,7 +362,8 @@ test('custom not found screen contains Arabic and English and returns Home',asyn
   await page.goto('/no-such-alo-page');
   await expect(page.getByRole('heading',{name:'الصفحة غير موجودة',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
-  if(process.env.UPDATE_QA==='1'||!existsSync('docs/qa/overhaul/not-found.png'))await page.screenshot({path:'docs/qa/overhaul/not-found.png'});
+  const path=`${overhaul}/not-found.png`;
+  if(refreshQa||!existsSync(path))await page.screenshot({path});
   await page.getByRole('link',{name:'الرئيسية / Home',exact:true}).click();await expect(page.locator('.home')).toBeVisible();
 });
 
@@ -402,7 +407,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
   await page.addInitScript(locale=>{localStorage.setItem('alo.locale',locale);Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile Safari/604.1'});},locale);
   await page.route('**/api/access',route=>route.fulfill({json:{access:true,providers:{openai:true,gemini:true}}}));
   await page.goto('/');
-  const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/${name}-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});};
+  const shot=async(name:string)=>{await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`${overhaul}/${name}-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});};
   await expect(page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true})).toBeVisible();await shot('install-home');
   await page.getByRole('button',{name:locale==='ar'?'تثبيت التطبيق':'Install app',exact:true}).click();await expect(page.locator('.install-instructions')).toBeVisible();await shot('install-instructions');
   await page.getByRole('button',{name:locale==='ar'?'ليس الآن':'Not now',exact:true}).click();await page.reload();await expect(page.locator('.install-control')).toHaveCount(0);
@@ -448,7 +453,7 @@ test('Chromium manifest installability check reports no errors',async({page,cont
  const cdp=await context.newCDPSession(page);await cdp.send('Page.enable');
  const manifest=await cdp.send('Page.getAppManifest');expect(manifest.errors).toEqual([]);
  const result=await cdp.send('Page.getInstallabilityErrors');expect(result.installabilityErrors).toEqual([]);
- await import('node:fs/promises').then(fs=>fs.writeFile('docs/qa/overhaul/installability.json',JSON.stringify({engine:'Chromium',context:'localhost production build, not a physical phone',manifestErrors:manifest.errors,installabilityErrors:result.installabilityErrors},null,2)+'\n'));
+ await import('node:fs/promises').then(async fs=>{await fs.mkdir(overhaul,{recursive:true});await fs.writeFile(`${overhaul}/installability.json`,JSON.stringify({engine:'Chromium',context:'localhost production build, not a physical phone',manifestErrors:manifest.errors,installabilityErrors:result.installabilityErrors},null,2)+'\n');});
 });
 
 });
@@ -461,7 +466,7 @@ for(const locale of ['ar','en'] as const)for(const viewport of [{width:375,heigh
   await expect(page).toHaveTitle(locale==='ar'?'شروط الاستخدام · ألوو':'Terms · Aloo');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content',locale==='ar'?'قواعد استخدام نسخة الاختبار وحدود الترجمة الصوتية.':'Use of the test version and limits of voice translation.');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','index, follow');
-  await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`docs/qa/overhaul/terms-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});
+  await page.evaluate(()=>document.fonts.ready);await assertLayout(page);const path=`${overhaul}/terms-${locale}-${viewport.width}x${viewport.height}.png`;if(process.env.UPDATE_QA==='1'||!existsSync(path))await page.screenshot({path,fullPage:true});
   await page.getByRole('button',{name:locale==='ar'?'English':'العربية',exact:true}).click();await expect(page).toHaveTitle(locale==='ar'?'Terms · Aloo':'شروط الاستخدام · ألوو');
   await page.goto('/debug');await expect(page.locator('meta[name=robots]')).toHaveAttribute('content','noindex, nofollow');
  });
@@ -493,7 +498,7 @@ test('brand visual states cover focus, pending, errors, empty data and conversat
     if (pendingAccess) await accessGate;
     await route.fulfill({ json: { access: allowed, providers: {openai:true,gemini:true} } });
   });
-  const directory = 'docs/qa/brand';
+  const directory = qaEvidencePath('brand',refreshQa);
   await mkdir(directory, { recursive: true });
   const shot = async (name: string, conversation = false) => {
     await page.evaluate(async () => {

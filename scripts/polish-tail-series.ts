@@ -1,4 +1,4 @@
-import { appendFile } from 'node:fs/promises';
+import { appendFile, mkdir } from 'node:fs/promises';
 import { loadEnvFile } from 'node:process';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -184,7 +184,9 @@ export async function main(options:{fixture:boolean;polishTail?:string;reportPat
     if(!options.fixture){lease=acquireTaskLease();loadEnvFile(new URL('../.env.local',import.meta.url));key=process.env.GEMINI_API_KEY??'';if(!key)throw new Error('provider_not_configured');}
     const dependencies=options.fixture?fixtureTailSeriesDependencies():{fetcher:fetch,socketFactory:()=>new NodeSocketTransport(),speech:readPolishTailSpeech};
     const report=await runTailSeries({tail,fixture:options.fixture,key,...dependencies,taskLease:lease,...(options.fixture?{timings:{pace:1,quiet:20,gap:20,drain:1000}}:{})});
-    await appendFile(options.reportPath??new URL('../docs/polish-tail.md',import.meta.url),renderTailSeries(report));
+    const reportsDirectory=new URL('../.live-results/reports/',import.meta.url);
+    if(!options.reportPath)await mkdir(reportsDirectory,{recursive:true});
+    await appendFile(options.reportPath??new URL('polish-tail.md',reportsDirectory),renderTailSeries(report));
     console.log(`Tail series ${tail}: ${report.status}; ${report.turns.length}/6 bounded turns; sanitized report written.`);
     if(report.status!=='passed')process.exitCode=1;
   }catch{console.error('Tail-series check failed. No provider details or credentials were printed.');process.exitCode=1;}

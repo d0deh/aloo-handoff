@@ -1,4 +1,4 @@
-import { appendFile, stat } from 'node:fs/promises';
+import { appendFile, mkdir, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
 import { mintCredentials } from '../src/server/session';
@@ -626,7 +626,10 @@ export async function main({ fixture, reportPath, diagnostic, source, target, ex
         sample: JSON.parse(readFileSync(new URL('../tests/fixtures/speech/en-long.json', import.meta.url),'utf8')) as Speech['sample'] }),
       ...(diagnostic ? { diagnostic, directions: [{ provider: 'gemini' as const, source: source as Language, target: target as Language }] } : {}),
       ...(useFixtures ? { timings: { pace: 20, quiet: 20, drain: 1000, sampleLimit: 400 } } : {}) });
-    await appendCheckReport(report, reportPath ?? new URL(polishDialect ? '../docs/polish-dialect.md' : polishTail !== undefined ? '../docs/polish-tail.md' : '../docs/live-check.md', import.meta.url));
+    const reportsDirectory = new URL('../.live-results/reports/', import.meta.url);
+    if (!reportPath) await mkdir(reportsDirectory, { recursive: true });
+    const reportName = polishDialect ? 'polish-dialect.md' : polishTail !== undefined ? 'polish-tail.md' : 'live-check.md';
+    await appendCheckReport(report, reportPath ?? new URL(reportName, reportsDirectory));
     console.log(`${useFixtures ? 'Fixture' : 'Live'} check: ${report.sessions}/${report.limit} sessions; sanitized report written.`);
     if (checkFailed(report)) process.exitCode = 1;
   } catch {

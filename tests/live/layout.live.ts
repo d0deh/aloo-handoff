@@ -222,7 +222,8 @@ for(const item of layoutPlans)test(item.name,async({},info)=>{
      ...(voice&&outcome==='failed'?{failureVoice}:{}),
      ...(item.tap?{gesture:'30ms pointer tap; microphone off observed without another gesture before checking each translation'}:{}),
      ...(failureProbe?{failure:{turn:currentTurn+1,inputFrames:failureProbe.inputFrames,sourceCaption:!!failureProbe.sourceAt,translatedCaption:!!failureProbe.translationAt,nonSilentPlayback:failureProbe.playbackPeak>0,probe:failureProbe,onset:failureOnset,appClipping:failureAppClipping}}:{})};
-   mkdirSync('docs/live-browser',{recursive:true});writeFileSync(`docs/live-browser/${phase}-${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
+   const receiptDirectory=process.env.TRACK_EVIDENCE==='1'?'docs/live-browser':'.live-results/live-browser';
+   mkdirSync(receiptDirectory,{recursive:true});writeFileSync(`${receiptDirectory}/${phase}-${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
    info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});
  }
 });

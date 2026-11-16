@@ -13,6 +13,7 @@ export function liveBrowserOptions(args, ci) {
     if(seen.has(arg))throw new Error('live_browser_invalid_argument');
     seen.add(arg);
     if(arg==='--live')continue;
+    if(arg==='--track-evidence'){Object.assign(options,{trackEvidence:true});continue;}
     if(arg==='--url') {
       const url=new URL(args[++index]);
       if(!DEPLOYMENT_ORIGINS.includes(url.origin)||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw new Error('live_browser_invalid_url');

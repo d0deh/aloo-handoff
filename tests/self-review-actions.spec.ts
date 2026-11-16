@@ -1,4 +1,5 @@
 import {mkdir} from 'node:fs/promises';
+import {qaEvidencePath} from '../scripts/evidence-paths.mjs';
 import {test,expect,type Page} from './browser-fixtures';
 import {installFixture,hold,ready} from './conversation-fixture';
 
@@ -7,7 +8,7 @@ const layoutReview=['before','after'].includes(process.env.LAYOUT_REVIEW??'')?pr
 if(layoutReview&&process.env.SELF_REVIEW!==layoutReview)throw new Error('Use playwright.layout-review.config.ts for LAYOUT_REVIEW captures');
 const layouts=layoutReview?['upright','face-to-face'] as const:['face-to-face'] as const;
 for(const layout of layouts)test.describe(`hostile ${layout}`,()=>{
-const directory=layoutReview?`docs/qa/layout-review-${layoutReview}/actions/${layout}`:remote?`docs/qa/self-review/${remote}/actions`:'test-results/self-review-actions';
+const directory=layoutReview?qaEvidencePath(`layout-review-${layoutReview}/actions/${layout}`,process.env.TRACK_EVIDENCE==='1'):remote?qaEvidencePath(`self-review-${remote}/actions`,process.env.TRACK_EVIDENCE==='1'):'test-results/self-review-actions';
 test.setTimeout(90000);
 test.use({viewport:{width:375,height:812}});
 test.beforeEach(async({page})=>{await page.addInitScript(layout=>localStorage.setItem('alo.conversation-layout',layout),layout);});
