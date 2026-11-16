@@ -27,6 +27,16 @@ describe('local timing measurements',()=>{
     const parsed=parseMetrics(JSON.stringify([{...row(),transcript:'private words',audio:'private bytes'},row({audioSecondsSent:-1}),row({firstTranslatedCaptionMs:-10})]));
     expect(parsed).toHaveLength(1);expect(parsed[0]).toEqual(row());expect('transcript' in parsed[0]).toBe(false);expect('audio' in parsed[0]).toBe(false);
   });
+  it('allows speech fallback codes for Arabic only and drops arbitrary text',()=>{
+    const data=[
+      row({targetLanguage:'ar',speechFailure:'minute_limit'}),
+      {...row({targetLanguage:'ar'}),speechFailure:'untrusted details'},
+      row({speechFailure:'daily_limit'}),
+    ];
+    const parsed=parseMetrics(JSON.stringify(data));
+    expect(parsed.map(value=>value.speechFailure)).toEqual(['minute_limit',undefined,undefined]);
+    expect(metricsToCsv(parsed)).not.toContain('untrusted details');
+  });
   it('exports only measurement fields with consistent quoting and blank missing latencies',()=>{
     const csv=metricsToCsv([row({id:'quoted"id',firstTranslatedCaptionMs:null})]);expect(csv).toContain('"quoted""id"');expect(csv).toContain('"hold","50","","150","600","500"');expect(csv).not.toContain('transcript');expect(csv.split('\r\n')).toHaveLength(2);
   });

@@ -42,7 +42,10 @@ it('forwards only the sentence to the fixed speech model and streams PCM before 
   const stream = new ReadableStream<Uint8Array>({ start(controller){upstream = controller;} });
   const fetcher = vi.fn<typeof fetch>(async () => new Response(stream, {headers:{'Content-Type':'text/event-stream'}}));
   vi.stubGlobal('fetch', fetcher);
-  const response = await POST(request(JSON.stringify({text:phrase}), true));
+  const pending = POST(request(JSON.stringify({text:phrase}), true));
+  const bytes = new TextEncoder().encode(event([0,128,255,127]));
+  upstream.enqueue(bytes.subarray(0, 12));upstream.enqueue(bytes.subarray(12));
+  const response = await pending;
   expect(response.headers.get('cache-control')).toContain('no-store');
   expect(response.headers.get('content-type')).toBe('audio/pcm;rate=24000');
   const [url, init] = fetcher.mock.calls[0];
@@ -51,10 +54,8 @@ it('forwards only the sentence to the fixed speech model and streams PCM before 
   const body = JSON.parse(String(init?.body));
   expect(body).toMatchObject({model:'gemini-3.1-flash-tts-preview',store:false,stream:true,generation_config:{speech_config:[{voice:'Sulafat'}]}});
   expect(body.input.split('Transcript:\n')[1]).toBe(phrase);
-  const reader = response.body!.getReader(), bytes = new TextEncoder().encode(event([0,128,255,127]));
-  const first = reader.read();
-  upstream.enqueue(bytes.subarray(0, 12));upstream.enqueue(bytes.subarray(12));
-  expect(Array.from((await first).value!)).toEqual([0,128,255,127]);
+  const reader = response.body!.getReader();
+  expect(Array.from((await reader.read()).value!)).toEqual([0,128,255,127]);
   await reader.cancel();
   expect(init?.signal?.aborted).toBe(true);
 });
@@ -64,7 +65,7 @@ it('bounds minute and daily speech quotas separately from live credentials', asy
   const store = new MemoryRateLimitStore(() => now);
   const incoming = request('{}', true);
   for (let i = 0; i < 3; i++) await limitSaudiSpeech(incoming, store, now);
-  await expect(limitSaudiSpeech(incoming, store, now)).rejects.toMatchObject({status:429,retryAfterSeconds:60});
+  await expect(limitSaudiSpeech(incoming, store, now)).rejects.toMatchObject({status:429,code:'speech_minute_limit',retryAfterSeconds:60});
   now+=60000;await limitSaudiSpeech(incoming, store, now);
   const full = new MemoryRateLimitStore(() => 3000);
   await full.take('tts:daily:1970-01-01',10,86397,10);
@@ -73,8 +74,8 @@ it('bounds minute and daily speech quotas separately from live credentials', asy
 
 it('rejects wrong upstream PCM format with a fixed failure', async () => {
   const fetcher = vi.fn<typeof fetch>(async () => new Response(event([0,1]).replace('audio/l16','audio/mp3'), {headers:{'Content-Type':'text/event-stream'}}));
-  const stream = await streamSaudiSpeech(phrase, key, new AbortController().signal, fetcher);
-  await expect(new Response(stream).arrayBuffer()).rejects.toThrow('speech_unavailable');
+  await expect(streamSaudiSpeech(phrase,key,new AbortController().signal,fetcher))
+    .rejects.toMatchObject({status:502,code:'speech_unavailable'});
 });
 
 it('rejects upstream redirects without forwarding the key or sentence', async () => {
@@ -116,9 +117,32 @@ it('aborts an upstream request that has no first audio by the short deadline',as
     init?.signal?.addEventListener('abort',()=>reject(new Error('timeout')),{once:true});
   }));
   const result=expect(streamSaudiSpeech(phrase,key,new AbortController().signal,fetcher))
-    .rejects.toMatchObject({status:502,code:'speech_unavailable'});
+    .rejects.toMatchObject({status:504,code:'speech_first_audio_timeout'});
   await vi.advanceTimersByTimeAsync(3499);
   expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   await result;
+});
+
+it('classifies a first-byte timeout even when the upstream sends headers and never produces PCM',async()=>{
+  vi.useFakeTimers();
+  const cancel=vi.fn();
+  const pending=streamSaudiSpeech(phrase,key,new AbortController().signal,async()=>new Response(
+    new ReadableStream({cancel}),{headers:{'Content-Type':'text/event-stream'}}));
+  const result=expect(pending).rejects.toMatchObject({status:504,code:'speech_first_audio_timeout'});
+  await vi.advanceTimersByTimeAsync(3500);
+  await result;
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('preserves an upstream 429 as a distinct HTTP result',async()=>{
+  await expect(streamSaudiSpeech(phrase,key,new AbortController().signal,async()=>new Response('fixture private detail',{status:429})))
+    .rejects.toMatchObject({status:429,code:'speech_upstream_rate_limited'});
+});
+
+it.each([[429,'speech_minute_limit','minute_limit'],[429,'daily_budget_exhausted','daily_limit'],
+  [429,'speech_upstream_rate_limited','http_429'],[504,'speech_first_audio_timeout','first_audio_timeout'],
+  [502,'provider private detail','error']] as const)('classifies %i %s without keeping request text',async(status,error,reason)=>{
+  vi.stubGlobal('fetch',vi.fn(async()=>Response.json({error},{status})));
+  await expect(speakSaudiArabic(phrase,new AbortController().signal,vi.fn())).rejects.toMatchObject({reason,message:reason});
 });

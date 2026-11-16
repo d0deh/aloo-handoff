@@ -60,6 +60,8 @@ async function* audioEvents(reader: ReadableStreamDefaultReader<string>) {
 export async function streamSaudiSpeech(text: string, key: string, requestSignal: AbortSignal, fetcher = fetch) {
   const abort = new AbortController();
   const firstAudio = setTimeout(()=>abort.abort(),speechFirstAudioMs);
+  const firstFailure=()=>abort.signal.aborted&&!requestSignal.aborted
+    ?new SessionError('speech_first_audio_timeout',504):new SessionError('speech_unavailable',502);
   const response = await fetcher(endpoint, {
     method: 'POST',
     headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
@@ -78,30 +80,44 @@ export async function streamSaudiSpeech(text: string, key: string, requestSignal
     signal: AbortSignal.any([requestSignal, abort.signal, AbortSignal.timeout(18000)]),
   }).catch(()=>{
     clearTimeout(firstAudio);
-    throw new SessionError('speech_unavailable',502);
+    throw firstFailure();
   });
   if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
     clearTimeout(firstAudio);
     void response.body?.cancel().catch(() => {});
-    throw new SessionError('speech_unavailable', 502);
+    if(response.status===429)throw new SessionError('speech_upstream_rate_limited',429);
+    throw firstFailure();
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   const chunks = audioEvents(reader);
+  // Keep the first failure classifiable until valid PCM is available. This
+  // does not wait for the rest of the response or add to time-to-first-byte.
+  const cancelFirst=()=>{void reader.cancel().catch(()=>{});};
+  abort.signal.addEventListener('abort',cancelFirst,{once:true});
+  let first:Uint8Array;
+  try{
+    const item=await chunks.next();
+    if(item.done||abort.signal.aborted)throw firstFailure();
+    first=item.value;
+  }catch{
+    throw firstFailure();
+  }finally{
+    clearTimeout(firstAudio);
+    abort.signal.removeEventListener('abort',cancelFirst);
+  }
   return new ReadableStream<Uint8Array>({
+    start(controller){controller.enqueue(first);},
     async pull(controller) {
       try {
         const item = await chunks.next();
-        clearTimeout(firstAudio);
         if (item.done) controller.close();
         else controller.enqueue(item.value);
       } catch {
-        clearTimeout(firstAudio);
         abort.abort();
         controller.error(new Error('speech_unavailable'));
       }
     },
     async cancel() {
-      clearTimeout(firstAudio);
       abort.abort();
       await reader.cancel().catch(() => {});
       await chunks.return(undefined).catch(() => {});

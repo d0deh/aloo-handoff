@@ -1,4 +1,5 @@
 import type { Language, Mode, ProviderId } from '../providers/types';
+import { isSpeechFailureReason, type SpeechFailureReason } from './speech-failure';
 
 export type UtteranceMetric = {
   id: string;
@@ -10,6 +11,7 @@ export type UtteranceMetric = {
   targetLanguage: Language | null;
   mode: Mode;
   playbackVoice?: 'live'|'saudi';
+  speechFailure?: SpeechFailureReason;
   firstTranslatedCaptionMs: number | null;
   firstSourceCaptionMs: number | null;
   firstAudioReceivedMs: number | null;
@@ -79,7 +81,7 @@ export function summarizeMetrics(rows: readonly UtteranceMetric[]): MetricSummar
   });
 }
 
-const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstSourceCaptionMs', 'firstTranslatedCaptionMs', 'firstAudioReceivedMs', 'playbackOnsetMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome', 'playbackVoice'];
+const metricColumns: (keyof UtteranceMetric)[] = ['id', 'startedAt', 'provider', 'languageA', 'languageB', 'sourceLanguage', 'targetLanguage', 'mode', 'firstSourceCaptionMs', 'firstTranslatedCaptionMs', 'firstAudioReceivedMs', 'playbackOnsetMs', 'endToAudioMs', 'audioSecondsSent', 'muted', 'outcome', 'playbackVoice', 'speechFailure'];
 export function metricsToCsv(rows: readonly UtteranceMetric[]): string {
   const cell = (value: unknown) => {
     const valueString = value === null || value === undefined ? '' : String(value);
@@ -108,6 +110,7 @@ export function parseMetrics(raw: string | null): UtteranceMetric[] {
         typeof item.muted === 'boolean' && ['completed','cancelled','no_output','ambiguous','error'].includes(String(item.outcome));
     }).slice(-MAX_METRICS).map(row => Object.fromEntries(metricColumns
       .filter(key=>key!=='playbackVoice'||row.playbackVoice==='live'||row.playbackVoice==='saudi')
+      .filter(key=>key!=='speechFailure'||row.targetLanguage==='ar'&&isSpeechFailureReason(row.speechFailure))
       .map(key => [key, row[key]])) as UtteranceMetric);
   } catch { return []; }
 }

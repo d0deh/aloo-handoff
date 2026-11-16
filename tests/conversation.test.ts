@@ -6,6 +6,7 @@ import type { AudioFrame, SessionCredential, Side, SocketTransport, TextEvent, T
 import { GeminiProvider } from '../src/providers/gemini';
 import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import type { UtteranceMetric } from '../src/core/metrics';
+import { SpeechPlaybackError } from '../src/core/speech-failure';
 
 const frame = (amplitude = .1): AudioFrame => ({samples:new Float32Array(1600).fill(amplitude),sampleRate:16000});
 
@@ -102,6 +103,29 @@ it('sends quiet held speech so the provider can detect source words', async () =
 });
 
 describe('Saudi voice', () => {
+  it.each([1,2,3])('batches %i short sentences when complete at release',async(count)=>{
+    const speak=vi.fn<SpeakArabic>(async (_text,_signal,emit)=>emit(frame(.4)));
+    const f=make({},speak);await f.controller.start();f.controller.hold('b');f.audio.frameHandler(frame());
+    const provider=f.sessions.b[0];
+    const reply=['وين مدخل هذا المكان؟','الباب الرئيسي على اليمين.','خذ معك بطاقة الدخول.'].slice(0,count).join(' ');
+    provider.text({text:reply+' '});provider.done();await vi.advanceTimersByTimeAsync(0);
+    f.controller.release('b');await vi.advanceTimersByTimeAsync(250);
+    expect(speak.mock.calls.map(call=>call[0])).toEqual([reply]);
+    f.controller.end();
+  });
+
+  it('skips every already spoken sentence when a batch is corrected',async()=>{
+    const speak=vi.fn<SpeakArabic>(async (_text,_signal,emit)=>emit(frame(.4)));
+    const f=make({},speak);await f.controller.start();f.controller.hold('b');f.audio.frameHandler(frame());
+    const provider=f.sessions.b[0],original='تقدر تسأل سارة عند البوابة؟ الباب مفتوح من الساعة 12:30 صباحًا.';
+    provider.text({text:original});provider.done();
+    f.controller.release('b');await vi.advanceTimersByTimeAsync(250);
+    provider.text({text:'تقدر تسأل سارة عند المدخل؟ الباب مفتوح من الساعة 12:30 صباحًا. خذ معك بطاقة الدخول.'});
+    provider.done();await vi.advanceTimersByTimeAsync(0);
+    expect(speak.mock.calls.map(call=>call[0])).toEqual([original,'خذ معك بطاقة الدخول.']);
+    f.controller.end();
+  });
+
   it('sends an unpunctuated price once after translation completes', async () => {
     const synthesize=vi.fn<SpeakArabic>(async (_text,_signal,emit)=>emit(frame(.3)));
     const f=make({},synthesize);await f.controller.start();f.controller.hold('b');f.audio.frameHandler(frame());
@@ -130,7 +154,7 @@ describe('Saudi voice', () => {
   });
 
   it('plays the retained Live reply once when the first Saudi request is refused', async () => {
-    const synthesize=vi.fn<SpeakArabic>().mockRejectedValue(new Error('speech_unavailable'));
+    const synthesize=vi.fn<SpeakArabic>().mockRejectedValue(new SpeechPlaybackError('first_audio_timeout'));
     const f=make({},synthesize);await f.controller.start();f.controller.hold('b');f.audio.frameHandler(frame());
     const provider=f.sessions.b[0];
     provider.text({text:'وين موقف الباص؟'});provider.audio(frame(.7));
@@ -138,6 +162,8 @@ describe('Saudi voice', () => {
     expect(f.audio.playCalls.map(call=>Math.round(call.frame.samples[0]*10))).toEqual([7]);
     expect(f.audio.playCalls.every(call=>!call.captureAtPlay)).toBe(true);
     expect(synthesize).toHaveBeenCalledTimes(1);
+    await settle(f.audio);
+    expect(f.metrics.at(-1)).toMatchObject({playbackVoice:'live',speechFailure:'first_audio_timeout'});
     f.controller.end();
   });
 
@@ -147,17 +173,19 @@ describe('Saudi voice', () => {
     f.audio.frameHandler(frame(.004));
     const provider=f.sessions.b[0],id=f.controller.getSnapshot().turnId;
     provider.source({text:'Please ask Sara'});
-    provider.text({text:'تقدر تسأل سارة عند البوابة؟ ثم'});
+    const detail=' عن طريقة الوصول إلى المدخل الرئيسي للمحطة ومكان موقف الحافلات وأقرب نقطة مساعدة للمسافرين وأين تنتظر المجموعة بعد انتهاء الرحلة وقبل موعد العودة إلى الفندق';
+    const question='تقدر تسأل سارة عند البوابة'+detail+'؟';
+    provider.text({text:question+' ثم'});
     await vi.advanceTimersByTimeAsync(1500);
     expect(f.controller.tapRelease('b',id)).toBeNull();
-    expect(speak.mock.calls.map(call=>call[0])).toEqual(['تقدر تسأل سارة عند البوابة؟']);
+    expect(speak.mock.calls.map(call=>call[0])).toEqual([question]);
     provider.source({text:' and come back'});f.audio.frameHandler(frame(.004));
-    provider.text({text:'تقدر تسأل سارة عند المدخل؟ ثم ترجع للمكان'});
+    provider.text({text:'تقدر تسأل سارة عند المدخل'+detail+'؟ ثم ترجع للمكان'});
     await vi.advanceTimersByTimeAsync(2500);
     expect(f.controller.tapRelease('b',id)).toBe('speech');
     expect(speak).toHaveBeenCalledTimes(1);
     f.controller.release('b');await vi.advanceTimersByTimeAsync(250);provider.done();await vi.advanceTimersByTimeAsync(0);
-    expect(speak.mock.calls.map(call=>call[0])).toEqual(['تقدر تسأل سارة عند البوابة؟','ثم ترجع للمكان']);
+    expect(speak.mock.calls.map(call=>call[0])).toEqual([question,'ثم ترجع للمكان']);
     expect(f.audio.playCalls.every(call=>!call.captureAtPlay)).toBe(true);
     f.controller.end();
   });
@@ -188,10 +216,11 @@ describe('Saudi voice', () => {
     controller.hold('b');
     audio.frameHandler(frame());
     const provider = sessions.b[0];
-    provider.text({text:'وين مدخل هذا المكان؟ الثاني'});
+    const first='وين مدخل هذا المكان اللي فيه مكتب الاستقبال للمسافرين ومكان الانتظار عند البوابة الرئيسية ومكتب المساعدة وقاعة الوصول وطريق الحافلات وقسم تذاكر العودة وموقف سيارات الأجرة؟';
+    provider.text({text:first+' الثاني'});
     provider.audio(frame(.7));
     await vi.advanceTimersByTimeAsync(0);
-    expect(synthesize.mock.calls.map(call=>call[0])).toEqual(['وين مدخل هذا المكان؟']);
+    expect(synthesize.mock.calls.map(call=>call[0])).toEqual([first]);
     expect(audio.playCalls).toHaveLength(0);
     controller.release('b');
     await vi.advanceTimersByTimeAsync(250);
@@ -199,7 +228,7 @@ describe('Saudi voice', () => {
     provider.text({text:' على اليمين'});
     provider.done();
     await vi.advanceTimersByTimeAsync(0);
-    expect(synthesize.mock.calls.map(call=>call[0])).toEqual(['وين مدخل هذا المكان؟','الثاني على اليمين']);
+    expect(synthesize.mock.calls.map(call=>call[0])).toEqual([first,'الثاني على اليمين']);
     expect(audio.playCalls.map(call=>Math.round(call.frame.samples[0]*10))).toEqual([3,3]);
     expect(audio.playCalls.every(call=>!call.captureAtPlay)).toBe(true);
     audio.drainHandler();await vi.advanceTimersByTimeAsync(350);

@@ -2,7 +2,8 @@ import type { AudioFrame, Language, Mode, ProviderId, SessionCredential, Side, T
 import { normalizeLanguage, supportsPair } from '../providers/languages';
 import type { UtteranceMetric } from './metrics';
 import { TapSpeech, tapTiming } from './tap';
-import { speechSentenceLength, speechTextLimit, updateSpeechText } from './speech-sentences';
+import { shortSpeechTurnLimit, speechSentenceLength, speechTextLimit, updateSpeechText } from './speech-sentences';
+import { SpeechPlaybackError, type SpeechFailureReason } from './speech-failure';
 
 export interface ConversationAudio {
   unlock(): Promise<void>;
@@ -34,6 +35,7 @@ type SaudiTurn = {
   mode: 'saudi' | 'live' | 'partial';
   liveFrames: AudioFrame[];
   liveSeconds: number;
+  failure?: SpeechFailureReason;
 };
 type Captions = {source:string;translation:string;sourceLanguage?:Language;translationLanguage?:Language};
 export type Exchange = Captions & {id:number;side:Side};
@@ -512,6 +514,20 @@ export class ConversationController {
   private nextSaudiSentence(turn: Turn, side: Side, speech: SaudiTurn) {
     const text=turn.translated[side];
     const complete=turn.end!==null&&(speech.finalized||turn.finished[side]);
+    if(!speech.submitted&&text.length<=shortSpeechTurnLimit){
+      // Short replies already complete at release use one request. Keep the
+      // existing dispatch after release if completion is unknown.
+      if(turn.end===null)return;
+      if(complete){
+        speech.cursor=text.length;
+        speech.prefix=text;
+        for(let cursor=0;text.slice(cursor).trim();){
+          cursor+=speechSentenceLength(text.slice(cursor),true);
+          speech.submitted++;
+        }
+        return text.trim()||undefined;
+      }
+    }
     if (!text.startsWith(speech.prefix)) {
       // A correction to an already requested sentence stays in the caption.
       // Skip the revised equivalents before considering a new sentence.
@@ -560,9 +576,9 @@ export class ConversationController {
         }
         sentence=this.nextSaudiSentence(turn,side,speech);
       }
-    } catch {
+    } catch(error) {
       if (!signal.aborted && this.turn===turn) {
-        this.fallbackSaudi(side,speech);
+        this.fallbackSaudi(side,speech,error instanceof SpeechPlaybackError?error.reason:'error');
       }
     } finally {
       speech.running = false;
@@ -572,8 +588,9 @@ export class ConversationController {
       }
     }
   }
-  private fallbackSaudi(side: Side, speech: SaudiTurn) {
+  private fallbackSaudi(side: Side, speech: SaudiTurn, reason:SpeechFailureReason='error') {
     this.saudiFailures++;
+    speech.failure=reason;
     // Live PCM has no sentence-to-sample map. Once Saudi has produced
     // part of a reply, playing the whole Live buffer would repeat it.
     speech.mode=speech.generated?'partial':'live';
@@ -761,7 +778,10 @@ export class ConversationController {
         sourceLanguage:turn.side ? this.options.settings[turn.side] : null,
         targetLanguage:turn.side ? this.options.settings[opposite(turn.side)] : null,
         mode:turn.mode,
-        playbackVoice:turn.side&&turn.firstReceived[turn.side]!==null?(turn.saudi?.generated?'saudi':'live'):undefined,
+        playbackVoice:turn.firstAudio!==null?(turn.saudi?.generated?'saudi':'live'):undefined,
+        speechFailure:turn.side&&this.options.settings[opposite(turn.side)]==='ar'
+          ?turn.saudi?.failure??(this.options.speakArabic&&!turn.saudi&&this.saudiFailures>=2?'conversation_live':undefined)
+          :undefined,
         firstSourceCaptionMs:turn.side && turn.firstSource[turn.side] !== null ? Math.max(0,turn.firstSource[turn.side]!-turn.start) : null,
         firstTranslatedCaptionMs:turn.side && turn.firstTranslation[turn.side] !== null ? Math.max(0,turn.firstTranslation[turn.side]!-turn.start) : null,
         firstAudioReceivedMs:turn.side && turn.firstReceived[turn.side] !== null ? Math.max(0,turn.firstReceived[turn.side]!-turn.start) : null,

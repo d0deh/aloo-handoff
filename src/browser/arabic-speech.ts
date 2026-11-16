@@ -1,6 +1,16 @@
 import { decodePcm16Bytes } from '../providers/pcm';
 import type { SpeakArabic } from '../core/conversation';
 import { speechFirstAudioMs } from '../core/speech-sentences';
+import { SpeechPlaybackError } from '../core/speech-failure';
+
+async function responseFailure(response:Response) {
+  const body=await response.json().catch(()=>null);
+  if(response.status===504&&body?.error==='speech_first_audio_timeout')return new SpeechPlaybackError('first_audio_timeout');
+  if(response.status!==429)return new SpeechPlaybackError('error');
+  if(body?.error==='speech_minute_limit')return new SpeechPlaybackError('minute_limit');
+  if(body?.error==='daily_budget_exhausted')return new SpeechPlaybackError('daily_limit');
+  return new SpeechPlaybackError('http_429');
+}
 
 export const speakSaudiArabic: SpeakArabic = async (text, signal, onFrame) => {
   const deadline = new AbortController();
@@ -9,8 +19,12 @@ export const speakSaudiArabic: SpeakArabic = async (text, signal, onFrame) => {
   const response = await fetch('/api/arabic-voice', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text }), signal:requestSignal, cache: 'no-store', redirect: 'error',
-  }).catch(error=>{clearTimeout(timeout);throw error;});
-  if (!response.ok || !response.body || response.headers.get('Content-Type') !== 'audio/pcm;rate=24000') {
+  }).catch(error=>{clearTimeout(timeout);if(deadline.signal.aborted&&!signal.aborted)throw new SpeechPlaybackError('first_audio_timeout');throw error;});
+  if(!response.ok){
+    try { throw await responseFailure(response); }
+    finally {clearTimeout(timeout);}
+  }
+  if (!response.body || response.headers.get('Content-Type') !== 'audio/pcm;rate=24000') {
     clearTimeout(timeout);
     void response.body?.cancel().catch(() => {});
     throw new Error('speech_unavailable');
@@ -43,6 +57,9 @@ export const speakSaudiArabic: SpeakArabic = async (text, signal, onFrame) => {
       }
     }
     if (!signal.aborted) throw new Error('speech_unavailable');
+  } catch(error) {
+    if(deadline.signal.aborted&&!signal.aborted)throw new SpeechPlaybackError('first_audio_timeout');
+    throw error;
   } finally {
     clearTimeout(timeout);
     await reader.cancel().catch(() => {});

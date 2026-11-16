@@ -8,6 +8,20 @@ const rows: UtteranceMetric[] = [
   { id: 'fixture-empty', startedAt: '2026-11-12T10:01:00Z', provider: 'gemini', languageA: 'en', languageB: 'ar', sourceLanguage: null, targetLanguage: null, mode: 'hold', firstSourceCaptionMs: null, firstTranslatedCaptionMs: null, firstAudioReceivedMs: null, playbackOnsetMs: null, endToAudioMs: null, audioSecondsSent: 1.5, muted: true, outcome: 'no_output' },
 ];
 
+test('Debug shows fallback codes for only the last ten Arabic turns',async({page,blockedNetwork})=>{
+  await page.addInitScript(({key,base})=>{
+    localStorage.setItem('alo.locale','en');
+    const arabic=Array.from({length:11},(_,i)=>({...base,id:'ar-'+i,playbackVoice:'live',speechFailure:i?'minute_limit':'daily_limit'}));
+    localStorage.setItem(key,JSON.stringify([...arabic,{...base,id:'en',targetLanguage:'en',speechFailure:'http_429'}]));
+  },{key:METRICS_STORAGE_KEY,base:rows[0]});
+  await page.goto('/debug');
+  const codes=page.getByTestId('arabic-fallback');
+  await expect(codes).toHaveCount(10);
+  await expect(codes).toHaveText(Array(10).fill('minute_limit'));
+  await expect(codes.first()).toHaveAttribute('dir','ltr');
+  expect(blockedNetwork).toEqual([]);
+});
+
 test('Arabic voice defaults to Saudi, honors saved Live, and speaks the current Arabic sentence', async ({ page, blockedNetwork }) => {
   await page.addInitScript(() => localStorage.setItem('alo.locale','en'));
   const fixture = await installFixture(page,{defaultArabicVoice:true});

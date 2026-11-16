@@ -1,4 +1,5 @@
 export const speechTextLimit = 600;
+export const shortSpeechTurnLimit = 160;
 export const speechFirstAudioMs = 3500;
 
 /** Prefer explicit boundaries. A decimal, amount, time or abbreviation may
