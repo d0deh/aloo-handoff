@@ -143,10 +143,10 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
   const canFinish=latched&&listening;
   const label=canFinish?copy.finish:listening?copy.listening:blocked?status:copy.hold;
   const buttonText=canFinish?label:layout==='upright'||(!listening&&!blocked)?language.native:label;
-  const singleAuto=layout==='upright'&&snapshot.mode==='auto';
+  const singleAuto=layout==='upright'&&snapshot.mode==='auto'&&settings.provider!=='gpt-live';
   const detected=singleAuto&&snapshot.activeSide?languages.find(value=>value.code===settings[snapshot.activeSide!])!:null;
   const [noticeBefore,noticeAfter]=copy.notice.split('{provider}');
-  const provider=settings.provider==='openai'?'OpenAI':'Google Gemini';
+  const provider=settings.provider==='gemini'?'Google Gemini':'OpenAI';
   const endHold=(button:HTMLButtonElement)=>{
     const pointerId=heldPointer.current;
     const held=pointerId!==null||heldKey.current!==null;
@@ -190,6 +190,7 @@ function Speaker({ side, snapshot, settings, controller,meter,layout,onPress }: 
     <span className="voice-field" aria-hidden="true"/>
     <div className="speaker-top"><span className="speaker-language"><i aria-hidden="true"/>{language.native}</span><span className="speaker-status sr-only" role={singleAuto?undefined:'status'} aria-hidden={singleAuto||undefined} aria-label={`${status} · ${listening?copy.mic:copy.micOff}`}>{status}</span></div>
     {layout==='face-to-face'&&<div className="captions caption-scroll" data-empty={!own&&!incoming} aria-live="polite" aria-atomic="false" tabIndex={0}>
+      {settings.provider==='gpt-live'&&snapshot.liveCurrent?.side===null&&<><p className="caption-main" lang="und" dir="auto">{snapshot.liveCurrent.translation}</p><p className="caption-source" lang="und" dir="auto">{snapshot.liveCurrent.source}</p></>}
       {incoming&&<p className="caption-main" {...textAttributes(snapshot.captions[other].translationLanguage??language.code)} data-testid={`translation-${side}`}>{incoming}</p>}
       {own&&<p className="caption-source" {...textAttributes(snapshot.captions[side].sourceLanguage??language.code)} data-testid={`source-${side}`}>{own}</p>}
       {waiting&&<TranslationWait language={settings[other]}/>}
@@ -333,7 +334,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
         // Before Auto knows the language, both existing listening indicators
         // share the single microphone level; never invent a detected speaker.
         const microphone=micLive&&(activeSide===side||snapshot.mode==='auto'&&(!activeSide||layout==='upright'&&side==='a'));
-        const playback=phase==='speaking'&&speakingSide===side;
+        const playback=phase==='speaking'&&(speakingSide===side||settings.provider==='gpt-live'&&speakingSide===null);
         const raw=microphone?levels.microphone:playback?levels.playback:0;
         const amplitude=Math.sqrt(Math.min(1,Math.max(0,raw)*8));
         const value=(reduced.matches?Math.ceil(amplitude*3)/3:amplitude).toFixed(3);
@@ -358,7 +359,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     };
     paint();
     return()=>{cancelAnimationFrame(frame);reset();};
-  },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode,snapshot.muted,waiting,layout]);
+  },[readLevels,micLive,phase,activeSide,speakingSide,snapshot.mode,snapshot.muted,waiting,layout,settings.provider]);
   const ar=locale==='ar';
   const labels=ar?{pause:'إيقاف مؤقت',resume:'متابعة',replay:'إعادة الصوت',mute:'كتم صوت الترجمة',unmute:'تشغيل صوت الترجمة',end:'إنهاء',reconnect:'إعادة الاتصال',manual:'استخدم الضغط للتحدث',home:'الرئيسية',mic:'الميكروفون يعمل',off:'الميكروفون مغلق'}:{pause:'Pause',resume:'Resume',replay:'Replay',mute:'Mute translated audio',unmute:'Unmute translated audio',end:'End',reconnect:'Reconnect',manual:'Use tap to talk',home:'Home',mic:'Microphone live',off:'Microphone off'};
   const issue=snapshot.error==='idle'?null:snapshot.error??snapshot.fallback;
@@ -373,11 +374,11 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const namedAction=recovery&&phase!=='paused';
   const primaryAction=phase==='paused'?onResume:()=>controller.pause();
   const primaryLabel=phase==='paused'?labels.resume:labels.pause;
-  return <main ref={surface} className="conversation" data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-inline-notice={!!messageCode&&!namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
+  return <main ref={surface} className="conversation" data-provider={settings.provider} data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-inline-notice={!!messageCode&&!namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
     <span className="voice-transfer" aria-hidden="true"/>
     {layout==='upright'&&<div className="conversation-thread caption-scroll" tabIndex={0} role="log" inert={showListener} aria-hidden={showListener||undefined} aria-label={ar?'المحادثة':'Conversation'}>
-      <div className="exchange-history">{snapshot.history.map(exchange=><ExchangeText key={exchange.id} {...exchange} settings={settings}/>)}</div>
-      <ExchangeText current side={from} {...currentCaption} settings={settings}/>
+      <div className="exchange-history">{snapshot.history.map(exchange=><ExchangeText key={exchange.id} {...exchange} settings={settings}/>)}{snapshot.liveHistory?.map((exchange,index)=>exchange.side?<ExchangeText key={`live-${index}`} side={exchange.side} source={exchange.source} translation={exchange.translation} translationLanguage={exchange.outputLanguage} settings={settings}/>:<article className="exchange" key={`live-${index}`}><p className="caption-source" lang="und" dir="auto">{exchange.source}</p><p className="caption-main" lang="und" dir="auto">{exchange.translation}</p></article>)}</div>
+      {settings.provider==='gpt-live'&&snapshot.liveCurrent?.side===null?<article className="exchange current-exchange"><p className="caption-source" lang="und" dir="auto">{snapshot.liveCurrent.source}</p><p className="caption-main" lang="und" dir="auto">{snapshot.liveCurrent.translation}</p></article>:<ExchangeText current side={from} {...currentCaption} settings={settings}/>}
       {waiting&&<TranslationWait language={settings[from==='a'?'b':'a']}/>}
       {phase==='listening'&&!currentCaption.source&&<p className="caption-source" data-testid="listening-copy" {...textAttributes(listeningLanguage)}>{panelCopy[listeningLanguage].listening}</p>}
       {!snapshot.history.length&&!snapshot.captions.a.source&&!snapshot.captions.b.source&&!translation&&phase==='ready'&&!snapshot.error&&!snapshot.fallback&&<div className="conversation-empty">{(['a','b'] as const).map(side=>{
@@ -390,14 +391,14 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
       <div className="session-controls" role="toolbar" aria-label={ar?'أدوات المحادثة':'Conversation controls'}>
         <button className="end-button" aria-label={labels.end} onClick={onEnd}><Icon name="close"/></button>
         <button className="session-primary" disabled={phase==='connecting'||phase==='error'} aria-label={primaryLabel} onClick={primaryAction}><Icon name={phase==='paused'?'play':'pause'}/></button>
-        <button className="session-replay" aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>
+        {settings.provider!=='gpt-live'&&<button className="session-replay" aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>}
         <button aria-label={snapshot.muted?labels.unmute:labels.mute} aria-pressed={snapshot.muted} onClick={()=>controller.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/></button>
         <button className="layout-switch" aria-label={layout==='upright'?(ar?'وجهاً لوجه':'Face to face'):(ar?'عرض مستقيم':'Upright view')} aria-pressed={layout==='face-to-face'} onClick={switchLayout}><Icon name={layout==='upright'?'facing':'upright'}/></button>
       </div>
       <span className="mic-state sr-only" role="status">{snapshot.micLive?labels.mic:labels.off}</span>
     </div>
     <Speaker key="a" side="a" snapshot={snapshot} settings={settings} controller={controller} meter={meterA} layout={layout} onPress={dismiss}/>
-    {snapshot.mode==='auto'&&!issue&&<button className="manual-fallback" onClick={onManual}>{labels.manual}</button>}
+    {snapshot.mode==='auto'&&settings.provider!=='gpt-live'&&!issue&&<button className="manual-fallback" onClick={onManual}>{labels.manual}</button>}
     {showListener&&presented&&<div className="listener-overlay" data-person={presented.side}><ListenerTranslation text={presented.text} language={textLanguage(currentCaption.translationLanguage??settings[presented.side])} onDismiss={dismiss}/></div>}
     {messageCode&&<section className="recovery-sheet" data-notice-only={noticeOnly} aria-label={ar?'حالة المحادثة':'Conversation status'}>
       <div className="session-message" role="status">{(['b','a'] as const).map(side=>{

@@ -1,4 +1,4 @@
-import type { AudioFrame, RealtimeTransport } from '../providers/types';
+import type { AudioFrame, Language, RealtimeTransport } from '../providers/types';
 
 const workletLoads = new WeakMap<AudioContext, Promise<void>>();
 const CALLS_ENDPOINT = 'https://api.openai.com/v1/realtime/translations/calls';
@@ -30,7 +30,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private connected = false;
 
-  constructor(private readonly context: AudioContext) {}
+  constructor(private readonly context: AudioContext, private readonly livePair?: {a: Language; b: Language}) {}
 
   async connect(token: string, handlers: Parameters<RealtimeTransport['connect']>[1]): Promise<void> {
     this.close();
@@ -124,10 +124,14 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
 
       const channel = peer.createDataChannel('oai-events');
       this.channel = channel;
-      channel.onopen = () => { if (current()) resolveReady(); };
+      channel.onopen = () => { if (current() && !this.livePair) resolveReady(); };
       channel.onmessage = ({ data }) => {
         if (!current() || typeof data !== 'string') return;
-        try { handlers.message(JSON.parse(data)); } catch { fail('invalid_provider_event'); }
+        try {
+          const event: unknown = JSON.parse(data);
+          if (this.livePair && event && typeof event === 'object' && (event as {type?:unknown}).type === 'session.started') resolveReady();
+          handlers.message(event);
+        } catch { fail('invalid_provider_event'); }
       };
       channel.onerror = () => fail('connection_lost');
       channel.onclose = () => fail('connection_lost');
@@ -151,16 +155,22 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
       assertCurrent();
       await peer.setLocalDescription(offer);
       assertCurrent();
-      const response = await fetch(CALLS_ENDPOINT, {
+      if (this.livePair && peer.iceGatheringState !== 'complete') await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(() => { peer.removeEventListener('icegatheringstatechange', changed); reject(new Error('connection_timeout')); }, 8000);
+        const changed = () => { if (peer.iceGatheringState === 'complete') { clearTimeout(timeout); peer.removeEventListener('icegatheringstatechange', changed); resolve(); } };
+        peer.addEventListener('icegatheringstatechange', changed); changed();
+      });
+      assertCurrent();
+      const response = await fetch(this.livePair ? '/api/gpt-live' : CALLS_ENDPOINT, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/sdp' },
-        body: offer.sdp,
+        headers: this.livePair ? { 'Content-Type': 'application/json' } : { Authorization: `Bearer ${token}`, 'Content-Type': 'application/sdp' },
+        body: this.livePair ? JSON.stringify({...this.livePair, sdp: peer.localDescription?.sdp}) : offer.sdp,
         signal: abort.signal,
       });
       assertCurrent();
       // Do not put upstream response bodies or credentials into error messages.
       if (!response.ok) throw new Error(response.status === 401 ? 'session_expired' : 'provider_unavailable');
-      const answer = await response.text();
+      const answer = this.livePair ? (await response.json() as {sdp:string}).sdp : await response.text();
       assertCurrent();
       await peer.setRemoteDescription({ type: 'answer', sdp: answer });
       await ready;
@@ -187,6 +197,10 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
     if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(event));
   }
 
+  setInputMuted(muted: boolean) {
+    for (const track of this.destination?.stream.getAudioTracks() ?? []) track.enabled = !muted;
+  }
+
   close(): void {
     this.generation += 1;
     this.connected = false;
@@ -196,20 +210,22 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
     this.abort = undefined;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
-    if (this.channel) {
-      this.channel.onopen = null;
-      this.channel.onmessage = null;
-      this.channel.onerror = null;
-      this.channel.onclose = null;
-      this.channel.close();
-      this.channel = undefined;
-    }
-    if (this.peer) {
-      this.peer.ontrack = null;
-      this.peer.onconnectionstatechange = null;
-      this.peer.close();
-      this.peer = undefined;
-    }
+    const channel = this.channel, peer = this.peer;
+    this.channel = undefined; this.peer = undefined;
+    if (peer) { peer.ontrack = null; peer.onconnectionstatechange = null; }
+    if (channel) {
+      channel.onopen = null; channel.onmessage = null; channel.onerror = null; channel.onclose = null;
+      if (this.livePair && channel.readyState === 'open' && peer) {
+        // Keep the control connection alive briefly so OpenAI can confirm the
+        // close; microphone, playback, and the active transport are released below.
+        let finished = false;
+        const timeout = setTimeout(() => finish(), 15000);
+        const finish = () => { if (finished) return; finished = true; clearTimeout(timeout); channel.close(); peer.close(); };
+        channel.onmessage = event => { try { if (JSON.parse(String(event.data)).type === 'session.closed') finish(); } catch { /* Ignore unrelated invalid events. */ } };
+        channel.onclose = finish; channel.onerror = finish;
+        try { channel.send(JSON.stringify({type:'session.close'})); } catch { finish(); }
+      } else { channel.close(); peer?.close(); }
+    } else peer?.close();
     if (this.source) {
       this.source.port.onmessage = null;
       this.source.port.close();

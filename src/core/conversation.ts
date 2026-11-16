@@ -4,6 +4,7 @@ import type { UtteranceMetric } from './metrics';
 import { TapSpeech, tapTiming } from './tap';
 import { shortSpeechTurnLimit, speechSentenceLength, speechTextLimit, updateSpeechText } from './speech-sentences';
 import { SpeechPlaybackError, type SpeechFailureReason } from './speech-failure';
+import type { LiveExchange } from './gpt-live';
 
 export interface ConversationAudio {
   unlock(): Promise<void>;
@@ -53,6 +54,8 @@ export type ConversationState = {
   error: string | null;
   retryAt?: number;
   captions: Record<Side, Captions>;
+  liveHistory?: LiveExchange[];
+  liveCurrent?: LiveExchange;
 };
 type Options = {
   settings: ConversationSettings;

@@ -14,6 +14,7 @@ export const languages: {code: Language; native: string; ar: string; en: string;
 export const outputLanguages: Record<ProviderId, readonly Language[]> = {
   openai: ['en','zh','hi','id','fr','es'],
   gemini: ['ar','en','zh','ur','hi','id','tr','fr','es','bn'],
+  'gpt-live': ['ar','en','zh','ur','hi','id','tr','fr','es','bn'],
 };
 export function supportsPair(provider: ProviderId, a: Language, b: Language) {
   return a !== b && outputLanguages[provider].includes(a) && outputLanguages[provider].includes(b);

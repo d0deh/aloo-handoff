@@ -7,6 +7,7 @@ interface LimitNamespace {
   getByName(name: string): {
     take(key: string, limit: number, seconds: number, amount: number): Promise<boolean>;
     takeWithRetry(key: string, limit: number, seconds: number, amount: number): Promise<RateLimitResult>;
+    scheduleLiveClose?(id: string, deadline: number): Promise<void>;
   };
 }
 

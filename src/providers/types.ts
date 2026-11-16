@@ -1,5 +1,5 @@
 // Portable contracts: no DOM, React, Node or Next.js types.
-export type ProviderId = 'openai' | 'gemini';
+export type ProviderId = 'openai' | 'gemini' | 'gpt-live';
 export type Language = 'ar' | 'en' | 'zh' | 'ur' | 'hi' | 'id' | 'tr' | 'fr' | 'es' | 'bn';
 export type Mode = 'hold' | 'auto';
 export type Side = 'a' | 'b';

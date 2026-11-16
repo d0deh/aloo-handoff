@@ -42,3 +42,19 @@ test('Home blocks Start if provider availability is missing or malformed',async(
  }
  expect(blockedNetwork).toEqual([]);
 });
+
+test('GPT-Live is disabled without a key and requires its own consent when available', async ({page,blockedNetwork}) => {
+ let available = false;
+ await page.addInitScript(() => { localStorage.setItem('alo.locale','en'); localStorage.setItem('alo.consent.v1','yes'); });
+ await page.route('**/api/access', route => route.fulfill({json:{access:true,providers:{openai:available,gemini:true,'gpt-live':available}}}));
+ await page.goto('/debug');
+ await expect(page.getByRole('button',{name:'GPT-Live'})).toBeDisabled();
+ available = true; await page.reload();
+ const choice = page.getByRole('button',{name:'GPT-Live'});
+ await expect(choice).toBeEnabled(); await choice.click();
+ await page.getByRole('link',{name:'Home',exact:true}).click();
+ await page.getByRole('button',{name:'Start conversation',exact:true}).click();
+ const consent = page.getByRole('dialog',{name:'Before you start'});
+ await expect(consent).toContainText('OpenAI'); await expect(consent).toContainText('30 days');
+ expect(blockedNetwork).toEqual([]);
+});

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -15,23 +15,34 @@ const script = `${source}
 import {createHash, createHmac, timingSafeEqual, randomUUID} from 'node:crypto';
 import {isIP} from 'node:net';
 export default { async fetch(request, env) {
+  if(new URL(request.url).pathname==='/close-count')return env.LIVE_FIXTURE.fetch('https://fixture/count');
   if (new URL(request.url).pathname === '/runtime') {
     const a=createHash('sha256').update('fixture').digest();
     const signal=AbortSignal.timeout(1000);
     return Response.json({hash:a.length,hmac:createHmac('sha256','fixture').update('fixture').digest('hex').length,equal:timingSafeEqual(a,a),uuid:randomUUID().length,ip:isIP('192.0.2.1'),aborted:signal.aborted});
   }
   const [name,...args]=await request.json();
+  if(new URL(request.url).pathname==='/schedule-live'){await env.ALO_LIMITS.getByName(name).scheduleLiveClose(...args);return Response.json({ok:true});}
   if(new URL(request.url).pathname==='/take-with-retry')return Response.json(await env.ALO_LIMITS.getByName(name).takeWithRetry(...args));
   return Response.json(await env.ALO_LIMITS.getByName(name).take(...args));
 }};`;
 let runtime: Miniflare;
 let storage: string;
+const liveFixture = `let closes=0;export default {fetch(request){
+  if(new URL(request.url).pathname==='/count')return Response.json({closes});
+  if(request.url!=='https://api.openai.com/v1/live/sessions/live_fixture/attach'||request.headers.get('upgrade')!=='websocket')return new Response('blocked',{status:503});
+  const pair=new WebSocketPair();const client=pair[0],server=pair[1];server.accept();server.addEventListener('message',event=>{if(JSON.parse(event.data).type==='session.close'){closes++;server.send(JSON.stringify({type:'session.closed'}));}});
+  return new Response(null,{status:101,webSocket:client});
+}};`;
 const start = () => new Miniflare({ ...convertV4MiniflareOptions({
-  name: 'alo-limits-fixture', modules: true, script,
-  compatibilityDate: '2026-11-12', compatibilityFlags: ['nodejs_compat'],
-  durableObjects: { ALO_LIMITS: { className: 'AloRateLimiter', useSQLite: true } },
+  workers:[{
+    name: 'alo-limits-fixture', modules: true, script,
+    compatibilityDate: '2026-11-12', compatibilityFlags: ['nodejs_compat'],
+    durableObjects: { ALO_LIMITS: { className: 'AloRateLimiter', useSQLite: true } },
+    bindings: { OPENAI_API_KEY: 'fixture-key' },
+    serviceBindings: { LIVE_FIXTURE: 'live-fixture' }, outboundService: 'live-fixture',
+  },{name:'live-fixture',modules:true,script:liveFixture,compatibilityDate:'2026-11-12'}],
   resourcePersistencePath: storage,
-  outboundService: () => new Response('External network disabled', { status: 503 }),
 }), cf: false, telemetry: { enabled: false }, enableDevRegistry: false });
 const store = () => new CloudflareRateLimitStore({ getByName: name => ({ take: async (key, limit, seconds, amount) => {
   const response=await runtime.dispatchFetch('http://localhost/take', { method: 'POST', body: JSON.stringify([name,key,limit,seconds,amount]) });
@@ -50,6 +61,13 @@ afterAll(async () => {
 });
 
 describe('SQLite Durable Object through RateLimitStore', () => {
+  it('schedules a sideband close and waits for confirmation without a client', async () => {
+    const failure = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_failure',Date.now()+200])});
+    expect(failure.ok).toBe(true);
+    const response = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_fixture',Date.now()+250])});
+    expect(response.ok).toBe(true);
+    await vi.waitFor(async () => expect(await (await runtime.dispatchFetch('http://localhost/close-count')).json()).toEqual({closes:1}), { timeout: 5000 });
+  });
   it('serializes concurrent clients at exactly sixty global attempts and thirty per-IP units', async () => {
     const a=store(), b=store();
     const attempts=await Promise.all(Array.from({length:100},(_,i)=>(i%2?a:b).take('access:global',60,3600)));

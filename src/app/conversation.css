@@ -157,6 +157,9 @@ button.hold-button[aria-disabled=true] { cursor:default; }
 .caption-scroll[data-overflow=true] .caption-main:lang(ar),.caption-scroll[data-overflow=true] .caption-main:lang(ur) { line-height:1.7; }
 .conversation[data-layout=upright][data-mode=auto] .speaker-b { visibility:hidden; pointer-events:none; }
 .conversation[data-layout=upright][data-mode=auto] .speaker-a { grid-column:1 / -1; inline-size:100%; justify-self:start; }
+.conversation[data-layout=upright][data-provider=gpt-live] .speaker-b { visibility:visible; pointer-events:auto; }
+.conversation[data-layout=upright][data-provider=gpt-live] .speaker-a { grid-column:1; }
+.conversation[data-layout=upright][data-provider=gpt-live] .speaker-b { grid-column:2; }
 .conversation[data-layout=upright][data-mode=auto]:has(.manual-fallback) .speaker-a { inline-size:calc(100% - 160px); }
 .conversation[data-layout=upright][data-mode=auto][data-active-side=b] .speaker-a { --voice:var(--voice-b); --fill:var(--fill-b); }
 .conversation[data-layout=upright][data-mode=auto][data-active-side=""] .auto-indicator { color:var(--text); background:var(--surface); border-color:var(--line); }

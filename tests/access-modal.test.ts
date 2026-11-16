@@ -21,6 +21,6 @@ it('returns a normal private status response for absent, forged and expired acce
     const response=await GET(new NextRequest('https://fixture.example/api/access',{headers:cookie?{cookie:`${ACCESS_COOKIE}=${cookie}`}:{}}));
     expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toBe('no-store, private');
     expect(response.headers.has('set-cookie')).toBe(false);
-    expect(await response.json()).toEqual({access:false,providers:{openai:false,gemini:true}});
+    expect(await response.json()).toEqual({access:false,providers:{openai:false,gemini:true,'gpt-live':false}});
   }
 });

@@ -29,10 +29,10 @@ export function uploadSecrets(args, { env = process.env, read = readFileSync, ru
     catch { return 'Existing Worker response could not be verified; nothing uploaded.'; }
     if (!Array.isArray(deployments) || deployments.length === 0) return 'Deploy the authorized Worker before uploading secrets.';
     const local = parseEnv(read(join(root,'.env.local'),'utf8'));
-    const key = local.GEMINI_API_KEY?.trim(), passcode = local.TESTER_PASSCODE?.trim();
+    const key = local.GEMINI_API_KEY?.trim(), passcode = local.TESTER_PASSCODE?.trim(), openai = local.OPENAI_API_KEY?.trim();
     if (!key || !passcode) return 'Required local secrets are missing; nothing uploaded.';
     const result = run(process.execPath,[cli,'secret','bulk','--config',join(root,target.config),'--name',target.name],{
-      ...options, input: JSON.stringify({ GEMINI_API_KEY: key, TESTER_PASSCODE: passcode }),
+      ...options, input: JSON.stringify({ GEMINI_API_KEY: key, TESTER_PASSCODE: passcode, ...(target.name === 'alo-next' && openai ? { OPENAI_API_KEY: openai } : {}) }),
     });
     // Never echo child output, error objects or server bodies.
     return result.status === 0 ? null : 'Secret upload failed; child output was withheld.';

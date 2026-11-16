@@ -8,6 +8,7 @@ import { OpenAIProvider } from '@/providers/openai';
 import { createBrowserSocketTransport } from '@/browser/socket-transport';
 import { OpenAIWebRTCTransport } from '@/browser/openai-transport';
 import { BrowserAudio } from '@/browser/audio';
+import { GptLiveController } from '@/browser/gpt-live-controller';
 import { requestCredentials } from '@/browser/session';
 import { speakSaudiArabic } from '@/browser/arabic-speech';
 import {CONSENT_STORAGE_KEY,readStoredValue} from '@/browser/storage';
@@ -28,6 +29,7 @@ import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGAC
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
+const GPT_LIVE_CONSENT_KEY = 'alo.gpt-live-consent.v1';
 const copy={
   ar:{name:APP_NAME_AR,languageA:'لغة الشخص الأول',languageB:'لغة الشخص الثاني',start:'ابدأ المحادثة',connecting:'جارٍ الاتصال…',swap:'تبديل اللغتين',privacy:'الخصوصية',consentTitle:'قبل أن تبدأ',consent:['تعالج OpenAI أو Google صوتكما خارج المملكة العربية السعودية.','يرسل الصوت السعودي النص العربي المترجم إلى نموذج ثانٍ من Google ليقرأه. لا نخزن الصوت أو النصوص.','قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.'],agree:'أوافق وأبدأ',cancel:'رجوع',unavailable:(provider:string)=>`خدمة ${provider} غير مهيأة لهذا التطبيق.`,changeProvider:'تغيير الخدمة'},
   en:{name:APP_NAME_EN,languageA:'Person A’s language',languageB:'Person B’s language',start:'Start conversation',connecting:'Connecting…',swap:'Swap languages',privacy:'Privacy',consentTitle:'Before you start',consent:['OpenAI or Google processes your audio outside Saudi Arabia.','Saudi voice sends translated Arabic text to a second Google model to read aloud. We do not store audio or transcripts.','Translations can be wrong. Do not rely on them for medical, legal or emergency decisions.'],agree:'Agree and start',cancel:'Go back',unavailable:(provider:string)=>`${provider} is not configured for this app.`,changeProvider:'Change provider'},
@@ -58,7 +60,7 @@ export default function Home(){
   const gateWasOpen=useRef(false);
   const startButton=useRef<HTMLButtonElement>(null);
   const focusAfterEnd=useRef(false);
-  const controller=useRef<ConversationController|null>(null);
+  const controller=useRef<ConversationController|GptLiveController|null>(null);
   const audioRef=useRef<BrowserAudio|null>(null);
   const readAudioLevels=useCallback(()=>audioRef.current?.readLevels()??zeroLevels,[]);
   const releaseTalk=useCallback<ConversationController['release']>((side,notify)=>controller.current?.release(side,notify),[]);
@@ -149,7 +151,7 @@ export default function Home(){
         if(!mounted||request!==abort)return;
         setAccess(response.ok&&data.access?'allowed':'required');
         if(response.ok&&typeof data.providers?.openai==='boolean'&&typeof data.providers?.gemini==='boolean'){
-          loaded=true;setHomeError(undefined);setProviders({openai:data.providers.openai,gemini:data.providers.gemini});
+          loaded=true;setHomeError(undefined);setProviders({openai:data.providers.openai,gemini:data.providers.gemini,'gpt-live':data.providers['gpt-live']===true});
         }
         else setHomeError(data.error??'connection_failed');
       }).catch(()=>{if(mounted&&request===abort){setAccess('required');setHomeError('connection_failed');}}).finally(()=>{
@@ -207,7 +209,7 @@ export default function Home(){
     try{
       const audio=new BrowserAudio();
       audioRef.current=audio;
-      const current=new ConversationController({
+      const current=settings.provider==='gpt-live'?new GptLiveController(settings,audio,initialHistory):new ConversationController({
         settings,audio,initialHistory,
         speakArabic,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
@@ -227,7 +229,7 @@ export default function Home(){
         setConsent(false);setOpeningScreen(false);setSnapshot({...current.getSnapshot()});
       },'forward');
       await started;
-      if(sessionId.current===id&&current.getSnapshot().phase==='ready')await lockScreen();
+      if(sessionId.current===id&&['ready','listening'].includes(current.getSnapshot().phase))await lockScreen();
     }catch(error){
       if(sessionId.current===id){controller.current?.end();controller.current=null;audioRef.current=null;finishViewTransition();setConsent(false);setOpeningScreen(false);setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{if(sessionId.current===id)starting.current=false;}
@@ -236,7 +238,7 @@ export default function Home(){
     if(!providerAvailable)return;
     returnFocus.current=trigger;
     if(access!=='allowed'){setAccessForm(true);return;}
-    try{if(readStoredValue(CONSENT_STORAGE_KEY)==='yes'){void begin();return;}}catch{}
+    try{if(readStoredValue(settings.provider==='gpt-live'?GPT_LIVE_CONSENT_KEY:CONSENT_STORAGE_KEY)==='yes'){void begin();return;}}catch{}
     setConsent(true);
   }
   function closeGate(){
@@ -244,7 +246,7 @@ export default function Home(){
     gate.current?.close();setAccessForm(false);setConsent(false);
   }
   function end(){focusAfterEnd.current=true;++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
-  function resume(){void controller.current?.resume().then(()=>{if(controller.current?.getSnapshot().phase==='ready')void lockScreen();});}
+  function resume(){void controller.current?.resume().then(()=>{if(['ready','listening'].includes(controller.current?.getSnapshot().phase??''))void lockScreen();});}
   function selectLanguage(value:Language){
     if(!picker)return;
     const other=picker==='a'?'b':'a';
@@ -275,13 +277,13 @@ export default function Home(){
       </div>
 
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
-      {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':'Gemini')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
+      {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':settings.provider==='gemini'?'Gemini':'GPT-Live')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
       <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
     </div>
     <footer inert={gateOpen}>{!gateOpen&&<InstallControl locale={locale}/>}<Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
     {picker&&<LanguagePicker locale={locale} side={picker} provider={settings.provider} value={settings[picker]} label={picker==='a'?t.languageA:t.languageB} onChange={selectLanguage} onClose={()=>setPicker(null)}/>}
     {gateOpen&&<dialog ref={gate} className="consent-backdrop" data-screen={accessForm?'access':'consent'} aria-labelledby={accessForm?'access-title':'consent-title'} onCancel={event=>{event.preventDefault();closeGate();}}>
-      {accessForm?<AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={closeGate}/>:<section className="consent task-panel"><div className="task-heading"><Brand locale={locale}/><h2 id="consent-title">{t.consentTitle}</h2></div><div className="consent-facts">{t.consent.map(fact=><p key={fact}>{fact.split(/(OpenAI|Google)/).map(part=>part==='OpenAI'||part==='Google'?<bdi key={part} dir="ltr">{part}</bdi>:part)}</p>)}</div><button className="start-button" autoFocus disabled={openingScreen} onClick={()=>{safeWrite(CONSENT_STORAGE_KEY,'yes');void begin();}}>{openingScreen?t.connecting:t.agree}</button><button className="text-button" disabled={openingScreen} onClick={closeGate}>{t.cancel}</button></section>}
+      {accessForm?<AccessForm locale={locale} onAccess={()=>{setAccess('allowed');setAccessForm(false);setConsent(true);}} onCancel={closeGate}/>:<section className="consent task-panel"><div className="task-heading"><Brand locale={locale}/><h2 id="consent-title">{t.consentTitle}</h2></div><div className="consent-facts">{(settings.provider==='gpt-live'?(locale==='ar'?['تعالج OpenAI صوتكما خارج المملكة العربية السعودية وقد تحتفظ بسجلات مراقبة إساءة الاستخدام لمدة تصل إلى 30 يومًا.','لا نخزن الصوت أو النصوص. قد تخطئ الترجمة؛ لا تعتمد عليها في القرارات الطبية أو القانونية أو حالات الطوارئ.']:['OpenAI processes your audio outside Saudi Arabia and may retain abuse-monitoring logs for up to 30 days.','We do not store audio or transcripts. Translations can be wrong; do not rely on them for medical, legal or emergency decisions.']):t.consent).map(fact=><p key={fact}>{fact.split(/(OpenAI|Google)/).map(part=>part==='OpenAI'||part==='Google'?<bdi key={part} dir="ltr">{part}</bdi>:part)}</p>)}</div><button className="start-button" autoFocus disabled={openingScreen} onClick={()=>{safeWrite(settings.provider==='gpt-live'?GPT_LIVE_CONSENT_KEY:CONSENT_STORAGE_KEY,'yes');void begin();}}>{openingScreen?t.connecting:t.agree}</button><button className="text-button" disabled={openingScreen} onClick={closeGate}>{t.cancel}</button></section>}
     </dialog>}
   </main>;
 }

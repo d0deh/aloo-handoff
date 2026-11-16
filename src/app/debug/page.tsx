@@ -15,8 +15,10 @@ export default function Debug(){
   const [settings,setSettings]=useState<Settings>(DEFAULT_SETTINGS);
   const [storageError,setStorageError]=useState(false);
   const [loading,setLoading]=useState(true);
+  const [gptLiveAvailable,setGptLiveAvailable]=useState(false);
   const [arabicVoice,setArabicVoice]=useState<ArabicVoice>('saudi');
   useEffect(()=>{const read=()=>{try{setRows(parseMetrics(readStoredValue(METRICS_STORAGE_KEY)));setSettings(readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)));setArabicVoice(readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)));setStorageError(false);}catch{setStorageError(true);}finally{setLoading(false);}};read();window.addEventListener('storage',read);return()=>window.removeEventListener('storage',read);},[]);
+  useEffect(()=>{const abort=new AbortController();fetch('/api/access',{signal:abort.signal}).then(response=>response.json()).then(value=>setGptLiveAvailable(value.providers?.['gpt-live']===true)).catch(()=>{});return()=>abort.abort();},[]);
   function selectProvider(provider:ProviderId){const next=changeProvider(settings,provider);try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
   function selectMode(mode:Settings['mode']){const next={...settings,mode};try{localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify(next));setSettings(next);setStorageError(false);}catch{setStorageError(true);}}
   function selectArabicVoice(voice: ArabicVoice) {
@@ -34,7 +36,7 @@ export default function Debug(){
   const outcomes=ar?{completed:'مكتمل',cancelled:'ملغى',no_output:'لا صوت',ambiguous:'غير محدد',error:'خطأ'}:{completed:'Completed',cancelled:'Cancelled',no_output:'No audio',ambiguous:'Uncertain',error:'Error'};
   return <main className="debug" lang={locale} dir={ar?'rtl':'ltr'}>
     <header className="page-header"><h1>{t.title}</h1><nav>{(loading||rows.length>0)&&<Link href="/"><Icon name="back"/>{t.home}</Link>}<button className="locale-switch" lang={ar?'en':'ar'} onClick={()=>setLocale(ar?'en':'ar')}>{ar?'English':'العربية'}</button></nav></header>
-    <fieldset className="debug-provider"><legend>{t.provider}</legend><div className="segmented">{(['openai','gemini'] as ProviderId[]).map(provider=><button key={provider} lang="en" dir="ltr" disabled={loading} aria-pressed={settings.provider===provider} onClick={()=>selectProvider(provider)}>{provider==='openai'?'OpenAI':'Gemini'}</button>)}</div></fieldset>
+    <fieldset className="debug-provider"><legend>{t.provider}</legend><div className="segmented">{(['openai','gemini','gpt-live'] as ProviderId[]).map(provider=><button key={provider} lang="en" dir="ltr" disabled={loading||provider==='gpt-live'&&!gptLiveAvailable} aria-pressed={settings.provider===provider} onClick={()=>selectProvider(provider)}>{provider==='openai'?'OpenAI':provider==='gemini'?'Gemini':'GPT-Live'}</button>)}</div></fieldset>
     <fieldset className="debug-provider"><legend>{ar?'طريقة التحدث':'Speaking mode'}</legend><div className="segmented">{(['hold','auto'] as const).map(mode=><button key={mode} disabled={loading} aria-pressed={settings.mode===mode} onClick={()=>selectMode(mode)}>{mode==='hold'?(ar?'بالضغط':'Tap'):(ar?'تلقائي':'Auto')}</button>)}</div></fieldset>
     <fieldset className="debug-provider">
       <legend>{ar?'الصوت العربي':'Arabic voice'}</legend>

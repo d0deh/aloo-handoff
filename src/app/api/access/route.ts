@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   // Configuration presence only; never serialize keys or provider credentials.
-  const providers = { openai: !!process.env.OPENAI_API_KEY?.trim(), gemini: !!process.env.GEMINI_API_KEY?.trim() };
+  const providers = { openai: !!process.env.OPENAI_API_KEY?.trim(), gemini: !!process.env.GEMINI_API_KEY?.trim(), 'gpt-live': !!process.env.OPENAI_API_KEY?.trim() };
   try { requireAccess(request); return NextResponse.json({ access: true, providers }, { headers: noStore }); }
   catch (error) {
     if (error instanceof SessionError && error.status === 401) return NextResponse.json({ access: false, providers }, { headers: noStore });

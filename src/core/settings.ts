@@ -34,14 +34,14 @@ function decode(raw: string | null): Partial<Settings> {
 
 export function readSettings(raw: string | null, legacyRaw: string | null = null): Settings {
   const current = decode(raw);
-  if ((current.provider === 'openai' || current.provider === 'gemini') &&
+  if ((current.provider === 'openai' || current.provider === 'gemini' || current.provider === 'gpt-live') &&
       current.a && current.b && supportsPair(current.provider, current.a, current.b) &&
       (current.mode === 'hold' || current.mode === 'auto')) return current as Settings;
 
   // A changed fresh-user default must not replace a saved provider choice,
   // including preferences migrated from the previous settings version.
-  const saved = current.provider === 'openai' || current.provider === 'gemini' ? current : decode(legacyRaw);
-  const provider = saved.provider === 'openai' || saved.provider === 'gemini' ? saved.provider : DEFAULT_SETTINGS.provider;
+  const saved = current.provider === 'openai' || current.provider === 'gemini' || current.provider === 'gpt-live' ? current : decode(legacyRaw);
+  const provider = saved.provider === 'openai' || saved.provider === 'gemini' || saved.provider === 'gpt-live' ? saved.provider : DEFAULT_SETTINGS.provider;
   const known = (value: unknown): value is Language => languages.some(language => language.code === value);
   return changeProvider({
     ...DEFAULT_SETTINGS,

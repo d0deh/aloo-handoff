@@ -101,3 +101,35 @@ test('OpenAI transport delivers real loopback WebRTC audio and releases its mute
   expect(result.muted).toBe(true);
   expect(result.released).toBe(true);
 });
+
+test('GPT-Live transport exchanges SDP through the app and receives a local WebRTC stream', async ({page}) => {
+  await page.goto('/');
+  const source=readFileSync('src/browser/openai-transport.ts','utf8');
+  const javascript=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+  await page.addScriptTag({content:javascript.replace('export class OpenAIWebRTCTransport','window.OpenAIWebRTCTransport = class OpenAIWebRTCTransport')});
+  const result=await page.evaluate(async()=>{
+    const context=new AudioContext(); await context.resume();
+    const RealPeer=RTCPeerConnection; const remote=new RealPeer();
+    const oscillator=context.createOscillator(), destination=context.createMediaStreamDestination(); oscillator.connect(destination); oscillator.start(); remote.addTrack(destination.stream.getAudioTracks()[0],destination.stream);
+    let closed=false;remote.ondatachannel=event=>{const channel=event.channel;channel.onopen=()=>channel.send(JSON.stringify({type:'session.started'}));channel.onmessage=event=>{if(JSON.parse(event.data).type==='session.close'){closed=true;channel.send(JSON.stringify({type:'session.closed'}));}};};
+    const oldFetch=window.fetch;let requests=0,offerHasPair=false;
+    window.fetch=async(url,init)=>{
+      if(String(url)==='/api/gpt-live'){
+        requests++;const offer=JSON.parse(String(init?.body));offerHasPair=offer.a==='en'&&offer.b==='ar'&&offer.sdp.startsWith('v=0');
+        await remote.setRemoteDescription({type:'offer',sdp:offer.sdp});await remote.setLocalDescription(await remote.createAnswer());
+        if(remote.iceGatheringState!=='complete')await new Promise<void>(resolve=>remote.addEventListener('icegatheringstatechange',()=>{if(remote.iceGatheringState==='complete')resolve();}));
+        return Response.json({sdp:remote.localDescription!.sdp});
+      } return oldFetch(url,init);
+    };
+    type Transport={connect:(token:string,handlers:{message:()=>void;audio:(frame:{samples:Float32Array})=>void;error:()=>void})=>Promise<void>;setInputMuted:(muted:boolean)=>void;close:()=>void};
+    const Constructor=(window as unknown as {OpenAIWebRTCTransport:new(context:AudioContext,pair:{a:string;b:string})=>Transport}).OpenAIWebRTCTransport;
+    const transport=new Constructor(context,{a:'en',b:'ar'});let peak=0,failed=false;
+    try{
+      await transport.connect('',{message(){},audio(frame){for(const value of frame.samples)peak=Math.max(peak,Math.abs(value));},error(){failed=true;}});
+      const deadline=performance.now()+4000;while(peak<0.01&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+      transport.setInputMuted(true);transport.close();await new Promise(resolve=>setTimeout(resolve,100));
+      return {requests,offerHasPair,peak,failed,closed};
+    }finally{transport.close();remote.close();oscillator.stop();destination.stream.getTracks().forEach(track=>track.stop());await context.close();window.fetch=oldFetch;window.RTCPeerConnection=RealPeer;}
+  });
+  expect(result.requests).toBe(1);expect(result.offerHasPair).toBe(true);expect(result.failed).toBe(false);expect(result.peak).toBeGreaterThan(0.01);expect(result.closed).toBe(true);
+});

@@ -38,9 +38,9 @@ describe('tester gate', () => {
     const req=new NextRequest('https://test.example/api/access',{headers:signedIn?{cookie:`${ACCESS_COOKIE}=${signAccess('fixture-pass')}`}:{}});
     const response=await accessStatus(req);
     expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toContain('no-store');
-    expect(await response.json()).toEqual({access:signedIn,providers:{openai:false,gemini:true}});
+    expect(await response.json()).toEqual({access:signedIn,providers:{openai:false,gemini:true,'gpt-live':false}});
     vi.stubEnv('OPENAI_API_KEY','fixture-openai-secret');vi.stubEnv('GEMINI_API_KEY',' \t ');
-    expect(await (await accessStatus(req)).json()).toEqual({access:signedIn,providers:{openai:true,gemini:false}});
+    expect(await (await accessStatus(req)).json()).toEqual({access:signedIn,providers:{openai:true,gemini:false,'gpt-live':true}});
   });
   it('accepts the browser-facing Host when Next exposes the bind address', () => {
     const req = new NextRequest('http://0.0.0.0:3000/api/access', { headers: { host: 'localhost:3000', origin: 'http://localhost:3000', 'content-type': 'application/json' } });

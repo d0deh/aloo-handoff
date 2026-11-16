@@ -1,0 +1,59 @@
+import { normalizeLanguage } from '../providers/languages';
+import type { Language, Side } from '../providers/types';
+
+export type LiveExchange = { source: string; translation: string; side: Side | null; outputLanguage?: Language };
+type Fragment = { type?: unknown; delta?: unknown; start_ms?: unknown; end_ms?: unknown; language?: unknown };
+
+/** GPT-Live sends timestamped fragments, not turn identifiers or completion events. */
+export class LiveFragments {
+  private source = '';
+  private translation = '';
+  private outputLanguage?: Language;
+  private lastOutputEnd = -1;
+  private lastEnd = -1;
+  private watermark = -1;
+  private closed = false;
+  constructor(private readonly a: Language, private readonly b: Language, private readonly complete: (turn: LiveExchange) => void) {}
+  append(event: Fragment) {
+    if (this.closed || typeof event.delta !== 'string' || typeof event.start_ms !== 'number' || typeof event.end_ms !== 'number' || !Number.isFinite(event.start_ms) || !Number.isFinite(event.end_ms) || event.start_ms < 0 || event.end_ms < event.start_ms || event.end_ms <= this.watermark) return;
+    if (event.type === 'session.input_transcript.delta') {
+      if (this.translation && event.start_ms >= this.lastOutputEnd) this.finish();
+      this.lastEnd = Math.max(this.lastEnd, event.end_ms);
+      this.source = (this.source + event.delta).slice(0, 4000);
+    } else if (event.type === 'session.output_transcript.delta') {
+      this.lastEnd = Math.max(this.lastEnd, event.end_ms);
+      this.translation = (this.translation + event.delta).slice(0, 4000);
+      this.lastOutputEnd = Math.max(this.lastOutputEnd, event.end_ms);
+      const detected = typeof event.language === 'string' ? normalizeLanguage(event.language) : undefined;
+      if (detected === this.a || detected === this.b) this.outputLanguage = detected;
+    }
+  }
+  finish() {
+    if (this.source || this.translation) {
+      this.complete(this.current());
+    }
+    this.watermark = Math.max(this.watermark, this.lastEnd);
+    this.source = ''; this.translation = ''; this.outputLanguage = undefined; this.lastOutputEnd = -1; this.lastEnd = -1;
+  }
+  current(): LiveExchange {
+    const side = this.outputLanguage === this.a ? 'b' : this.outputLanguage === this.b ? 'a' : null;
+    return { source: this.source, translation: this.translation, side, ...(this.outputLanguage ? { outputLanguage: this.outputLanguage } : {}) };
+  }
+  close() { this.closed = true; this.source = ''; this.translation = ''; }
+}
+
+/** Owns microphone gating and bounded client lifetime; the server separately limits starts. */
+export class LiveGate {
+  private idle?: ReturnType<typeof setTimeout>;
+  private limit?: ReturnType<typeof setTimeout>;
+  private tail?: ReturnType<typeof setTimeout>;
+  private closed = false;
+  private playing = false;
+  constructor(private readonly capture: (enabled: boolean) => void, private readonly pause: () => void) {}
+  start() { if (this.closed) return; this.capture(true); this.speech(); this.limit = setTimeout(() => this.stop(), 600000); }
+  speech() { if (this.closed) return; clearTimeout(this.idle); this.idle = setTimeout(() => this.stop(), 60000); }
+  output() { if (this.closed) return; clearTimeout(this.tail); this.playing = true; this.capture(false); }
+  drained() { if (this.closed || !this.playing) return; clearTimeout(this.tail); this.tail = setTimeout(() => { if (!this.closed) { this.playing = false; this.capture(true); } }, 250); }
+  stop() { if (this.closed) return; this.close(); this.pause(); }
+  close() { if (this.closed) return; this.closed = true; clearTimeout(this.idle); clearTimeout(this.limit); clearTimeout(this.tail); this.capture(false); }
+}
