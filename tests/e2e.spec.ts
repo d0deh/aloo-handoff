@@ -177,7 +177,7 @@ test('Arabic/Mandarin fixture keeps source and translated captions on their lang
   await page.getByRole('button', { name: 'Start conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Agree and start', exact: true }).click();
   await ready(page);
-  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('点一下说话');
+  await expect(page.getByTestId('speaker-b').getByRole('button')).toHaveAccessibleName('中文 — 点一下说话');
   await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('Google Gemini 将在沙特阿拉伯境外处理您的语音。');
   await hold(page, page.getByTestId('speaker-a').getByRole('button'));
   await expect.poll(() => fixture.countTarget('zh')).toBeGreaterThan(0);
@@ -601,17 +601,35 @@ test('moving outside a captured rotated talk button ends its hold',async({page,b
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 
-test('talk accessible names always match their visible labels and notices name the active provider',async({page,blockedNetwork})=>{
+for(const layout of ['upright','face-to-face'] as const)test(`talk accessible names include language and action in ${layout}`,async({page,blockedNetwork})=>{
   const fixture=await installFixture(page);await startEnglish(page);
-  const matchLabels=async()=>{for(const side of ['a','b']){const button=page.getByTestId(`speaker-${side}`).getByRole('button');await expect(button).toHaveAccessibleName((await button.innerText()).trim());}};
-  await matchLabels();
-  await expect(page.getByTestId('speaker-a').locator('.processing-notice')).toHaveText('تعالج Google Gemini صوتك خارج السعودية.');
-  await expect(page.getByTestId('speaker-b').locator('.processing-notice')).toHaveText('Google Gemini processes your audio outside Saudi Arabia.');
-  await expect(page.getByTestId('speaker-a').locator('.processing-notice bdi')).toHaveAttribute('dir','ltr');
-  const button=page.getByTestId('speaker-a').getByRole('button');await hold(page,button);await matchLabels();
-  await expect.poll(()=>fixture.countTarget('en')).toBeGreaterThan(0);fixture.translate('en','مرحبا','Hello','ar',2);await expect(page.getByTestId('translation-b')).toHaveText('Hello');await page.keyboard.up('Space');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','speaking');await matchLabels();
-  await page.getByRole('button',{name:'Pause',exact:true}).click();await matchLabels();
-  await page.getByRole('button',{name:'Resume',exact:true}).click();await ready(page);fixture.disconnect('en');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');await matchLabels();
+  if(layout==='upright')await page.getByRole('button',{name:'Upright view',exact:true}).click();
+  await expect(page.locator('.conversation')).toHaveAttribute('data-layout',layout);
+  const buttonA=page.getByTestId('speaker-a').getByRole('button');
+  const buttonB=page.getByTestId('speaker-b').getByRole('button');
+  const names=async(a:string,b:string)=>{
+    for(const [button,name] of [[buttonA,a],[buttonB,b]] as const){
+      await expect(button).toHaveAccessibleName(name);
+      expect(name).toContain((await button.innerText()).trim());
+    }
+  };
+  const readyNames=['العربية — اضغط للتحدث','English — Tap to talk'] as const;
+  const pausedNames=['العربية — متوقف مؤقتًا','English — Paused'] as const;
+  await names(...readyNames);
+  await expect(page.locator('.processing-notice[lang=ar], :lang(ar) > .processing-notice')).toHaveText('تعالج Google Gemini صوتك خارج السعودية.');
+  await expect(page.locator('.processing-notice[lang=en], :lang(en) > .processing-notice')).toHaveText('Google Gemini processes your audio outside Saudi Arabia.');
+  for(const provider of await page.locator('.processing-notice bdi').all())await expect(provider).toHaveAttribute('dir','ltr');
+  await buttonA.click({delay:25});
+  await names('العربية — اضغط للإنهاء','English — Wait for translation');
+  await buttonA.click({delay:25});await ready(page);
+  await hold(page,buttonA);
+  await names('العربية — يستمع','English — Wait for translation');
+  await expect.poll(()=>fixture.countTarget('en')).toBeGreaterThan(0);
+  fixture.translate('en','مرحبا','Hello','ar',2);await page.keyboard.up('Space');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','speaking');
+  await expect(page.getByTestId(layout==='upright'?'listener-translation':'translation-b')).toHaveText('Hello');
+  await names(...readyNames);
+  await page.getByRole('button',{name:'Pause',exact:true}).click();await names(...pausedNames);
+  await page.getByRole('button',{name:'Resume',exact:true}).click();await ready(page);fixture.disconnect('en');await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');await names(...pausedNames);
   await page.getByRole('button',{name:'End',exact:true}).click();expect(blockedNetwork).toEqual([]);
 });
 
