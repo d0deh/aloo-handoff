@@ -29,15 +29,23 @@ function measureCaptionOverflow(scroll:HTMLElement){
   scroll.scrollTop=position;
 }
 function clipCaptions(scroll:HTMLElement){
-  scroll.dataset.moreBefore=String(scroll.scrollTop>2);
-  scroll.dataset.moreAfter=String(scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>2);
-  scroll.querySelectorAll<HTMLElement>('.caption-main,.caption-source').forEach(text=>{
-    const top=text.offsetTop-scroll.scrollTop,height=text.offsetHeight,line=parseFloat(getComputedStyle(text).lineHeight);
-    const start=Math.max(0,Math.ceil(-top/line)*line),end=Math.min(height,Math.floor((scroll.clientHeight-top+.5)/line)*line);
+  // Read every box first, then write: interleaving forces one layout per
+  // paragraph, and the history grows through the conversation.
+  const scrollTop=scroll.scrollTop,viewport=scroll.clientHeight,scrollHeight=scroll.scrollHeight;
+  const clips=Array.from(scroll.querySelectorAll<HTMLElement>('.caption-main,.caption-source'),text=>{
+    const top=text.offsetTop-scrollTop,height=text.offsetHeight;
+    // Hide paragraphs beyond the viewport without measuring their lines, so
+    // none can paint a half line before the next scroll event clips it.
+    if(top>=viewport||top+height<=0)return {text,clip:'inset(50%)'};
+    const line=parseFloat(getComputedStyle(text).lineHeight);
+    const start=Math.max(0,Math.ceil(-top/line)*line),end=Math.min(height,Math.floor((viewport-top+.5)/line)*line);
     // A paragraph with no complete visible line must also hide its side rule.
     // A nearly empty inset can leave a fractional border strip at an edge.
-    text.style.clipPath=end<=start?'inset(50%)':`inset(${start}px 0 ${Math.max(0,height-end)}px 0)`;
+    return {text,clip:end<=start?'inset(50%)':`inset(${start}px 0 ${Math.max(0,height-end)}px 0)`};
   });
+  scroll.dataset.moreBefore=String(scrollTop>2);
+  scroll.dataset.moreAfter=String(scrollHeight-viewport-scrollTop>2);
+  for(const item of clips)if(item&&item.text.style.clipPath!==item.clip)item.text.style.clipPath=item.clip;
 }
 function TranslationWait({language}:{language:Language}){
   return <p className="translation-wait" role="status" {...textAttributes(language)}>{panelCopy[language].arriving}</p>;
@@ -270,8 +278,10 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     };
     // ResizeObserver also runs before paint; another RAF would leave the old
     // clipping on a newly shortened recovery viewport for an entire frame.
-    const observer=new ResizeObserver(()=>paint());scrollers.forEach(scroll=>{scroll.addEventListener('scroll',clip,{passive:true});observer.observe(scroll);});
-    paint(newText);void document.fonts.ready.then(()=>paint());
+    // Observing reports every current size once; repaint only on a real change.
+    const observer=new ResizeObserver(entries=>{if(entries.some(({target})=>{const element=target as HTMLElement,size=viewports.get(element);return !size||size.width!==element.clientWidth||size.height!==element.clientHeight;}))paint();});
+    scrollers.forEach(scroll=>{scroll.addEventListener('scroll',clip,{passive:true});observer.observe(scroll);});
+    paint(newText);if(document.fonts.status!=='loaded')void document.fonts.ready.then(()=>paint());
     return()=>{observer.disconnect();scrollers.forEach(scroll=>scroll.removeEventListener('scroll',clip));};
   },[layout,snapshot.captions,snapshot.history,snapshot.turnId,showListener,presented?.text,phase,snapshot.error,snapshot.fallback]);
   function switchLayout(){

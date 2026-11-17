@@ -3,12 +3,22 @@ import type { SpeakArabic } from '../core/conversation';
 import { speechFirstAudioMs } from '../core/speech-sentences';
 import { SpeechPlaybackError } from '../core/speech-failure';
 
+const SAUDI_LIMIT_STORAGE_KEY='alo.saudi-limit-day';
+const utcDay=()=>new Date().toISOString().slice(0,10);
+/** The server's Saudi quota resets at UTC midnight. Until then, waiting for it delays every Arabic reply. */
+export function saudiLimitReached(){
+  try{return localStorage.getItem(SAUDI_LIMIT_STORAGE_KEY)===utcDay();}catch{return false;}
+}
+
 async function responseFailure(response:Response) {
   const body=await response.json().catch(()=>null);
   if(response.status===504&&body?.error==='speech_first_audio_timeout')return new SpeechPlaybackError('first_audio_timeout');
   if(response.status!==429)return new SpeechPlaybackError('error');
   if(body?.error==='speech_minute_limit')return new SpeechPlaybackError('minute_limit');
-  if(body?.error==='daily_budget_exhausted')return new SpeechPlaybackError('daily_limit');
+  if(body?.error==='daily_budget_exhausted'){
+    try{localStorage.setItem(SAUDI_LIMIT_STORAGE_KEY,utcDay());}catch{/* The conversation still stops retrying. */}
+    return new SpeechPlaybackError('daily_limit');
+  }
   return new SpeechPlaybackError('http_429');
 }
 

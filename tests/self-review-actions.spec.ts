@@ -63,7 +63,9 @@ test('self review: double Start, competing pointers, outside release, rotation, 
   await expect(page.getByTestId('translation-b')).toHaveText('Where is the entrance?');await shot(page,'05-locale-mid-conversation');
   await page.emulateMedia({colorScheme:'light'});
   await expect.soft(page.locator('html')).toHaveAttribute('data-theme','light');await shot(page,'06-system-light-mid-conversation');
-  await page.getByRole('button',{name:'إنهاء',exact:true}).click();await microphonesStopped(page);expect(fixture.requests).toBe(1);expect(blockedNetwork).toEqual([]);
+  await page.getByRole('button',{name:'إنهاء',exact:true}).click();await microphonesStopped(page);
+  // The completed Hold turn opened its replacement connection in the background.
+  expect(fixture.requests).toBe(2);expect(blockedNetwork).toEqual([]);
 });
 
 test('self review: offline and background interrupt capture, with explicit recovery',async({page,blockedNetwork})=>{

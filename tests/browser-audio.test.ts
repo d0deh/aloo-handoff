@@ -291,3 +291,20 @@ it('bounds invalid analyser output and resets levels for suspension, drain and c
   context.state='running';context.sources[0].onended!();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
   f.audio.close();expect(f.audio.readLevels()).toEqual({microphone:0,playback:0});
 });
+it('starts each reply at the minimum lead and treats a long pause as a fresh start', () => {
+  vi.useFakeTimers(); vi.stubGlobal('window', { AudioContext: Context });
+  const audio = new BrowserAudio(), context = audio.context as unknown as Context;
+  const packet = { samples: new Float32Array(2400).fill(.2), sampleRate: 24000 };
+  const end = () => { for (const source of [...context.sources]) source.onended?.(); };
+  audio.play(packet); end();
+  // A short gap is jitter: the cushion grows to 300 ms for this reply.
+  context.currentTime = .6; audio.play(packet); vi.advanceTimersByTime(300); end();
+  expect(context.starts.at(-1)).toBeCloseTo(.6 + .015, 8);
+  // A long pause (the next sentence or a replay) starts fresh at the grown lead, not another rebuffer.
+  context.currentTime = 3; const before = context.starts.length; audio.play(packet);
+  expect(context.starts).toHaveLength(before + 1); expect(context.starts.at(-1)).toBeCloseTo(3.3, 8); end();
+  // The next reply drops back to 180 ms.
+  audio.beginReply(); context.currentTime = 6; audio.play(packet);
+  expect(context.starts.at(-1)).toBeCloseTo(6.18, 8);
+  audio.close();
+});

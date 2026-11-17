@@ -302,7 +302,17 @@ describe('Hold takeover and connection ownership',()=>{
     expect(old.stop).toHaveBeenCalledOnce();expect(f.sessions.b[0].stop).not.toHaveBeenCalled();
     old.error('connection_lost');old.text({text:'stale'});old.audio(frame());
     expect(f.controller.getSnapshot()).toMatchObject({phase:action==='hold'?'listening':'speaking',error:null});
-    if(action==='hold')expect(f.controller.getSnapshot().activeSide).toBe('b');expect(f.getCredentials).toHaveBeenCalledTimes(1);f.controller.end();
+    if(action==='hold')expect(f.controller.getSnapshot().activeSide).toBe('b');// The completed direction was replaced in the background.
+    expect(f.getCredentials).toHaveBeenCalledTimes(2);f.controller.end();
+  });
+  it('opens the replacement Hold connection when a turn completes, so the next press sends at once',async()=>{
+    const f=make();await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
+    const old=f.sessions.a[0];old.text({text:'first'});old.audio(frame());f.audio.drainHandler();old.done();await vi.advanceTimersByTimeAsync(400);
+    expect(f.metrics).toHaveLength(1);expect(old.stop).toHaveBeenCalledOnce();expect(f.getCredentials).toHaveBeenCalledTimes(2);expect(f.getCredentials).toHaveBeenLastCalledWith('a');
+    expect(f.sessions.a).toHaveLength(2);expect(f.sessions.b).toHaveLength(1);
+    f.controller.hold('a');f.audio.frameHandler(frame());await vi.advanceTimersByTimeAsync(0);
+    expect(f.sessions.a[1].sendAudio).toHaveBeenCalled();expect(f.getCredentials).toHaveBeenCalledTimes(2);expect(f.sessions.a).toHaveLength(2);
+    f.controller.end();
   });
   it('stops playback before immediate capture, reuses untouched opposite direction, and ignores closed callbacks',async()=>{
     const f=make();await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
@@ -567,7 +577,7 @@ describe('half-duplex hold conversation',()=>{
     const {controller,audio,sessions,getCredentials}=make();await controller.start();controller.hold('a');
     audio.frameHandler(frame());sessions.a[0].source({text:'أهلا'});sessions.a[0].audio(frame());controller.release('a');await vi.advanceTimersByTimeAsync(250);await settle(audio);
     controller.setMuted(true);expect(audio.muted).toBe(true);controller.replay();
-    expect(audio.capture).toBe(false);expect(audio.playCalls).toHaveLength(2);expect(getCredentials).toHaveBeenCalledTimes(1);
+    expect(audio.capture).toBe(false);expect(audio.playCalls).toHaveLength(2);expect(getCredentials).toHaveBeenCalledTimes(2);
     await settle(audio);controller.setMuted(false);controller.hold('b');
     expect(controller.getSnapshot().captions).toEqual({a:{source:'',translation:''},b:{source:'',translation:''}});
     audio.frameHandler(frame());sessions.b[0].source({text:'Hello'});sessions.b[0].text({text:'مرحبا'});
@@ -718,7 +728,7 @@ describe('observed Gemini stream integration',()=>{
     for(let index=0;index<15;index++){if(index)await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame());}
     if(mode==='hold'){f.controller.release('a');await vi.advanceTimersByTimeAsync(250);}
     else for(let index=0;index<6;index++){await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame(0));}
-    const releasedAt=Date.now();expect(f.audio.capture).toBe(false);
+    const releasedAt=Date.now(),opened={...f.sockets};expect(f.audio.capture).toBe(false);
     await vi.advanceTimersByTimeAsync(3300-Date.now());
     f.sockets.a.receive({serverContent:{inputTranscription:{text:'مرحبا',languageCode:'ar'},outputTranscription:{text:'Hello',languageCode:'en'}}});
     f.sockets.a.receive(output(.25));expect(f.audio.playCalls).toHaveLength(1);expect(f.audio.playCalls[0].captureAtPlay).toBe(false);
@@ -728,9 +738,9 @@ describe('observed Gemini stream integration',()=>{
     expect(f.audio.playCalls).toHaveLength(1);expect(f.metrics).toHaveLength(1);
     expect(f.metrics[0]).toMatchObject({outcome:'completed',firstAudioReceivedMs:mode==='auto'?3400:3300,audioSecondsSent:mode==='auto'?7.4:3.1});
     for(const side of mode==='auto'?['a','b'] as const:['a'] as const){
-      const end=f.sockets[side].sent.find(item=>item.packet.realtimeInput?.audioStreamEnd)!;
+      const end=opened[side].sent.find(item=>item.packet.realtimeInput?.audioStreamEnd)!;
       expect(end.at-releasedAt).toBe(1600);
-      const tail=f.sockets[side].sent.filter(item=>item.packet.realtimeInput?.audio&&item.at>releasedAt);
+      const tail=opened[side].sent.filter(item=>item.packet.realtimeInput?.audio&&item.at>releasedAt);
       expect(tail).toHaveLength(16);expect(tail.every(item=>!item.capture&&decodePcm16(item.packet.realtimeInput!.audio!.data,16000).samples.every(sample=>sample===0))).toBe(true);
       expect(tail.slice(1).every((item,index)=>item.at-tail[index].at===100)).toBe(true);
     }

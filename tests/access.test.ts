@@ -22,7 +22,7 @@ describe('tester gate', () => {
   });
   it('charges singleton replacements one unit and refuses a pair when only one IP or daily unit remains',async()=>{
     const req=request('session',pair),now=Date.now();let store=new MemoryRateLimitStore();
-    for(let index=0;index<29;index++)await limitMint(req,store,now,1);
+    for(let index=0;index<59;index++)await limitMint(req,store,now,1);
     await expect(limitMint(req,store,now,2)).rejects.toMatchObject({status:429});
     await expect(limitMint(req,store,now,1)).resolves.toBeUndefined();
     await expect(limitMint(req,store,now,1)).rejects.toMatchObject({status:429});
@@ -156,18 +156,18 @@ describe('mint limits', () => {
     expect(response.status).toBe(429);expect(response.headers.get('retry-after')).toBe('137');
     expect(await response.json()).toEqual({error:'rate_limited'});
     expect(fetcher).toHaveBeenCalledOnce();expect(fetcher.mock.calls[0][0]).toBe('https://fixture.upstash.io');
-    expect(JSON.parse(fetcher.mock.calls[0][1].body).slice(-3)).toEqual([2,30,600]);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).slice(-3)).toEqual([2,60,600]);
   });
-  it('atomically allows fifteen two-unit conversations per IP and resets after ten minutes', async () => {
+  it('atomically allows thirty two-unit conversations per IP and resets after ten minutes', async () => {
     let now = 0; const store = new MemoryRateLimitStore(() => now);
     const req=request('session',pair);
-    const attempts = await Promise.allSettled(Array.from({ length: 20 }, () => limitMint(req,store)));
-    expect(attempts.filter(result=>result.status==='fulfilled')).toHaveLength(15);
+    const attempts = await Promise.allSettled(Array.from({ length: 40 }, () => limitMint(req,store)));
+    expect(attempts.filter(result=>result.status==='fulfilled')).toHaveLength(30);
     now = 600000; await expect(limitMint(req,store)).resolves.toBeUndefined();
   });
   it('reports the remaining original mint window on every denied retry', async () => {
     let now = 0; const store = new MemoryRateLimitStore(() => now), req=request('session',pair);
-    for(let index=0;index<15;index++)await limitMint(req,store);
+    for(let index=0;index<30;index++)await limitMint(req,store);
     now=431250;
     const first=await limitMint(req,store).catch(error=>error);
     expect(first).toMatchObject({status:429,retryAfterSeconds:169});
@@ -179,7 +179,7 @@ describe('mint limits', () => {
   });
   it('returns 429 for per-IP and 503 for global daily budget before minting', async () => {
     const req = request('session', pair); const store = new MemoryRateLimitStore();
-    for (let i = 0; i < 15; i++) await limitMint(req, store);
+    for (let i = 0; i < 30; i++) await limitMint(req, store);
     await expect(limitMint(req, store)).rejects.toMatchObject({ status: 429 });
     vi.stubEnv('DAILY_SESSION_BUDGET', '2');
     const dailyStore = new MemoryRateLimitStore();

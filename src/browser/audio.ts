@@ -6,7 +6,7 @@ import { ReplyLevel, limitPlayback } from './playback-level';
 type AudioSession = { type: string };
 type QueuedPlayback = {frame:AudioFrame; onStart?:()=>void};
 const minimumLead = .18, maximumLead = .6, rebuildStep = .12, cleanStep = .03;
-const cleanWindow = 8, schedulingLead = .015;
+const cleanWindow = 8, schedulingLead = .015, freshStartGap = 1.5;
 
 /** Browser-only media boundary. Construct and unlock directly in the Start gesture. */
 export class BrowserAudio implements ConversationAudio {
@@ -234,7 +234,8 @@ export class BrowserAudio implements ConversationAudio {
     });
   }
 
-  beginReply() { this.replyLevel.reset(); }
+  /** Each reply starts at the minimum lead; one jittery reply must not delay the rest. */
+  beginReply() { this.replyLevel.reset(); this.playbackLead = minimumLead; this.cleanSeconds = 0; }
 
   preparePlayback(frame:AudioFrame) { return this.replyLevel.prepare(frame); }
 
@@ -244,6 +245,9 @@ export class BrowserAudio implements ConversationAudio {
     this.setCapture(false);
     this.selectAudioSession('playback');
     const now=this.context.currentTime;
+    // Audio after a long pause (the next sentence, a replay, a late
+    // continuation) is a fresh start, not network jitter. Do not grow the lead.
+    if (!this.rebuffer && this.nextPlayTime>0 && now-this.nextPlayTime>freshStartGap && !this.nodes.size) this.nextPlayTime=0;
     if (this.rebuffer || (this.nextPlayTime>0 && now>this.nextPlayTime)) {
       if (!this.rebuffer) {
         this.playbackLead=Math.min(maximumLead,this.playbackLead+rebuildStep);

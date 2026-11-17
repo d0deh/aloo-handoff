@@ -10,7 +10,7 @@ import { OpenAIWebRTCTransport } from '@/browser/openai-transport';
 import { BrowserAudio } from '@/browser/audio';
 import { GptLiveController } from '@/browser/gpt-live-controller';
 import { requestCredentials } from '@/browser/session';
-import { speakSaudiArabic } from '@/browser/arabic-speech';
+import { saudiLimitReached, speakSaudiArabic } from '@/browser/arabic-speech';
 import {CONSENT_STORAGE_KEY,readStoredValue} from '@/browser/storage';
 import {finishViewTransition,transitionView} from '@/browser/motion';
 import { ConversationController } from '@/core/conversation';
@@ -204,8 +204,8 @@ export default function Home(){
     controller.current?.end();
     let speakArabic: typeof speakSaudiArabic | undefined = speakSaudiArabic;
     try {
-      if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'live') speakArabic = undefined;
-    } catch { /* Storage can be unavailable; Live is the default. */ }
+      if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'live' || saudiLimitReached()) speakArabic = undefined;
+    } catch { /* Storage can be unavailable; the Saudi voice stays on. */ }
     try{
       const audio=new BrowserAudio();
       audioRef.current=audio;

@@ -98,7 +98,8 @@ export async function limitAccess(request: NextRequest, store = rateStore()) {
 }
 export async function limitMint(request: NextRequest, store = rateStore(), now = Date.now(), units: 1 | 2 = 2) {
   // Charge the actual credentials: a new pair costs two; a Hold replacement one.
-  const result = await store.takeWithRetry(`mint:${clientKey(request)}`, 30, 600, units);
+  // A brisk Hold conversation renews one connection per turn.
+  const result = await store.takeWithRetry(`mint:${clientKey(request)}`, 60, 600, units);
   if (!result.allowed) throw new SessionError('rate_limited', 429, result.retryAfterSeconds);
   const budget = Number(process.env.DAILY_SESSION_BUDGET ?? '300');
   if (!Number.isSafeInteger(budget) || budget < 0) throw new SessionError('budget_not_configured', 503);

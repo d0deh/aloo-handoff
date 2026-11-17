@@ -133,6 +133,7 @@ export class ConversationController {
   private listeners = new Set<(state: ConversationState) => void>();
   private providers: Partial<Record<Side, TranslationProvider>> = {};
   private used: Record<Side, boolean> = {a:false,b:false};
+  private warming: Partial<Record<Side, Promise<boolean>>> = {};
   private epoch = 0;
   private turnCount = 0;
   private turn: Turn | null = null;
@@ -203,7 +204,29 @@ export class ConversationController {
   private closeSession(side: Side) {
     const session = this.providers[side];
     delete this.providers[side];
+    delete this.warming[side];
     session?.stop();
+  }
+  /** Retire each used Hold connection as its turn completes and open its
+   * replacement now, so the next press does not wait for a mint and setup. */
+  private renewUsedSessions() {
+    for (const side of sides) {
+      if (!this.used[side]) continue;
+      this.closeSession(side);
+      const owner = {} as {warming?: Promise<boolean>};
+      owner.warming = this.warmSession(side, this.epoch, owner);
+      this.warming[side] = owner.warming;
+    }
+  }
+  private async warmSession(side: Side, epoch: number, owner: {warming?: Promise<boolean>}) {
+    try {
+      const credential = (await this.options.getCredentials(side))[side];
+      if (!credential || epoch !== this.epoch || this.warming[side] !== owner.warming || this.providers[side]) return false;
+      const session = this.createSession(side, epoch);
+      await session.start(credential);
+      return epoch === this.epoch && this.providers[side] === session;
+    } catch { return false; }
+    finally { if (this.warming[side] === owner.warming) delete this.warming[side]; }
   }
   private connectionFailed(error: unknown) {
     const seconds = error && typeof error === 'object' && 'retryAfterSeconds' in error ? error.retryAfterSeconds : undefined;
@@ -363,7 +386,7 @@ export class ConversationController {
         return;
       }
       if (turn.bufferedSeconds > HOLD_BUFFER_SECONDS) { this.fail('connection_timeout'); return; }
-      if (!this.providers[turn.side!] && !turn.connecting) void this.prepareHold(turn);
+      if ((!this.providers[turn.side!] || this.warming[turn.side!]) && !turn.connecting) void this.prepareHold(turn);
       if (!turn.connecting) this.flushInput(turn);
     } else this.sendFrame(frame);
     if (this.turn === turn && this.state.mode === 'auto' && now - turn.lastVoice >= 600) this.endInput(turn.lastVoice);
@@ -407,12 +430,18 @@ export class ConversationController {
       if (this.turn === turn && epoch === this.epoch) this.fail('connection_timeout');
     }, HOLD_SETUP_MS);
     try {
-      const credentials = await this.options.getCredentials(side);
+      // A replacement opened when the last turn completed is reused once ready.
+      const warmed = this.warming[side] ? await this.warming[side] : false;
       if (this.turn !== turn || epoch !== this.epoch) return;
-      const credential = credentials[side];
-      if (!credential) throw new Error('connection_failed');
-      const session = this.createSession(side,epoch);
-      await session.start(credential);
+      let session = warmed ? this.providers[side] : undefined;
+      if (!session) {
+        const credentials = await this.options.getCredentials(side);
+        if (this.turn !== turn || epoch !== this.epoch) return;
+        const credential = credentials[side];
+        if (!credential) throw new Error('connection_failed');
+        session = this.createSession(side,epoch);
+        await session.start(credential);
+      }
       if (this.turn !== turn || epoch !== this.epoch || this.providers[side] !== session) return;
       if (this.setupTimer) clearTimeout(this.setupTimer);
       this.setupTimer = null;
@@ -592,7 +621,8 @@ export class ConversationController {
     }
   }
   private fallbackSaudi(side: Side, speech: SaudiTurn, reason:SpeechFailureReason='error') {
-    this.saudiFailures++;
+    // The daily quota will not return in this conversation; stop trying now.
+    this.saudiFailures=reason==='daily_limit'?Math.max(2,this.saudiFailures+1):this.saudiFailures+1;
     speech.failure=reason;
     // Live PCM has no sentence-to-sample map. Once Saudi has produced
     // part of a reply, playing the whole Live buffer would repeat it.
@@ -796,6 +826,7 @@ export class ConversationController {
     }
     this.turn = null;
     this.frameHistory = [];
+    if (turn?.mode === 'hold' && allowCapture && outcome !== 'cancelled' && outcome !== 'error') this.renewUsedSessions();
     if (turn?.mode === 'auto' && allowCapture && outcome !== 'cancelled' && outcome !== 'error') {
       this.emptyAutoTurns = hasTranslatedOutput(turn) ? 0 : this.emptyAutoTurns + 1;
       if (this.emptyAutoTurns >= MAX_EMPTY_AUTO_TURNS) {
@@ -821,7 +852,7 @@ export class ConversationController {
     this.update({fallback:this.state.fallback ?? 'paused'});
     this.complete('cancelled',false);
     for (const session of Object.values(this.providers)) session.stop();
-    this.providers = {};
+    this.providers = {}; this.warming = {};
     this.options.audio.releaseMicrophone?.();
     this.update({phase:'paused',micLive:false,error:reason,fallback:reason === 'idle' || this.state.fallback === 'paused' ? null : this.state.fallback});
   }
@@ -866,7 +897,7 @@ export class ConversationController {
     this.update({fallback:'connection_error'});
     this.complete('error');
     for (const session of Object.values(this.providers)) session.stop();
-    this.providers = {};
+    this.providers = {}; this.warming = {};
     this.options.audio.close();
     this.update({phase:'error',error:code,retryAt, micLive:false});
   }
@@ -878,7 +909,7 @@ export class ConversationController {
     this.update({fallback:'ended'});
     this.complete('cancelled');
     for (const session of Object.values(this.providers)) session.stop();
-    this.providers = {};
+    this.providers = {}; this.warming = {};
     this.lastReplay = null;
     this.replaying = false;
     this.options.initialHistory = undefined;
