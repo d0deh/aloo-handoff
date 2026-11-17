@@ -3,7 +3,7 @@ import { LiveFragments, LiveGate } from '../src/core/gpt-live';
 
 afterEach(() => vi.useRealTimers());
 describe('GPT-Live fragments', () => {
-  it('groups fragments, attributes only explicit output languages, and rejects late fragments', () => {
+  it('groups fragments, attributes by language code or script, and rejects late fragments', () => {
     const complete = vi.fn(); const turns = new LiveFragments('en', 'ar', complete);
     turns.append({ type: 'session.input_transcript.delta', delta: 'Hello', start_ms: 10, end_ms: 100 });
     turns.append({ type: 'session.output_transcript.delta', delta: 'مرح', start_ms: 120, end_ms: 150, language: 'ar' });
@@ -13,7 +13,7 @@ describe('GPT-Live fragments', () => {
     turns.append({ type: 'session.output_transcript.delta', delta: 'late', start_ms: 120, end_ms: 180 });
     turns.append({ type: 'session.output_transcript.delta', delta: 'unknown', start_ms: 310, end_ms: 350 });
     turns.finish();
-    expect(complete).toHaveBeenLastCalledWith({ source: 'Next', translation: 'unknown', side: null });
+    expect(complete).toHaveBeenLastCalledWith({ source: 'Next', translation: 'unknown', side: 'b', outputLanguage: 'en' });
     turns.close(); turns.append({ type: 'session.input_transcript.delta', delta: 'ignored', start_ms: 400, end_ms: 500 }); turns.finish();
     expect(complete).toHaveBeenCalledTimes(2);
   });
@@ -33,5 +33,27 @@ describe('GPT-Live capture guard', () => {
     pause.mockClear(); gate = new LiveGate(vi.fn(), pause); gate.start();
     for (let i = 0; i < 9; i++) { vi.advanceTimersByTime(30000); gate.speech(); }
     vi.advanceTimersByTime(30000); expect(pause).toHaveBeenCalledWith('session_limit');
+  });
+});
+
+import { LiveFragments as Fragments, languageByScript } from '../src/core/gpt-live';
+describe('GPT-Live side attribution without provider language codes', () => {
+  it('uses the translation script when the two languages differ in script', () => {
+    expect(languageByScript('وين المدخل؟', 'en', 'ar')).toBe('ar');
+    expect(languageByScript('Where is the entrance? 12', 'en', 'ar')).toBe('en');
+    expect(languageByScript('入口在哪里', 'zh', 'en')).toBe('zh');
+    expect(languageByScript('Où est l’entrée ?', 'en', 'fr')).toBeUndefined();
+    expect(languageByScript('کہاں ہے', 'ar', 'ur')).toBeUndefined();
+    expect(languageByScript('123 ?', 'en', 'ar')).toBeUndefined();
+  });
+  it('puts an English-to-Arabic turn on the English speaker side and the reverse on the Arabic side', () => {
+    const done: {side: string | null}[] = [];
+    const turns = new Fragments('en', 'ar', turn => done.push(turn));
+    turns.append({type:'session.input_transcript.delta',delta:'Where is the entrance',start_ms:0,end_ms:900});
+    turns.append({type:'session.output_transcript.delta',delta:'وين المدخل؟',start_ms:1000,end_ms:1800});
+    expect(turns.current().side).toBe('a');
+    turns.append({type:'session.input_transcript.delta',delta:'المدخل هناك',start_ms:3000,end_ms:3800});
+    turns.append({type:'session.output_transcript.delta',delta:'The entrance is over there',start_ms:3900,end_ms:4600});
+    expect(done[0].side).toBe('a'); expect(turns.current().side).toBe('b');
   });
 });

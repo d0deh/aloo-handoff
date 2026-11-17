@@ -18,8 +18,8 @@ function audioFixture() {
   const audio = {
     context: {}, unlock: vi.fn().mockResolvedValue(undefined), initialize: vi.fn().mockResolvedValue(undefined),
     onFrame: (cb: typeof frame) => { frame = cb; }, onDrain: (cb: typeof drain) => { drain = cb; }, onError: vi.fn(), onInterruption: vi.fn(),
-    setCapture: vi.fn(), releaseMicrophone: vi.fn(), stopPlayback: vi.fn(), close: vi.fn(), setMuted: vi.fn(), beginReply: vi.fn(),
-    preparePlayback: (value:AudioFrame) => value, play: vi.fn(),
+    setCapture: vi.fn(), releaseMicrophone: vi.fn(), stopPlayback: vi.fn(), close: vi.fn(), setMuted: vi.fn(), play: vi.fn(),
+    microphoneTrack: () => ({}), externalOutput: () => ({}), setExternalPlayback: vi.fn(),
   };
   return { audio, frame:(value:AudioFrame)=>frame(value), drain:()=>drain() };
 }
@@ -30,9 +30,14 @@ describe('GPT-Live conversation lifecycle', () => {
     const f = audioFixture(); const controller = new GptLiveController({...DEFAULT_SETTINGS,provider:'gpt-live'}, f.audio as unknown as BrowserAudio);
     await controller.start(); const connection = fixture.current!; const handlers = connection.handlers!;
     expect(controller.getSnapshot().micLive).toBe(true);
-    const frame = {samples:new Float32Array([0.2]),sampleRate:24000}; f.frame(frame); expect(connection.sendAudio).toHaveBeenCalledWith(frame);
+    const frame = {samples:new Float32Array(480).fill(0.2),sampleRate:24000}, quiet = {samples:new Float32Array(480),sampleRate:24000};
     handlers.audio(frame); expect(connection.setInputMuted).toHaveBeenLastCalledWith(true); expect(f.audio.setCapture).toHaveBeenLastCalledWith(false);
-    f.drain(); vi.advanceTimersByTime(250); expect(connection.setInputMuted).toHaveBeenLastCalledWith(false);
+    expect(f.audio.setExternalPlayback).toHaveBeenLastCalledWith(true); expect(f.audio.play).not.toHaveBeenCalled();
+    // The reply plays from WebRTC directly; quiet frames time the end, and only one drain starts the tail.
+    for (let i = 0; i < 14; i++) handlers.audio(quiet); vi.advanceTimersByTime(250); expect(connection.setInputMuted).toHaveBeenLastCalledWith(true);
+    handlers.audio(quiet); expect(f.audio.setExternalPlayback).toHaveBeenLastCalledWith(false);
+    for (let i = 0; i < 20; i++) { handlers.audio(quiet); vi.advanceTimersByTime(20); }
+    vi.advanceTimersByTime(250); expect(connection.setInputMuted).toHaveBeenLastCalledWith(false); expect(controller.getSnapshot().micLive).toBe(true);
     handlers.message({type:'session.input_transcript.delta',delta:'hello',start_ms:1,end_ms:20});
     expect(controller.getSnapshot().liveCurrent?.source).toBe('hello');
     handlers.message({type:'session.delegation.created'}); expect(controller.getDelegationCount()).toBe(1);

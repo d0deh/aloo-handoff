@@ -102,7 +102,7 @@ test('OpenAI transport delivers real loopback WebRTC audio and releases its mute
   expect(result.released).toBe(true);
 });
 
-test('GPT-Live transport exchanges SDP through the app and receives a local WebRTC stream', async ({page}) => {
+test('GPT-Live transport sends the microphone track directly and plays the reply without the main thread', async ({page}) => {
   await page.goto('/');
   const source=readFileSync('src/browser/openai-transport.ts','utf8');
   const javascript=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
@@ -111,7 +111,7 @@ test('GPT-Live transport exchanges SDP through the app and receives a local WebR
     const context=new AudioContext(); await context.resume();
     const RealPeer=RTCPeerConnection; const remote=new RealPeer();
     const oscillator=context.createOscillator(), destination=context.createMediaStreamDestination(); oscillator.connect(destination); oscillator.start(); remote.addTrack(destination.stream.getAudioTracks()[0],destination.stream);
-    let closed=false;remote.ondatachannel=event=>{const channel=event.channel;channel.onopen=()=>channel.send(JSON.stringify({type:'session.started'}));channel.onmessage=event=>{if(JSON.parse(event.data).type==='session.close'){closed=true;channel.send(JSON.stringify({type:'session.closed'}));}};};
+    let closed=false,remoteGotMic=false;remote.ontrack=()=>{remoteGotMic=true;};remote.ondatachannel=event=>{const channel=event.channel;channel.onopen=()=>channel.send(JSON.stringify({type:'session.started'}));channel.onmessage=event=>{if(JSON.parse(event.data).type==='session.close'){closed=true;channel.send(JSON.stringify({type:'session.closed'}));}};};
     const oldFetch=window.fetch;let requests=0,offerHasPair=false;
     window.fetch=async(url,init)=>{
       if(String(url)==='/api/gpt-live'){
@@ -122,16 +122,20 @@ test('GPT-Live transport exchanges SDP through the app and receives a local WebR
       } return oldFetch(url,init);
     };
     type Transport={connect:(token:string,handlers:{message:()=>void;audio:(frame:{samples:Float32Array})=>void;error:()=>void})=>Promise<void>;setInputMuted:(muted:boolean)=>void;close:()=>void};
-    const Constructor=(window as unknown as {OpenAIWebRTCTransport:new(context:AudioContext,pair:{a:string;b:string})=>Transport}).OpenAIWebRTCTransport;
-    const transport=new Constructor(context,{a:'en',b:'ar'});let peak=0,failed=false;
+    const Constructor=(window as unknown as {OpenAIWebRTCTransport:new(context:AudioContext,pair:{a:string;b:string},direct:{microphone:MediaStreamTrack;output:AudioNode})=>Transport}).OpenAIWebRTCTransport;
+    const mic=context.createOscillator(),micOut=context.createMediaStreamDestination();mic.connect(micOut);mic.start();const microphone=micOut.stream.getAudioTracks()[0];
+    const output=context.createAnalyser();output.fftSize=2048;const played=new Float32Array(2048);let playedPeak=0;
+    const transport=new Constructor(context,{a:'en',b:'ar'},{microphone,output});let peak=0,failed=false;
     try{
       await transport.connect('',{message(){},audio(frame){for(const value of frame.samples)peak=Math.max(peak,Math.abs(value));},error(){failed=true;}});
-      const deadline=performance.now()+4000;while(peak<0.01&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
-      transport.setInputMuted(true);transport.close();await new Promise(resolve=>setTimeout(resolve,100));
-      return {requests,offerHasPair,peak,failed,closed};
-    }finally{transport.close();remote.close();oscillator.stop();destination.stream.getTracks().forEach(track=>track.stop());await context.close();window.fetch=oldFetch;window.RTCPeerConnection=RealPeer;}
+      const deadline=performance.now()+4000;while((peak<0.01||playedPeak<0.01)&&performance.now()<deadline){await new Promise(resolve=>setTimeout(resolve,50));output.getFloatTimeDomainData(played);for(const value of played)playedPeak=Math.max(playedPeak,Math.abs(value));}
+      transport.setInputMuted(true);const micMuted=!microphone.enabled;transport.close();await new Promise(resolve=>setTimeout(resolve,100));
+      return {requests,offerHasPair,peak,playedPeak,remoteGotMic,micMuted,micStillLive:microphone.readyState==='live',failed,closed};
+    }finally{transport.close();remote.close();oscillator.stop();mic.stop();microphone.stop();destination.stream.getTracks().forEach(track=>track.stop());await context.close();window.fetch=oldFetch;window.RTCPeerConnection=RealPeer;}
   });
   expect(result.requests).toBe(1);expect(result.offerHasPair).toBe(true);expect(result.failed).toBe(false);expect(result.peak).toBeGreaterThan(0.01);expect(result.closed).toBe(true);
+  // The reply reaches the output node in the audio graph, and the conversation keeps ownership of the microphone.
+  expect(result.playedPeak).toBeGreaterThan(0.01);expect(result.remoteGotMic).toBe(true);expect(result.micMuted).toBe(true);expect(result.micStillLive).toBe(true);
 });
 
 test('GPT-Live preserves a daily-limit refusal for the recovery message', async ({page}) => {

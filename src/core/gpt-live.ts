@@ -8,6 +8,16 @@ export const LIVE_DAILY_STARTS = 6; // Sessions per UTC day across all testers: 
 export type LiveExchange = { source: string; translation: string; side: Side | null; outputLanguage?: Language };
 type Fragment = { type?: unknown; delta?: unknown; start_ms?: unknown; end_ms?: unknown; language?: unknown };
 
+// GPT-Live transcript events carry no language. When the two chosen languages
+// use different scripts, the script of the translation tells which one it is.
+const scripts: Record<Language, RegExp> = { ar: /\p{Script=Arabic}/gu, ur: /\p{Script=Arabic}/gu, zh: /\p{Script=Han}/gu, hi: /\p{Script=Devanagari}/gu, bn: /\p{Script=Bengali}/gu, en: /\p{Script=Latin}/gu, id: /\p{Script=Latin}/gu, tr: /\p{Script=Latin}/gu, fr: /\p{Script=Latin}/gu, es: /\p{Script=Latin}/gu };
+export function languageByScript(text: string, a: Language, b: Language): Language | undefined {
+  if (scripts[a].source === scripts[b].source) return undefined;
+  const count = (language: Language) => text.match(scripts[language])?.length ?? 0;
+  const inA = count(a), inB = count(b);
+  return inA > inB ? a : inB > inA ? b : undefined;
+}
+
 /** GPT-Live sends timestamped fragments, not turn identifiers or completion events. */
 export class LiveFragments {
   private source = '';
@@ -30,6 +40,7 @@ export class LiveFragments {
       this.lastOutputEnd = Math.max(this.lastOutputEnd, event.end_ms);
       const detected = typeof event.language === 'string' ? normalizeLanguage(event.language) : undefined;
       if (detected === this.a || detected === this.b) this.outputLanguage = detected;
+      else this.outputLanguage = languageByScript(this.translation, this.a, this.b) ?? this.outputLanguage;
     }
   }
   finish() {

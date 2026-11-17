@@ -30,7 +30,13 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private connected = false;
 
-  constructor(private readonly context: AudioContext, private readonly livePair?: {a: Language; b: Language}) {}
+  /**
+   * GPT-Live passes the microphone track and an output node so that audio
+   * never crosses the main thread: WebRTC sends the track and its own jitter
+   * buffer feeds the speakers. Remote frames still reach `handlers.audio`, for
+   * level detection only.
+   */
+  constructor(private readonly context: AudioContext, private readonly livePair?: {a: Language; b: Language}, private readonly direct?: {microphone: MediaStreamTrack; output: AudioNode}) {}
 
   async connect(token: string, handlers: Parameters<RealtimeTransport['connect']>[1]): Promise<void> {
     this.close();
@@ -62,19 +68,21 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
       assertCurrent();
       const peer = new RTCPeerConnection();
       this.peer = peer;
-      const source = new AudioWorkletNode(this.context, 'alo-openai-source', {
-        numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
-      });
-      this.source = source;
-      const destination = this.context.createMediaStreamDestination();
-      this.destination = destination;
-      source.connect(destination);
-      peer.addTrack(destination.stream.getAudioTracks()[0], destination.stream);
-
-      source.port.onmessage = (event: MessageEvent<{ error?: string }>) => {
-        if (event.data.error) fail('audio_queue_overflow');
-      };
-      source.onprocessorerror = () => fail('audio_processing_failed');
+      if (this.direct) peer.addTrack(this.direct.microphone, new MediaStream([this.direct.microphone]));
+      else {
+        const source = new AudioWorkletNode(this.context, 'alo-openai-source', {
+          numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1],
+        });
+        this.source = source;
+        const destination = this.context.createMediaStreamDestination();
+        this.destination = destination;
+        source.connect(destination);
+        peer.addTrack(destination.stream.getAudioTracks()[0], destination.stream);
+        source.port.onmessage = (event: MessageEvent<{ error?: string }>) => {
+          if (event.data.error) fail('audio_queue_overflow');
+        };
+        source.onprocessorerror = () => fail('audio_processing_failed');
+      }
 
       peer.ontrack = ({ track, streams }) => {
         if (!current()) { track.stop(); return; }
@@ -97,12 +105,14 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
         silent.gain.value = 0;
         remote.connect(capture).connect(silent).connect(this.context.destination);
         this.remoteNodes.push(remote, capture, silent);
+        if (this.direct) remote.connect(this.direct.output);
         let trailingSilenceMs = Number.POSITIVE_INFINITY;
         let lead: AudioFrame[] = [];
         capture.port.onmessage = (event: MessageEvent<Float32Array>) => {
           if (!current()) return;
           const samples = event.data;
           const frame: AudioFrame = { samples, sampleRate: this.context.sampleRate };
+          if (this.direct) { handlers.audio(frame); return; }
           const durationMs = samples.length / frame.sampleRate * 1000;
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
           if (rms > 0.0005) {
@@ -193,7 +203,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
   }
 
   sendAudio(frame: AudioFrame): void {
-    if (!this.connected || !this.source || frame.samples.length === 0) return;
+    if (!this.connected || this.direct || !this.source || frame.samples.length === 0) return;
     if (!Number.isFinite(frame.sampleRate) || frame.sampleRate <= 0) return;
     // Copy before transfer: callers can send the same frame to both directions.
     const samples = frame.samples.slice();
@@ -205,6 +215,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
   }
 
   setInputMuted(muted: boolean) {
+    if (this.direct) this.direct.microphone.enabled = !muted;
     for (const track of this.destination?.stream.getAudioTracks() ?? []) track.enabled = !muted;
   }
 

@@ -187,6 +187,16 @@ export class BrowserAudio implements ConversationAudio {
   }
 
   /** Current raw RMS (0..1). The result and sample buffers are reused; consume immediately. */
+  private externalPlayback = false;
+
+  /** The live microphone track, for transports that send it to the provider directly. */
+  microphoneTrack(): MediaStreamTrack | undefined { return this.stream?.getAudioTracks()[0]; }
+
+  /** Play a provider's media stream through the shared output, off the main thread. */
+  externalOutput(): AudioNode { return this.output; }
+
+  setExternalPlayback(active: boolean) { this.externalPlayback = active && !this.closed; if (!active) this.levels.playback = 0; }
+
   readLevels(): Readonly<{ microphone: number; playback: number }> {
     this.levels.microphone = 0;
     this.levels.playback = 0;
@@ -194,7 +204,8 @@ export class BrowserAudio implements ConversationAudio {
     if (this.capture && this.stream && this.microphoneMeter) {
       this.levels.microphone = this.readRms(this.microphoneMeter, this.microphoneSamples);
     }
-    if (this.output.gain.value !== 0) {
+    if (this.output.gain.value !== 0 && this.externalPlayback) this.levels.playback = this.readRms(this.playbackMeter, this.playbackSamples);
+    else if (this.output.gain.value !== 0) {
       const now = this.context.currentTime;
       for (const timing of this.nodes.values()) {
         // A provider packet may be queued before its scheduled start, or its
