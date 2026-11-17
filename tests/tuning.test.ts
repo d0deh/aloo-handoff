@@ -18,7 +18,7 @@ describe('tuning choices', () => {
   it('changing any one choice leaves every other choice as it was', () => {
     const keys = Object.keys(tuningOptions) as (keyof Tuning)[];
     for (const key of keys) for (const value of tuningOptions[key]) {
-      const start = { tapQuietMs: 1000, tapUnfinishedMs: 5000, autoQuietMs: 1200, geminiTail: 'adaptive' } as Tuning;
+      const start: Tuning = { tapQuietMs: 1000, tapUnfinishedMs: 5000, autoQuietMs: 1200, geminiTail: 'adaptive', levelVolume: 'off', gptVoice: 'marin' };
       const next = changeTuning(start, key, value as never);
       for (const other of keys) if (other !== key) expect(next[other]).toBe(start[other]);
       expect(next[key]).toBe(value);

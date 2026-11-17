@@ -7,10 +7,14 @@ export const tuningOptions = {
   tapUnfinishedMs: [0, 3000, 4000, 5000], // 0: no longer wait after "and…", "عشان…"
   autoQuietMs: [400, 600, 800, 1200],
   geminiTail: ['fixed', 'adaptive'],
+  levelVolume: ['on', 'off'], // Off plays Gemini and Saudi replies without the leveller and soft clipper.
+  gptVoice: ['gleam', 'marin'], // Marin also asks GPT Voice for warm, unhurried delivery.
 } as const;
+export const TIMING_KEYS = ['tapQuietMs', 'tapUnfinishedMs', 'autoQuietMs', 'geminiTail'] as const;
+export const SOUND_KEYS = ['levelVolume', 'gptVoice'] as const;
 
 export type Tuning = { [K in keyof typeof tuningOptions]: (typeof tuningOptions)[K][number] };
-export const DEFAULT_TUNING: Tuning = { tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed' };
+export const DEFAULT_TUNING: Tuning = { tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed', levelVolume: 'on', gptVoice: 'gleam' };
 
 export function readTuning(raw: string | null): Tuning {
   let saved: Record<string, unknown> = {};

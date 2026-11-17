@@ -33,6 +33,20 @@ describe('GPT-Live server boundary', () => {
     expect(payload.session.instructions).toContain('متى يطلع الباص');
     expect(liveInstructions('en', 'fr')).not.toContain('Riyadh');
   });
+  it('accepts only the two allowed voices and adds delivery lines only for Marin', async () => {
+    expect(liveOffer({ a: 'en', b: 'ar', sdp: 'v=0\r\n' }).voice).toBe('gleam');
+    expect(liveOffer({ a: 'en', b: 'ar', sdp: 'v=0\r\n', voice: 'marin' }).voice).toBe('marin');
+    for (const voice of ['alloy', '', 42, null]) expect(() => liveOffer({ a: 'en', b: 'ar', sdp: 'v=0\r\n', voice })).toThrow();
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ session: { id: 'live_fixture' }, transport: { type: 'webrtc', sdp: 'v=0\r\nanswer' } }), { status: 201 }));
+    await createLiveSession(liveOffer({ a: 'en', b: 'ar', sdp: 'v=0\r\n', voice: 'marin' }), 'fixture-secret', fetcher);
+    const session = JSON.parse(fetcher.mock.calls[0][1].body).session;
+    expect(session.audio.output.voice).toBe('marin');
+    expect(session.instructions).toContain('unhurried');
+    expect(session.instructions).toContain('say only the translation');
+    expect(session.instructions).toContain('بدون نبرة مذيع');
+    expect(liveInstructions('en', 'ar')).not.toContain('unhurried');
+    expect(liveInstructions('en', 'fr', 'marin')).not.toContain('بدون نبرة مذيع');
+  });
   it('fails closed at the daily start limit per UTC day across all IPs', async () => {
     const store = new MemoryRateLimitStore(); const now = Date.now();
     for (let i = 0; i < LIVE_DAILY_STARTS; i++) {

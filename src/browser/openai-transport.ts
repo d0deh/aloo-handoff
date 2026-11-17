@@ -36,7 +36,7 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
    * buffer feeds the speakers. Remote frames still reach `handlers.audio`, for
    * level detection only.
    */
-  constructor(private readonly context: AudioContext, private readonly livePair?: {a: Language; b: Language}, private readonly direct?: {microphone: MediaStreamTrack; output: AudioNode}) {}
+  constructor(private readonly context: AudioContext, private readonly livePair?: {a: Language; b: Language; voice?: 'gleam' | 'marin'}, private readonly direct?: {microphone: MediaStreamTrack; output: AudioNode}) {}
 
   async connect(token: string, handlers: Parameters<RealtimeTransport['connect']>[1]): Promise<void> {
     this.close();

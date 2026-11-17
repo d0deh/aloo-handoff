@@ -210,9 +210,9 @@ export default function Home(){
     let tuning=DEFAULT_TUNING;
     try { tuning=readTuning(readStoredValue(TUNING_STORAGE_KEY)); } catch { /* Defaults. */ }
     try{
-      const audio=new BrowserAudio();
+      const audio=new BrowserAudio({level:tuning.levelVolume==='on'});
       audioRef.current=audio;
-      const current=settings.provider==='gpt-live'?new GptLiveController(settings,audio,initialHistory):new ConversationController({
+      const current=settings.provider==='gpt-live'?new GptLiveController(settings,audio,initialHistory,tuning.gptVoice):new ConversationController({
         settings,audio,initialHistory,tuning,
         speakArabic,
         createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport(),undefined,tuning.geminiTail),

@@ -43,7 +43,8 @@ export class BrowserAudio implements ConversationAudio {
   private audioSession?: { session: AudioSession; original: string; selected: string };
   private audioSessionUnavailable = false;
 
-  constructor() {
+  /** `level: false` plays replies as received: no leveller and no soft clipper. */
+  constructor(private readonly options: { level?: boolean } = {}) {
     const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) throw new Error('audio_unsupported');
     this.context = new Context({ latencyHint: 'interactive' });
@@ -237,7 +238,7 @@ export class BrowserAudio implements ConversationAudio {
   /** Each reply starts at the minimum lead; one jittery reply must not delay the rest. */
   beginReply() { this.replyLevel.reset(); this.playbackLead = minimumLead; this.cleanSeconds = 0; }
 
-  preparePlayback(frame:AudioFrame) { return this.replyLevel.prepare(frame); }
+  preparePlayback(frame:AudioFrame) { return this.options.level === false ? frame : this.replyLevel.prepare(frame); }
 
   play(frame: AudioFrame, onStart?: () => void) {
     if (this.closed || !frame.samples.length) return;
@@ -287,7 +288,8 @@ export class BrowserAudio implements ConversationAudio {
     const rate=this.context.sampleRate;
     startAt = Math.ceil(startAt * rate - 1e-6) / rate;
     const buffer = this.context.createBuffer(1, samples.length, rate);
-    limitPlayback(samples,buffer.getChannelData(0));
+    if (this.options.level === false) buffer.getChannelData(0).set(samples);
+    else limitPlayback(samples,buffer.getChannelData(0));
     const node = this.context.createBufferSource();
     node.buffer = buffer;
     node.connect(this.output);

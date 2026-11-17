@@ -308,3 +308,20 @@ it('starts each reply at the minimum lead and treats a long pause as a fresh sta
   expect(context.starts.at(-1)).toBeCloseTo(6.18, 8);
   audio.close();
 });
+
+it('plays replies exactly as received when volume levelling is off',()=>{
+  vi.useFakeTimers();vi.stubGlobal('window',{AudioContext:Context});
+  const channels:Float32Array[]=[];
+  class Capturing extends Context{createBuffer(_c:number,length:number,rate:number){const data=new Float32Array(length);channels.push(data);return {duration:length/rate,getChannelData:()=>data};}}
+  vi.stubGlobal('window',{AudioContext:Capturing});
+  const loud={samples:new Float32Array(2400).fill(.9),sampleRate:24000};
+  const plain=new BrowserAudio({level:false});
+  expect(plain.preparePlayback(loud)).toBe(loud);
+  plain.play(loud);
+  expect(Math.max(...channels[0])).toBeCloseTo(.9,3);
+  plain.close();channels.length=0;
+  const levelled=new BrowserAudio();
+  levelled.play(levelled.preparePlayback(loud));
+  expect(Math.max(...channels[0])).toBeLessThan(.75);
+  levelled.close();
+});

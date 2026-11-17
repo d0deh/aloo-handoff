@@ -13,7 +13,7 @@ test('each Settings choice changes only itself and survives a reload', async ({ 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
-  await expect(page.locator('.settings-version')).toHaveText(/^Version 1\.0 · \S+$/);
+  await expect(page.locator('.settings-version')).toHaveText(/^Version 1\.1 · \S+$/);
 
   const group = (name: string) => page.getByRole('group', { name, exact: true });
   const pick = async (groupName: string, option: string) => {
@@ -28,6 +28,7 @@ test('each Settings choice changes only itself and survives a reload', async ({ 
     ['Translation service', 'GPT Voice'], ['Speaking mode', 'Auto'], ['Arabic voice', 'Live'],
     ['Quiet before translating', '1.5 s'], ['Quiet after an unfinished sentence', 'Off'],
     ['Quiet in Auto mode', '1.2 s'], ['Gemini turn ending', 'Adaptive'],
+    ['Even out volume', 'Off'], ['GPT Voice speaker', 'Marin'],
   ];
   let before = await stored(page);
   for (const [name, option] of steps) {
@@ -37,13 +38,13 @@ test('each Settings choice changes only itself and survives a reload', async ({ 
     const changed = (['settings', 'tuning', 'voice'] as const).filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
     expect(changed, name).toHaveLength(1);
     if (changed[0] !== 'voice') {
-      const a = before[changed[0]] ?? { tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed' }, b = after[changed[0]];
+      const a = before[changed[0]] ?? { tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed', levelVolume: 'on', gptVoice: 'gleam' }, b = after[changed[0]];
       expect(Object.keys(b).filter(key => a[key] !== b[key]), name).toHaveLength(1);
     }
     before = after;
   }
   expect(before.settings).toEqual({ provider: 'gpt-live', a: 'ar', b: 'en', mode: 'auto' });
-  expect(before.tuning).toEqual({ tapQuietMs: 1500, tapUnfinishedMs: 0, autoQuietMs: 1200, geminiTail: 'adaptive' });
+  expect(before.tuning).toEqual({ tapQuietMs: 1500, tapUnfinishedMs: 0, autoQuietMs: 1200, geminiTail: 'adaptive', levelVolume: 'off', gptVoice: 'marin' });
   expect(before.voice).toBe('live');
 
   await page.reload();
@@ -51,7 +52,8 @@ test('each Settings choice changes only itself and survives a reload', async ({ 
 
   await page.getByRole('button', { name: 'Restore default timing', exact: true }).click();
   const reset = await stored(page);
-  expect(reset.tuning).toEqual({ tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed' });
+  // Restoring timing leaves the sound choices alone.
+  expect(reset.tuning).toEqual({ tapQuietMs: 2500, tapUnfinishedMs: 4000, autoQuietMs: 600, geminiTail: 'fixed', levelVolume: 'off', gptVoice: 'marin' });
   expect(reset.settings).toEqual(before.settings);
   expect(reset.voice).toBe('live');
   expect(blockedNetwork).toEqual([]);

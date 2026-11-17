@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {DEFAULT_SETTINGS,SETTINGS_STORAGE_KEY,LEGACY_SETTINGS_STORAGE_KEY,ARABIC_VOICE_STORAGE_KEY,providerNames,readSettings,readArabicVoice,type ArabicVoice,type Settings} from '@/core/settings';
-import {DEFAULT_TUNING,TUNING_STORAGE_KEY,changeTuning,readTuning,tuningOptions,type Tuning} from '@/core/tuning';
+import {DEFAULT_TUNING,SOUND_KEYS,TIMING_KEYS,TUNING_STORAGE_KEY,changeTuning,readTuning,tuningOptions,type Tuning} from '@/core/tuning';
 import {APP_VERSION} from '@/core/version';
 import {supportsPair} from '@/providers/languages';
 import type {ProviderId} from '@/providers/types';
@@ -14,11 +14,11 @@ import {Icon} from '../ui';
 const providers:ProviderId[]=['gemini','openai','gpt-live'];
 const copy={
   ar:{title:'الإعدادات',home:'الرئيسية',measurements:'القياسات',provider:'خدمة الترجمة',mode:'طريقة التحدث',tap:'بالضغط',auto:'تلقائي',voice:'الصوت العربي',live:'مباشر',saudi:'سعودي',
-    timing:'التوقيت',tapQuietMs:'السكوت قبل الترجمة',tapUnfinishedMs:'السكوت بعد جملة غير مكتملة',autoQuietMs:'السكوت في الوضع التلقائي',geminiTail:'نهاية الدور في Gemini',
+    timing:'التوقيت',tapQuietMs:'السكوت قبل الترجمة',tapUnfinishedMs:'السكوت بعد جملة غير مكتملة',autoQuietMs:'السكوت في الوضع التلقائي',geminiTail:'نهاية الدور في Gemini',sound:'الصوت',levelVolume:'توحيد مستوى الصوت',gptVoice:'صوت GPT Voice',on:'تشغيل',
     off:'إيقاف',fixed:'ثابتة',adaptive:'متكيفة',seconds:'ث',reset:'استعادة التوقيت الافتراضي',version:'الإصدار',
     noArabic:'لا يترجم GPT من العربية أو إليها.',error:'تعذّر الحفظ على هذا المتصفح. اسمح بالتخزين وحاول مجددًا.'},
   en:{title:'Settings',home:'Home',measurements:'Measurements',provider:'Translation service',mode:'Speaking mode',tap:'Tap',auto:'Auto',voice:'Arabic voice',live:'Live',saudi:'Saudi',
-    timing:'Timing',tapQuietMs:'Quiet before translating',tapUnfinishedMs:'Quiet after an unfinished sentence',autoQuietMs:'Quiet in Auto mode',geminiTail:'Gemini turn ending',
+    timing:'Timing',tapQuietMs:'Quiet before translating',tapUnfinishedMs:'Quiet after an unfinished sentence',autoQuietMs:'Quiet in Auto mode',geminiTail:'Gemini turn ending',sound:'Sound',levelVolume:'Even out volume',gptVoice:'GPT Voice speaker',on:'On',
     off:'Off',fixed:'Fixed',adaptive:'Adaptive',seconds:'s',reset:'Restore default timing',version:'Version',
     noArabic:'GPT cannot translate to or from Arabic.',error:'Settings could not be saved in this browser. Allow storage and try again.'},
 };
@@ -61,7 +61,18 @@ export default function SettingsPage(){
   }
   const pairOk=(provider:ProviderId)=>supportsPair(provider,settings.a,settings.b);
   const seconds=(ms:number)=>`${ms/1000} ${t.seconds}`;
-  const label=(value:Tuning[keyof Tuning])=>value===0?t.off:typeof value==='number'?seconds(value):value==='fixed'?`${t.fixed} · ${seconds(1600)}`:t.adaptive;
+  const label=(value:Tuning[keyof Tuning])=>value===0||value==='off'?t.off:value==='on'?t.on:typeof value==='number'?seconds(value):
+    value==='fixed'?`${t.fixed} · ${seconds(1600)}`:value==='adaptive'?t.adaptive:value==='gleam'?'Gleam':'Marin';
+  // Latin product names keep their own direction inside Arabic labels.
+  const isolate=(text:string)=>text.split(/(GPT Voice|Gemini)/).map((part,index)=>/^(GPT Voice|Gemini)$/.test(part)?<bdi key={index} dir="ltr">{part}</bdi>:part);
+  const row=(key:keyof Tuning)=><fieldset key={key} className="setting" style={{'--count':tuningOptions[key].length} as React.CSSProperties}>
+    <legend>{isolate(t[key])}</legend>
+    <div className="segmented">{tuningOptions[key].map(value=><button key={value} disabled={loading} aria-pressed={tuning[key]===value} onClick={()=>saveTuning(key,value as never)}>{label(value)}</button>)}</div>
+  </fieldset>;
+  function resetTiming(){
+    const next={...readTuning(readStoredValue(TUNING_STORAGE_KEY)),...Object.fromEntries(TIMING_KEYS.map(key=>[key,DEFAULT_TUNING[key]]))} as Tuning;
+    save(TUNING_STORAGE_KEY,JSON.stringify(next),()=>setTuning(next));
+  }
   return <main className="settings" lang={locale} dir={ar?'rtl':'ltr'}>
     <header className="page-header"><h1>{t.title}</h1><nav>
       <Link href="/"><Icon name="back"/>{t.home}</Link>
@@ -79,12 +90,11 @@ export default function SettingsPage(){
     <fieldset className="setting"><legend>{t.voice}</legend><div className="segmented">
       {(['live','saudi'] as const).map(value=><button key={value} disabled={loading} aria-pressed={voice===value} onClick={()=>save(ARABIC_VOICE_STORAGE_KEY,value,()=>setVoice(value))}>{t[value]}</button>)}
     </div></fieldset>
+    <h2>{t.sound}</h2>
+    {SOUND_KEYS.map(row)}
     <h2>{t.timing}</h2>
-    {(Object.keys(tuningOptions) as (keyof Tuning)[]).map(key=><fieldset key={key} className="setting" style={{'--count':tuningOptions[key].length} as React.CSSProperties}>
-      <legend>{key==='geminiTail'?t[key].split(/(Gemini)/).map((part,index)=>part==='Gemini'?<bdi key={index} dir="ltr">{part}</bdi>:part):t[key]}</legend>
-      <div className="segmented">{tuningOptions[key].map(value=><button key={value} disabled={loading} aria-pressed={tuning[key]===value} onClick={()=>saveTuning(key,value as never)}>{label(value)}</button>)}</div>
-    </fieldset>)}
-    <div className="settings-actions"><button disabled={loading} onClick={()=>save(TUNING_STORAGE_KEY,JSON.stringify(DEFAULT_TUNING),()=>setTuning(DEFAULT_TUNING))}>{t.reset}</button></div>
+    {TIMING_KEYS.map(row)}
+    <div className="settings-actions"><button disabled={loading} onClick={resetTiming}>{t.reset}</button></div>
     {storageError&&<p className="debug-error" role="alert">{t.error}</p>}
     <footer className="settings-version">{t.version} <bdi dir="ltr">{APP_VERSION} · {process.env.ALO_BUILD}</bdi></footer>
   </main>;

@@ -19,7 +19,7 @@ export class GptLiveController {
   private playing = false;
   private quietMs = 0;
   private delegationCount = 0;
-  constructor(private readonly settings: Settings, private readonly audio: BrowserAudio, initialHistory: Exchange[] = []) {
+  constructor(private readonly settings: Settings, private readonly audio: BrowserAudio, initialHistory: Exchange[] = [], private readonly voice: 'gleam' | 'marin' = 'gleam') {
     this.state = { turnId: 1, history: initialHistory, liveHistory: [], phase: 'connecting', mode: 'auto', micLive: false, muted: false, activeSide: null, speakingSide: null, canReplay: false, fallback: null, error: null, captions: { a: {source:'',translation:''}, b: {source:'',translation:''} } };
     audio.onFrame(frame => this.transport?.sendAudio(frame));
     audio.onDrain(() => this.gate?.drained());
@@ -77,7 +77,7 @@ export class GptLiveController {
       if (epoch !== this.epoch) return;
       const microphone = this.audio.microphoneTrack();
       if (!microphone) throw new Error('mic_unavailable');
-      const transport = new OpenAIWebRTCTransport(this.audio.context, {a:this.settings.a,b:this.settings.b}, {microphone, output:this.audio.externalOutput()});
+      const transport = new OpenAIWebRTCTransport(this.audio.context, {a:this.settings.a,b:this.settings.b,voice:this.voice}, {microphone, output:this.audio.externalOutput()});
       this.transport = transport;
       this.fragments = new LiveFragments(this.settings.a, this.settings.b, turn => {
         this.update({ liveHistory: [...(this.state.liveHistory ?? []), turn], turnId: this.state.turnId + 1 });
