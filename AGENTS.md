@@ -23,7 +23,7 @@ Next.js App Router and TypeScript. Home and Conversation are Arabic-first with a
 ## Audio invariants
 
 - Gate capture before playback/replay. Flush the first pending packet before classifying a short Hold as silent; measure the 250ms tail from release and guard asynchronous flushes by turn identity. Preserve the Hold release and partial flush, Gemini silence tail, quiet and no-output guards, interruption cleanup, empty-Auto pause and independent interaction timeout.
-- A press under 800ms latches until a second tap, 1.6s without words and above-floor energy, 4s without words after speech, 7s without speech, or 30s. The latch uses provider source words and a rolling RMS floor and ends through Hold release. Longer presses release on lift.
+- A press under 800ms latches until a second tap, 2.5s without words and above-floor energy (4s when the words end mid-sentence), 6s without words after speech, 7s without speech, or 30s. The latch uses provider source words and a rolling RMS floor and ends through Hold release. Longer presses release on lift.
 - A deliberate Hold press may interrupt playback. Stop and clear output before capture; retire used connections so old callbacks cannot own the next turn. Buffer captured input during singleton setup and charge each actual credential. Auto retains its separate late-output guard.
 - Pause and End release capture and sockets. Resume and Reconnect require a user action. Unlock and acquire synchronously on that tap before minting. Offline recovery keeps the paused conversation, and End returns focus.
 - Validate with [acceptance](docs/acceptance.md) and [run reports](docs/run-report.md). Keep browser fixtures, live provider results and real-phone evidence distinct.

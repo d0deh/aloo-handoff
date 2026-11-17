@@ -481,7 +481,7 @@ export class ConversationController {
     }
     if (turn.tap && /[\p{L}\p{N}]/u.test(event.text)) {
       const now = this.now();
-      turn.tap.words(now);
+      turn.tap.words(now, turn.source[side] + event.text);
       turn.hasVoice = true;
     }
     turn.firstSource[side] ??= this.now();

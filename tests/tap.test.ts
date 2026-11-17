@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { TapSpeech, tapTiming } from '../src/core/tap';
+import { TapSpeech, endsMidSentence, tapTiming } from '../src/core/tap';
 
 describe('tap turn evidence', () => {
-  it.each([800, 1200, 1400])('preserves a %i ms thinking pause', pause => {
+  it.each([800, 1400, 2000, 2400])('preserves a %i ms thinking pause', pause => {
     const tap = new TapSpeech(0);
     tap.energy(.1, 500);
     tap.words(600);
@@ -25,9 +25,9 @@ describe('tap turn evidence', () => {
   it('caps noisy bursts with no new words, even if above-floor energy continues', () => {
     const tap = new TapSpeech(0);
     tap.words(500);
-    for (let time=500; time<=4400; time+=100) tap.energy(time%300===200?.2:.02,time);
-    expect(tap.releaseAt(4499)).toBeNull();
-    expect(tap.releaseAt(4500)).toBe('speech');
+    for (let time=500; time<=500+tapTiming.transcriptLimitMs; time+=100) tap.energy(time%300===200?.2:.02,time);
+    expect(tap.releaseAt(499+tapTiming.transcriptLimitMs)).toBeNull();
+    expect(tap.releaseAt(500+tapTiming.transcriptLimitMs)).toBe('speech');
   });
 
   it('waits for a voice at five seconds and a cough alone cannot hold the mic for 30 seconds', () => {
@@ -41,7 +41,7 @@ describe('tap turn evidence', () => {
     cough.energy(.36,150);
     cough.energy(.36,250);
     cough.energy(0,350);
-    expect(cough.releaseAt(2750)).toBe('speech');
+    expect(cough.releaseAt(150+tapTiming.quietMs+100)).toBe('speech');
   });
 
   it('reports nothing heard at seven seconds and caps even growing transcripts at thirty', () => {
@@ -52,5 +52,21 @@ describe('tap turn evidence', () => {
     for(let time=0;time<30000;time+=1000) speech.words(time);
     expect(speech.releaseAt(29999)).toBeNull();
     expect(speech.releaseAt(30000)).toBe('speech');
+  });
+
+  it('waits longer when the words so far stop mid-sentence', () => {
+    const open = new TapSpeech(0);
+    open.energy(.1, 500); open.words(600, 'I need to go to the gate and');
+    expect(open.releaseAt(600 + tapTiming.quietMs)).toBeNull();
+    expect(open.releaseAt(600 + tapTiming.unfinishedQuietMs)).toBe('speech');
+    open.words(700, 'I need to go to the gate and then pray.');
+    expect(open.releaseAt(700 + tapTiming.quietMs)).toBe('speech');
+  });
+
+  it.each([
+    ['Where is the gate and', true], ['وين البوابة عشان', true], ['I want to,', true], ['أبغى أروح في', true],
+    ['Where is the gate?', false], ['وين البوابة؟', false], ['Thank you', false], ['شكرا', false], ['', false],
+  ])('treats %j as unfinished: %s', (text, open) => {
+    expect(endsMidSentence(text)).toBe(open);
   });
 });
