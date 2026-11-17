@@ -59,7 +59,7 @@
 .install-instructions [role=alert] { color:var(--danger); }
 .install-instructions .text-button { inline-size:100%; border:1px solid var(--line-strong); border-radius:var(--pill); background:var(--surface-2); }
 
-.debug,.document-page {
+.debug,.settings,.document-page {
   inline-size:100%;
   max-inline-size:840px;
   margin-inline:auto;
@@ -69,10 +69,16 @@
 .page-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--s4); margin-block-end:var(--s8); }
 .page-header nav { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s2); }
 .page-header :is(a,button) { display:inline-flex; align-items:center; justify-content:center; gap:var(--s2); min-block-size:var(--touch); padding-inline:var(--s3); border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); text-decoration:none; }
-.debug-provider { max-inline-size:400px; margin-block-end:var(--s6); }
-.debug-provider legend { color:var(--muted); font-size:var(--text-sm); }
-.debug-provider .segmented { border-color:var(--line-strong); background:var(--surface); }
-.debug-provider .segmented button[aria-pressed=true] { color:var(--text); background:var(--surface-2); outline:1px solid var(--line-strong); }
+.setting { max-inline-size:480px; margin-block-end:var(--s6); }
+.setting legend { color:var(--muted); font-size:var(--text-sm); }
+.setting .segmented { grid-template-columns:repeat(var(--count,2),minmax(0,1fr)); border-color:var(--line-strong); background:var(--surface); }
+.setting .segmented button { min-block-size:var(--touch); padding-inline:var(--s1); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.setting .segmented button[aria-pressed=true] { color:var(--text); background:var(--surface-2); outline:1px solid var(--line-strong); }
+.setting .segmented button:disabled { color:var(--muted); opacity:.5; }
+.settings h2 { margin-block:var(--s8) var(--s4); }
+.settings-actions { margin-block:var(--s6) var(--s8); }
+.settings-actions button { min-block-size:var(--touch); padding-inline:var(--s4); border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--surface); }
+.settings-version { padding-block-start:var(--s4); border-block-start:1px solid var(--line); color:var(--muted); font-size:var(--text-sm); font-variant-numeric:tabular-nums; }
 .debug-note { max-inline-size:70ch; margin-block:var(--s4); color:var(--muted); }
 .debug-error { margin-block:var(--s4); color:var(--danger); }
 .debug .empty { margin:0; color:var(--muted); font-size:var(--text-md); }

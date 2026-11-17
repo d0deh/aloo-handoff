@@ -1,6 +1,6 @@
 import type {Page} from '@playwright/test';
 
-export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;lastNonzeroWireAt?:number;lastWireSourceAt?:number;lastWireTranslationAt?:number;playbackNodesStarted?:number;playbackNodesEnded?:number;scheduledPlaybackSeconds?:number;maximumPlaybackQueueMs?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[];sourceCodesByTarget?:Record<string,string[]>;renderedSourceAnySide?:boolean;renderedTranslationAnySide?:boolean;recoveryAction?:string|null};
+export type Probe={firstInput:number;lastInput:number;inputFrames:number;sourceAt:number;translationAt:number;playbackAt:number;playbackPeak:number;micRequests:number;playbackEndedAt?:number;readyAt?:number;generationCompleteAt?:number;turnCompleteAt?:number;firstWordPresent?:boolean;lastAudibleAt?:number;lastWireAudioAt?:number;lastNonzeroWireAt?:number;lastWireSourceAt?:number;lastWireTranslationAt?:number;playbackNodesStarted?:number;playbackNodesEnded?:number;scheduledPlaybackSeconds?:number;maximumPlaybackQueueMs?:number;wireSource?:boolean;wireTranslation?:boolean;wireAudioSeconds?:number;wireNonzeroSeconds?:number;sourceLanguageCodes?:string[];sourceCodesByTarget?:Record<string,string[]>;renderedSourceAnySide?:boolean;renderedTranslationAnySide?:boolean;recoveryAction?:string|null;translationUpdates?:{delta:number;cumulative:number;other:number}};
 export type NativeCleanup={sockets:number;closedSockets:number;tracks:number;endedTracks:number;pendingMicrophones:number};
 type VoiceTiming = {
   firstWireAt?:number; providerRate?:number; bufferRate?:number; contextRate?:number;
@@ -85,7 +85,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
   window.WebSocket=class extends NativeSocket {
     constructor(url:string|URL,protocols?:string|string[]){
       super(url,protocols);sockets.push(this);
-      let target='unknown';
+      let target='unknown',turnTranslation='';
       const send=this.send?.bind(this);
       if(send)this.send=data=>{
         try{const value=typeof data==='string'?JSON.parse(data):null;const selected=value?.setup?.generationConfig?.translationConfig?.targetLanguageCode;if(['en','ar'].includes(selected))target=selected;}catch{/* Preserve native send errors below. */}
@@ -101,7 +101,15 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en',voice=f
           if(value.serverContent?.turnComplete)probe.turnCompleteAt=performance.now();
           if(value.serverContent?.modelTurn?.parts?.some((part:{inlineData?:{data?:string}})=>part.inlineData?.data))probe.lastWireAudioAt=performance.now();
           if(content?.inputTranscription?.text){probe.wireSource=true;probe.lastWireSourceAt=performance.now();}
-          if(content?.outputTranscription?.text){probe.wireTranslation=true;probe.lastWireTranslationAt=performance.now();if(voice)timing.firstTranslationAt??=receivedAt;}
+          if(content?.outputTranscription?.text){
+            probe.wireTranslation=true;probe.lastWireTranslationAt=performance.now();if(voice)timing.firstTranslationAt??=receivedAt;
+            // Counts only: how each update relates to this turn's text so far. The
+            // text itself stays in this closure and is cleared at turn end.
+            const update:string=content.outputTranscription.text,updates=probe.translationUpdates??={delta:0,cumulative:0,other:0};
+            if(!turnTranslation||/^\s/u.test(update))updates.delta++;else if(update.startsWith(turnTranslation))updates.cumulative++;else updates.other++;
+            turnTranslation=(update.startsWith(turnTranslation)&&turnTranslation?update:turnTranslation+update).slice(-2000);
+          }
+          if(value.serverContent?.turnComplete)turnTranslation='';
           const code=content?.inputTranscription?.languageCode;
           if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code))probe.sourceLanguageCodes=Array.from(new Set([...(probe.sourceLanguageCodes??[]),code]));
           if(typeof code==='string'&&/^[a-z]{2,3}(?:-[A-Za-z]{2,8})?$/.test(code)){

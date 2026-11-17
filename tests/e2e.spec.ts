@@ -19,13 +19,13 @@ async function pickLanguage(page:Page,side:'a'|'b',code:string){
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
-test('Home defaults to Gemini with Arabic and English and provider choice lives in debug', async ({ page }) => {
+test('Home defaults to Gemini with Arabic and English and provider choice lives in settings', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { name: 'ألوو', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'لغة الشخص الأول' })).toHaveAttribute('data-language', 'ar');
   await expect(page.getByRole('button', { name: 'لغة الشخص الثاني' })).toHaveAttribute('data-language', 'en');
-  await expect(page.getByRole('button', { name: 'OpenAI', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'GPT', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
   await mkdir('test-results/legacy-qa', { recursive: true });
   await page.screenshot({ path: 'test-results/legacy-qa/home-ar-mobile.png', fullPage: true });
@@ -45,9 +45,9 @@ test('Home defaults to Gemini with Arabic and English and provider choice lives 
   await expect(a).toHaveAttribute('data-language', 'fr');
   await expect(b).toHaveAttribute('data-language', 'es');
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('gemini');
-  await page.goto('/debug');
+  await page.goto('/settings');
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'OpenAI', exact: true }).click();
+  await page.getByRole('button', { name: 'GPT', exact: true }).click();
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await a.click();
   await expect(sheet.getByTestId(/language-option-/)).toHaveCount(6);
@@ -82,7 +82,7 @@ test('theme follows system until a saved choice overrides first paint',async({pa
   expect(blockedNetwork).toEqual([]);
 });
 
-test('legacy saved OpenAI choice survives the Gemini default until changed in debug', async ({ page }) => {
+test('legacy saved OpenAI choice survives the Gemini default until changed in settings', async ({ page }) => {
   await page.addInitScript(key => {
     localStorage.setItem(key, JSON.stringify({ provider: 'openai', a: 'en', b: 'zh', mode: 'hold' }));
   }, LEGACY_SETTINGS_STORAGE_KEY);
@@ -635,7 +635,7 @@ for(const layout of ['upright','face-to-face'] as const)test(`talk accessible na
 
 test('OpenAI setup failure keeps localized recovery without a stale speaking invitation',async({page,blockedNetwork})=>{
   await installFixture(page);await configureGemini(page,{a:'en',b:'zh'});
-  await page.goto('/debug');await page.getByRole('button',{name:'OpenAI',exact:true}).click();await page.getByRole('link',{name:'Home',exact:true}).click();
+  await page.goto('/settings');await page.getByRole('button',{name:'GPT',exact:true}).click();await page.getByRole('link',{name:'Home',exact:true}).click();
   await page.route('**/api/session',route=>route.fulfill({status:503,json:{error:'provider_not_configured'}}));
   await page.getByRole('button',{name:'Start conversation',exact:true}).click();await page.getByRole('button',{name:'Agree and start',exact:true}).click();
   await expect(page.locator('.conversation')).toHaveAttribute('data-phase','error');

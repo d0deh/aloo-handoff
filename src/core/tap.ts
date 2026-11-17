@@ -20,7 +20,14 @@ export class TapSpeech {
   private lastWordsAt: number | null = null;
   private unfinished = false;
 
-  constructor(private readonly pressedAt: number) {}
+  private readonly quietMs: number;
+  private readonly unfinishedQuietMs: number;
+
+  /** `unfinishedQuietMs` 0 turns the longer wait off. */
+  constructor(private readonly pressedAt: number, timing: {quietMs?: number; unfinishedQuietMs?: number} = {}) {
+    this.quietMs = timing.quietMs ?? tapTiming.quietMs;
+    this.unfinishedQuietMs = Math.max(this.quietMs, timing.unfinishedQuietMs ?? tapTiming.unfinishedQuietMs);
+  }
 
   energy(rms: number, now: number) {
     this.levels = this.levels.filter(level => now - level.at <= tapTiming.floorWindowMs).slice(-63);
@@ -45,7 +52,7 @@ export class TapSpeech {
     if (this.firstSpeechAt === null) return elapsed >= tapTiming.noSpeechMs ? 'silent' : null;
     const wordsQuiet = now - (this.lastWordsAt ?? this.firstSpeechAt);
     const energyQuiet = now - (this.lastEnergyAt ?? this.firstSpeechAt);
-    const quiet = this.unfinished ? tapTiming.unfinishedQuietMs : tapTiming.quietMs;
+    const quiet = this.unfinished ? this.unfinishedQuietMs : this.quietMs;
     return elapsed >= tapTiming.hardLimitMs || wordsQuiet >= tapTiming.transcriptLimitMs ||
       (wordsQuiet >= quiet && energyQuiet >= quiet) ? 'speech' : null;
   }

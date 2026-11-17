@@ -1,6 +1,6 @@
 # Aloo / ألوو
 
-Next.js App Router and TypeScript. Home and Conversation are Arabic-first with an English switch. /debug reads browser-local measurements and controls provider and Tap/Auto selection. /privacy and /terms are bilingual.
+Next.js App Router and TypeScript. Home and Conversation are Arabic-first with an English switch. /settings holds the provider (Gemini, GPT, GPT Voice), Tap/Auto, Arabic voice and per-device timing choices (`src/core/tuning.ts`; defaults are the shipped values, each choice validated and saved on its own) and shows the version (`src/core/version.ts`, raised by 0.1 per preview deploy). /debug reads browser-local measurements. /privacy and /terms are bilingual.
 
 ## Commands
 
@@ -22,8 +22,8 @@ Next.js App Router and TypeScript. Home and Conversation are Arabic-first with a
 
 ## Audio invariants
 
-- Gate capture before playback/replay. Flush the first pending packet before classifying a short Hold as silent; measure the 250ms tail from release and guard asynchronous flushes by turn identity. Preserve the Hold release and partial flush, Gemini silence tail, quiet and no-output guards, interruption cleanup, empty-Auto pause and independent interaction timeout.
-- A press under 800ms latches until a second tap, 2.5s without words and above-floor energy (4s when the words end mid-sentence), 6s without words after speech, 7s without speech, or 30s. The latch uses provider source words and a rolling RMS floor and ends through Hold release. Longer presses release on lift.
+- Gate capture before playback/replay. Flush the first pending packet before classifying a short Hold as silent; measure the 250ms tail from release and guard asynchronous flushes by turn identity. Preserve the Hold release and partial flush, Gemini silence tail (fixed 1.6s by default; Settings may choose the adaptive 1-3s tail), quiet and no-output guards, interruption cleanup, empty-Auto pause and independent interaction timeout.
+- A press under 800ms latches until a second tap, 2.5s without words and above-floor energy (4s when the words end mid-sentence; both default values a tester may change in Settings), 6s without words after speech, 7s without speech, or 30s. The latch uses provider source words and a rolling RMS floor and ends through Hold release. Longer presses release on lift.
 - A deliberate Hold press may interrupt playback. Stop and clear output before capture; retire used connections so old callbacks cannot own the next turn. Buffer captured input during singleton setup and charge each actual credential. Auto retains its separate late-output guard.
 - Pause and End release capture and sockets. Resume and Reconnect require a user action. Unlock and acquire synchronously on that tap before minting. Offline recovery keeps the paused conversation, and End returns focus.
 - Validate with [acceptance](docs/acceptance.md) and [run reports](docs/run-report.md). Keep browser fixtures, live provider results and real-phone evidence distinct.

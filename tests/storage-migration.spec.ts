@@ -25,7 +25,6 @@ test('preserves previous settings, locale, consent, install dismissal and measur
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('alo.consent.v1'))).toBe('yes');
  await page.goto('/debug');
  await expect(page.getByRole('heading',{name:'Measurements',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Gemini',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('.utterance-list > li')).toHaveCount(1);
  const stored=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)])));
  expect(JSON.parse(stored['alo.settings.v2']!)).toEqual(selection);expect(JSON.parse(stored['alo.metrics.v1']!)).toEqual([metric]);
@@ -49,9 +48,10 @@ test('a direct debug visit migrates old measurements while existing Aloo prefere
  },{selection,metric});
  await page.goto('/debug');
  await expect(page.getByRole('heading',{name:'Measurements',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Gemini',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('.utterance-list > li')).toHaveCount(1);
  expect(await page.evaluate(()=>localStorage.getItem('alo.locale'))).toBe('en');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('alo.settings.v2')!))).toEqual(selection);
+ await page.goto('/settings');
+ await expect(page.getByRole('button',{name:'Gemini',exact:true})).toHaveAttribute('aria-pressed','true');
  expect(await page.evaluate(()=>localStorage.getItem('tarjimak.settings.v2'))).toBeNull();
 });

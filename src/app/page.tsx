@@ -25,7 +25,8 @@ import { ThemeControl } from './theme-control';
 import { AccessForm } from './access-form';
 import { ConversationView } from './conversation-view';
 import { messageFor } from '@/core/messages';
-import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, LAYOUT_STORAGE_KEY, ARABIC_VOICE_STORAGE_KEY, readSettings, readConversationLayout, readArabicVoice, type Settings, type ConversationLayout } from '@/core/settings';
+import { TUNING_STORAGE_KEY, DEFAULT_TUNING, readTuning } from '@/core/tuning';
+import { APP_NAME_AR, APP_NAME_EN, DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, LEGACY_SETTINGS_STORAGE_KEY, LAYOUT_STORAGE_KEY, ARABIC_VOICE_STORAGE_KEY, readSettings, readConversationLayout, readArabicVoice, providerNames, type Settings, type ConversationLayout } from '@/core/settings';
 
 type Snapshot = ReturnType<ConversationController['getSnapshot']>;
 const zeroLevels = {microphone:0,playback:0};
@@ -206,13 +207,15 @@ export default function Home(){
     try {
       if (readArabicVoice(readStoredValue(ARABIC_VOICE_STORAGE_KEY)) === 'live' || saudiLimitReached()) speakArabic = undefined;
     } catch { /* Storage can be unavailable; the Saudi voice stays on. */ }
+    let tuning=DEFAULT_TUNING;
+    try { tuning=readTuning(readStoredValue(TUNING_STORAGE_KEY)); } catch { /* Defaults. */ }
     try{
       const audio=new BrowserAudio();
       audioRef.current=audio;
       const current=settings.provider==='gpt-live'?new GptLiveController(settings,audio,initialHistory):new ConversationController({
-        settings,audio,initialHistory,
+        settings,audio,initialHistory,tuning,
         speakArabic,
-        createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport()),
+        createProvider:()=>settings.provider==='openai'?new OpenAIProvider(new OpenAIWebRTCTransport(audio.context)):new GeminiProvider(createBrowserSocketTransport(),undefined,tuning.geminiTail),
         getCredentials:side=>requestCredentials(settings,side),
         onMetric:metric=>{try{const values=parseMetrics(readStoredValue(METRICS_STORAGE_KEY));safeWrite(METRICS_STORAGE_KEY,JSON.stringify([...values,metric].slice(-MAX_METRICS)));}catch{}},
       });
@@ -267,6 +270,7 @@ export default function Home(){
       <div className="home-controls">
         <button className="locale-switch square-control" aria-label={locale==='ar'?'English':'العربية'} onClick={()=>setLocale(locale==='ar'?'en':'ar')} lang={locale==='ar'?'en':'ar'} dir={locale==='ar'?'ltr':'rtl'}>{locale==='ar'?'En':'ع'}</button>
         <ThemeControl locale={locale}/>
+        <Link className="square-control" href="/settings" aria-label={locale==='ar'?'الإعدادات':'Settings'}><Icon name="settings"/></Link>
       </div>
     </header>
     <div className="home-content" inert={gateOpen}>
@@ -277,7 +281,7 @@ export default function Home(){
       </div>
 
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
-      {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(settings.provider==='openai'?'OpenAI':settings.provider==='gemini'?'Gemini':'GPT-Live')}</p><Link className="recovery-action" href="/debug">{t.changeProvider}</Link></div>}
+      {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(providerNames[settings.provider])}</p><Link className="recovery-action" href="/settings">{t.changeProvider}</Link></div>}
       <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
     </div>
     <footer inert={gateOpen}>{!gateOpen&&<InstallControl locale={locale}/>}<Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>

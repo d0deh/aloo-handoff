@@ -9,11 +9,11 @@ it('gives every page distinct Arabic and English titles/descriptions and private
   expect(bilingualMetadata(page).description).toContain(ar.description);expect(bilingualMetadata(page).description).toContain(en.description);
   expect(bilingualMetadata(page).robots.index).toBe(isPublicPage(page));
  }
- for(const page of ['debug','access','conversation','offline','browser','missing','error'] as const)expect(bilingualMetadata(page).robots.index).toBe(false);
+ for(const page of ['debug','settings','access','conversation','offline','browser','missing','error'] as const)expect(bilingualMetadata(page).robots.index).toBe(false);
 });
 it('publishes only Home, privacy and terms in the sitemap and excludes private endpoints',()=>{
  expect(sitemap().map(item=>new URL(item.url).pathname)).toEqual(['/','/privacy','/terms']);
- expect(robots().rules).toMatchObject({disallow:['/api/','/debug','/offline.html']});
+ expect(robots().rules).toMatchObject({disallow:['/api/','/debug','/settings','/offline.html']});
 });
 it('keeps metadata on the configured existing production domain without inventing a renamed host',()=>{
  expect(resolveSiteUrl({})).toBe('http://localhost:3000');

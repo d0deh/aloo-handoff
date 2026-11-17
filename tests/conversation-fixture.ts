@@ -109,7 +109,7 @@ export async function installFixture(page: Page, options: { denied?: boolean; de
 }
 
 export async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
-  await page.goto('/debug');
+  await page.goto('/settings');
   await page.getByRole('button', { name: 'Gemini', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveAttribute('aria-pressed', 'true');
   if(await page.getByRole('button', { name: 'English', exact: true }).isVisible())await page.getByRole('button', { name: 'English', exact: true }).click();
@@ -121,9 +121,9 @@ export async function configureGemini(page: Page, pair = { a: 'ar', b: 'en' }) {
   await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toHaveCount(0);
 }
 
-/** The mode choice lives on Debug only; Home has one way to talk. */
+/** The mode choice lives in Settings; Home has one way to talk. */
 export async function chooseAuto(page: Page, ar = false) {
-  await page.goto('/debug');
+  await page.goto('/settings');
   await page.getByRole('button', { name: ar ? 'تلقائي' : 'Auto', exact: true }).click();
   await page.goto('/');
   await expect(page.locator('.home-start')).toBeEnabled();

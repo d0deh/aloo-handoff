@@ -6,7 +6,7 @@ if(process.env.UPDATE_REDESIGN==='1')process.env.REDESIGN_RUN_ID??=`redesign-${D
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/provider-availability.spec.ts', '**/motion*.spec.ts', '**/debug-design.spec.ts', '**/access-design.spec.ts', '**/install-design.spec.ts', '**/access-modal.spec.ts', '**/design-pass.spec.ts', '**/redesign-matrix.spec.ts', '**/fix-ui.spec.ts', '**/self-review-actions.spec.ts', '**/layout-home.spec.ts', '**/layout-conversation.spec.ts', '**/layout-leftovers.spec.ts', '**/auto-recovery-status.spec.ts', '**/auto-dock.spec.ts', '**/layout-interruptions.spec.ts', '**/layout-listener.spec.ts'],
+  testMatch: ['**/e2e.spec.ts', '**/browser.spec.ts', '**/shell-actions.spec.ts', '**/storage-migration.spec.ts', '**/provider-availability.spec.ts', '**/motion*.spec.ts', '**/debug-design.spec.ts', '**/settings.spec.ts', '**/access-design.spec.ts', '**/install-design.spec.ts', '**/access-modal.spec.ts', '**/design-pass.spec.ts', '**/redesign-matrix.spec.ts', '**/fix-ui.spec.ts', '**/self-review-actions.spec.ts', '**/layout-home.spec.ts', '**/layout-conversation.spec.ts', '**/layout-leftovers.spec.ts', '**/auto-recovery-status.spec.ts', '**/auto-dock.spec.ts', '**/layout-interruptions.spec.ts', '**/layout-listener.spec.ts'],
   fullyParallel: false,
   workers: 1,
   timeout: 40_000,

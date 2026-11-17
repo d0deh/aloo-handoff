@@ -6,6 +6,10 @@ import type { AudioFrame, SessionCredential, SocketTransport, TextEvent, Transla
 const endpoint = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained';
 const inputTailFrame = encodePcm16(new Float32Array(1600));
 const maximumPendingSilenceSeconds = 6;
+// Adaptive tail, in 100 ms frames: at least 1 s, then stop once 1 s passes
+// without new source or translated text, and never more than 3 s.
+const adaptiveTail = { minimum: 10, quiet: 10, maximum: 30 };
+export type GeminiTail = 'fixed' | 'adaptive';
 
 function object(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -26,6 +30,8 @@ export class GeminiProvider implements TranslationProvider {
   private inputSecondsSent = 0;
   private inputTailRemaining = 0;
   private inputTailTimer?: ReturnType<typeof setTimeout>;
+  private inputTailSent = 0;
+  private inputTailLastText = 0;
   private outputEnabled = false;
   private outputGeneration = 0;
   private hasOutputAudio = false;
@@ -39,7 +45,7 @@ export class GeminiProvider implements TranslationProvider {
   private error: (code: string) => void = () => {};
   private turnEnd: () => void = () => {};
 
-  constructor(private readonly transport: SocketTransport, private readonly timeoutMs = 12000) {}
+  constructor(private readonly transport: SocketTransport, private readonly timeoutMs = 12000, private readonly tail: GeminiTail = 'fixed') {}
 
   start(credential: SessionCredential): Promise<void> {
     this.stop();
@@ -89,7 +95,9 @@ export class GeminiProvider implements TranslationProvider {
     if (!this.ready || !this.sentInput || this.inputTailRemaining) return;
     // The translation stream needs a short, paced silence after brief speech.
     // Sixteen 100 ms frames provide a 1.6-second tail before audioStreamEnd.
-    this.inputTailRemaining = 16;
+    this.inputTailRemaining = this.tail === 'adaptive' ? adaptiveTail.maximum : 16;
+    this.inputTailSent = 0;
+    this.inputTailLastText = 0;
     this.scheduleInputTail();
   }
 
@@ -138,6 +146,9 @@ export class GeminiProvider implements TranslationProvider {
         this.inputSecondsSent += 0.1;
         if (!this.ready || !this.inputTailRemaining) return;
         this.inputTailRemaining--;
+        this.inputTailSent++;
+        if (this.tail === 'adaptive' && this.inputTailSent >= adaptiveTail.minimum &&
+          this.inputTailSent - this.inputTailLastText >= adaptiveTail.quiet) this.inputTailRemaining = 0;
         if (this.inputTailRemaining) this.scheduleInputTail();
         else {
           this.sentInput = false;
@@ -211,6 +222,7 @@ export class GeminiProvider implements TranslationProvider {
     const generation = this.outputGeneration;
     const source = textEvent(content.inputTranscription);
     const translated = textEvent(content.outputTranscription);
+    if ((source || translated) && this.inputTailRemaining) this.inputTailLastText = this.inputTailSent;
     if (source) this.sourceText(source);
     if (!this.outputActive(generation)) return;
     if (translated) this.translatedText(translated);

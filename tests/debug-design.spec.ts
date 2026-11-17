@@ -30,7 +30,7 @@ test('Arabic voice defaults to Saudi, honors saved Live, and speaks the current 
     requests.push(route.request().postDataJSON());
     await route.fulfill({ status:200, contentType:'audio/pcm;rate=24000', body:Buffer.from(tone(1.5),'base64') });
   });
-  await page.goto('/debug');
+  await page.goto('/settings');
   const voice = page.getByRole('group',{name:'Arabic voice',exact:true});
   await expect(voice.getByRole('button',{name:'Saudi',exact:true})).toHaveAttribute('aria-pressed','true');
   await voice.getByRole('button',{name:'Live',exact:true}).click();
@@ -105,7 +105,7 @@ for (const locale of ['ar', 'en'] as const) test(`debug ${locale} keeps the comp
   await page.getByRole('button', { name: ar ? 'مسح' : 'Clear', exact: true }).click();
   await expect(records).toHaveCount(0);
   await expect(page.locator('.debug-actions')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Gemini', exact: true })).toBeEnabled();
+  await expect(page.getByRole('link', { name: ar ? 'الإعدادات' : 'Settings', exact: true })).toHaveAttribute('href', '/settings');
   const home = page.getByRole('link', { name: ar ? 'الرئيسية' : 'Home', exact: true });
   await expect(home).toHaveCount(1);
   await expect(home).toHaveClass(/recovery-action/);

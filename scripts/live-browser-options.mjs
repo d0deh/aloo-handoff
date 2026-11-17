@@ -3,6 +3,8 @@
 import {DEPLOYMENT_ORIGINS,DEPLOYMENT_TARGETS} from './deployment-targets.mjs';
 export const LAYOUT_LIVE_CASES=['layout-six-hold','layout-six-auto','layout-cold-ar-hold','layout-cold-ar-auto','layout-six-pacing','layout-onset-en-hold','layout-onset-ar-hold','layout-onset-en-auto','layout-onset-ar-auto','layout-ten-interrupt'];
 const VOICE_PHASES=['voice-before','voice-after','voice-saudi'];
+// V1 compares the fixed and adaptive Gemini turn endings on the preview.
+const V1_PHASES=['v1-fixed','v1-adaptive'];
 export function liveBrowserOptions(args, ci) {
   if (ci) throw new Error('live_browser_forbidden_in_ci');
   if (!args.includes('--live')) throw new Error('live_browser_requires_explicit_live_flag');
@@ -24,7 +26,7 @@ export function liveBrowserOptions(args, ci) {
       options.only=name;
     } else if(arg==='--evidence') {
       const evidence=args[++index];
-      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final','uncle-final',...VOICE_PHASES].includes(evidence))throw new Error('live_browser_invalid_evidence');
+      if(!['before-design','after-design','redesign','fix-before','fix-part1','fix-final','layout-before','layout-after','layout-final','uncle-final',...VOICE_PHASES,...V1_PHASES].includes(evidence))throw new Error('live_browser_invalid_evidence');
       options.evidence=evidence;
     } else throw new Error('live_browser_invalid_argument');
   }
@@ -37,6 +39,8 @@ export function liveBrowserOptions(args, ci) {
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!options.evidence.startsWith('layout-')||!LAYOUT_LIVE_CASES.includes(options.only))throw Error('live_browser_layout_scope');
     if(options.only==='layout-ten-interrupt'&&options.evidence!=='layout-final')throw Error('live_browser_layout_scope');
     if((options.only==='layout-six-pacing'||options.only.startsWith('layout-onset-'))&&options.evidence==='layout-before')throw Error('live_browser_layout_scope');
+  }else if(V1_PHASES.includes(options.evidence)){
+    if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!['en-ar-hold','ar-en-hold'].includes(options.only))throw Error('live_browser_v1_scope');
   }else if(options.evidence.startsWith('fix-')){
     if(options.baseURL!==DEPLOYMENT_TARGETS['alo-next'].origin||!['en-ar-hold','ar-en-hold','en-ar-auto','en-ar-six'].includes(options.only))throw Error('live_browser_fix_scope');
   }else if(options.baseURL===DEPLOYMENT_TARGETS['alo-next'].origin||options.evidence==='redesign'){

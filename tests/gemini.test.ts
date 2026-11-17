@@ -145,6 +145,32 @@ describe('Gemini protocol', () => {
     provider.stop();
   });
 
+  it.each([
+    ['no text after release ends after 1 s', [] as number[], 1000],
+    ['text at 0.55 s waits 1 s past it', [550], 1500],
+    ['text at 0.95 s waits 1 s past it', [550, 950], 1900],
+    ['text that keeps arriving is capped at 3 s', [550, 1050, 1550, 2050, 2550, 2950], 3000],
+  ])('adaptive tail: %s', async (_name, textAt, endAt) => {
+    vi.useFakeTimers();
+    const socket = new TestSocket();
+    const provider = new GeminiProvider(socket, 12000, 'adaptive');
+    const pending = provider.start(credential()); await Promise.resolve(); socket.receive({ setupComplete: {} }); await pending;
+    provider.sendAudio({ samples: new Float32Array(1600).fill(.2), sampleRate: 16000 });
+    provider.endInput();
+    const ended = () => socket.sent.some(packet => JSON.stringify(packet).includes('audioStreamEnd'));
+    let elapsed = 0;
+    for (const at of textAt) {
+      await vi.advanceTimersByTimeAsync(at - elapsed); elapsed = at;
+      socket.receive({ serverContent: { outputTranscription: { text: 'كلمة ' } } });
+    }
+    await vi.advanceTimersByTimeAsync(endAt - 1 - elapsed);
+    expect(ended()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended()).toBe(true);
+    expect(provider.getInputSecondsSent()).toBeCloseTo(.1 + endAt / 1000);
+    provider.stop();
+  });
+
   it('cancels an old input tail when real input resumes and counts only sent PCM', async () => {
     vi.useFakeTimers();
     const { socket, provider } = await connect();

@@ -5,6 +5,8 @@ export const APP_NAME_AR = 'ألوو';
 export const APP_NAME_EN = 'Aloo';
 export type Settings = { provider: ProviderId; a: Language; b: Language; mode: Mode };
 export const DEFAULT_SETTINGS: Settings = { provider: 'gemini', a: 'ar', b: 'en', mode: 'hold' };
+/** The names testers see. */
+export const providerNames: Record<ProviderId, string> = { gemini: 'Gemini', openai: 'GPT', 'gpt-live': 'GPT Voice' };
 export const SETTINGS_STORAGE_KEY = 'alo.settings.v2';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'alo.settings';
 export type ConversationLayout = 'upright' | 'face-to-face';

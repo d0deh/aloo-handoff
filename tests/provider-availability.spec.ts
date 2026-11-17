@@ -7,11 +7,11 @@ for(const locale of ['ar','en'] as const)for(const provider of ['gemini','openai
    if(provider==='openai')localStorage.setItem('alo.settings.v2',JSON.stringify({provider,a:'en',b:'zh',mode:'hold'}));
    navigator.mediaDevices.getUserMedia=async()=>{sessionStorage.setItem('unexpected-microphone','yes');throw new Error('Unavailable provider must not request microphone');};
   },{locale,provider});
-  const providers={openai:provider!=='openai',gemini:provider!=='gemini'};
+  const providers={openai:provider!=='openai',gemini:provider!=='gemini','gpt-live':true};
   await page.route('**/api/access',route=>route.fulfill({json:{access:false,providers}}));
   let mints=0;page.on('request',request=>{if(new URL(request.url()).pathname==='/api/session')mints++;});
   await page.goto('/');
-  const name=provider==='gemini'?'Gemini':'OpenAI';
+  const name=provider==='gemini'?'Gemini':'GPT';
   const notice=page.locator('#provider-unavailable');
   await expect(notice).toContainText(locale==='ar'?`خدمة ${name} غير مهيأة لهذا التطبيق.`:`${name} is not configured for this app.`);
   const start=page.getByRole('button',{name:locale==='ar'?'ابدأ المحادثة':'Start conversation',exact:true});
@@ -22,7 +22,7 @@ for(const locale of ['ar','en'] as const)for(const provider of ['gemini','openai
   expect((await recovery.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await recovery.click();
   await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
-  await page.getByRole('button',{name:provider==='gemini'?'OpenAI':'Gemini',exact:true}).click();
+  await page.getByRole('button',{name:provider==='gemini'?'GPT Voice':'Gemini',exact:true}).click();
   await page.getByRole('link',{name:locale==='ar'?'الرئيسية':'Home',exact:true}).click();
   await expect(notice).toHaveCount(0);await expect(start).toBeEnabled();
   await start.click();await expect(page.getByRole('heading',{name:locale==='ar'?'دخول المختبرين':'Tester access',exact:true})).toBeVisible();
@@ -47,10 +47,10 @@ test('GPT-Live is disabled without a key and requires its own consent when avail
  let available = false;
  await page.addInitScript(() => { localStorage.setItem('alo.locale','en'); localStorage.setItem('alo.consent.v1','yes'); });
  await page.route('**/api/access', route => route.fulfill({json:{access:true,providers:{openai:available,gemini:true,'gpt-live':available}}}));
- await page.goto('/debug');
- await expect(page.getByRole('button',{name:'GPT-Live'})).toBeDisabled();
+ await page.goto('/settings');
+ await expect(page.getByRole('button',{name:'GPT Voice'})).toBeDisabled();
  available = true; await page.reload();
- const choice = page.getByRole('button',{name:'GPT-Live'});
+ const choice = page.getByRole('button',{name:'GPT Voice'});
  await expect(choice).toBeEnabled(); await choice.click();
  await page.getByRole('link',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Start conversation',exact:true}).click();

@@ -26,6 +26,8 @@ for(const item of cases)test(item.name,async({},info)=>{
   if(item.name==='en-ar-six')test.setTimeout(210000);
   const evidence=process.env.ALO_LIVE_EVIDENCE??'';
   if(item.device&&!['before-design','after-design'].includes(evidence))throw new Error('live_browser_evidence_required');
+  // V1 records the same turn-end evidence as FIX, with a chosen Gemini ending.
+  const detailed=evidence.startsWith('fix-')||evidence.startsWith('v1-');
   const lease=acquireTaskLease();
   let reservation:number|undefined,step='prepare',outcome:'finished'|'failed'='failed',probe:Probe|undefined;
   let browser:Browser|undefined,context:BrowserContext|undefined,page:Page|undefined,touch:CDPSession|undefined;
@@ -62,6 +64,7 @@ for(const item of cases)test(item.name,async({},info)=>{
       catch{guardFailure='app_request_failed';await route.abort().catch(()=>{});}
     });
     page=await context.newPage();await page.addInitScript(installLiveProbe,{manualInstall:!!item.device,firstLanguage:item.source});
+    if(evidence.startsWith('v1-'))await page.addInitScript(tail=>localStorage.setItem('alo.tuning.v1',JSON.stringify({geminiTail:tail})),evidence==='v1-adaptive'?'adaptive':'fixed');
     await page.route('**/api/session',async route=>{
       if(!liveSessionRequestAllowed(route.request().url(),route.request().method(),route.request().postData(),origin,item.source,item.target,item.mode)){guardFailure='unexpected_session';await route.abort().catch(()=>{});return;}
       if(reservation!==undefined||mints>=permittedMints){guardFailure='unexpected_mint';await route.abort().catch(()=>{});return;}
@@ -71,7 +74,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     step='home';await page.goto('/');
     if(!item.device)await page.getByRole('button',{name:'English',exact:true}).click();
     await expect(page.getByRole('button',{name:labels.start,exact:true})).toBeEnabled();await shot('01-open');
-    if(evidence==='redesign'||evidence.startsWith('fix-')){
+    if(evidence==='redesign'||detailed){
       await page.getByRole('button',{name:labels.a,exact:true}).click();await page.getByTestId(`language-option-${item.source}`).click();
       await page.getByRole('button',{name:labels.b,exact:true}).click();await page.getByTestId(`language-option-${item.target}`).click();
     }else{await page.getByLabel(labels.a).selectOption(item.source);await page.getByLabel(labels.b).selectOption(item.target);}
@@ -106,7 +109,7 @@ for(const item of cases)test(item.name,async({},info)=>{
     }
     step='translation';await expect.poll(()=>page!.evaluate(()=>{const p=window.__aloLive;return !!(p.sourceAt&&p.translationAt&&p.playbackAt);}),{timeout:25000,intervals:[50]}).toBe(true);
     probe=await page.evaluate(()=>window.__aloLive);expect(probe.playbackPeak>0&&probe.micRequests===1).toBe(true);await shot('08-translation',true);
-    if(evidence.startsWith('fix-')){
+    if(detailed){
       step='ready';await expect.poll(()=>page!.evaluate(()=>window.__aloLive.readyAt??0),{timeout:20000,intervals:[20]}).toBeGreaterThan(0);
       probe=await page.evaluate(()=>window.__aloLive);
     }
@@ -153,11 +156,11 @@ for(const item of cases)test(item.name,async({},info)=>{
     const receipt={case:item.name,at:new Date().toISOString(),origin:process.env.ALO_LIVE_URL??'http://localhost:3100',outcome,step,phase,budget,mints,guardFailure,evidencePhase:evidence||null,...(turnEvidence.length?{turns:turnEvidence}:{}),
       ...(item.device?{emulation:{engine:'Chromium',device:item.device,viewport,touch:true,userAgent:phone!.userAgent,physicalPhone:false,microphone:'committed WAV fake device; permission automatically granted',install:'manual app instructions; browser install sheet not exercised'},screenshots:shots,pauseCleanup}:{}),endCleanup,
       evidence:probe?{sourceCaption:!!probe.sourceAt,translatedCaption:!!probe.translationAt,nonSilentGatedPlayback:probe.playbackPeak>0,inputFrames:probe.inputFrames,micRequests:probe.micRequests,
-        ...(evidence.startsWith('fix-')?{sourceCodesByTarget:probe.sourceCodesByTarget??{},renderedSourceAnySide:probe.renderedSourceAnySide??false,renderedTranslationAnySide:probe.renderedTranslationAnySide??false,recoveryAction:probe.recoveryAction??null,
+        ...(detailed?{sourceCodesByTarget:probe.sourceCodesByTarget??{},renderedSourceAnySide:probe.renderedSourceAnySide??false,renderedTranslationAnySide:probe.renderedTranslationAnySide??false,recoveryAction:probe.recoveryAction??null,
           lastNonzeroWireAfterInputMs:probe.lastNonzeroWireAt?Math.round(probe.lastNonzeroWireAt-probe.lastInput):null,lastWireSourceAfterInputMs:probe.lastWireSourceAt?Math.round(probe.lastWireSourceAt-probe.lastInput):null,lastWireTranslationAfterInputMs:probe.lastWireTranslationAt?Math.round(probe.lastWireTranslationAt-probe.lastInput):null,
           playbackNodesStarted:probe.playbackNodesStarted??0,playbackNodesEnded:probe.playbackNodesEnded??0,scheduledPlaybackSeconds:probe.scheduledPlaybackSeconds??0,maximumPlaybackQueueMs:probe.maximumPlaybackQueueMs??0}:{}),
-        ...(evidence.startsWith('fix-')?{firstWordPresent:probe.firstWordPresent??null,wireSource:!!probe.wireSource,wireTranslation:!!probe.wireTranslation,sourceLanguageCodes:probe.sourceLanguageCodes??[],wireAudioSeconds:probe.wireAudioSeconds??0,wireNonzeroSeconds:probe.wireNonzeroSeconds??0,playbackEndToReadyMs:probe.readyAt&&probe.playbackEndedAt?Math.round(probe.readyAt-probe.playbackEndedAt):null,playbackEndAfterInputMs:probe.playbackEndedAt?Math.round(probe.playbackEndedAt-probe.lastInput):null,readyAfterInputMs:probe.readyAt?Math.round(probe.readyAt-probe.lastInput):null,audibleEndToReadyMs:probe.readyAt&&probe.lastAudibleAt?Math.round(probe.readyAt-probe.lastAudibleAt):null,lastWireAudioAfterInputMs:probe.lastWireAudioAt?Math.round(probe.lastWireAudioAt-probe.lastInput):null,generationCompleteAfterInputMs:probe.generationCompleteAt?Math.round(probe.generationCompleteAt-probe.lastInput):null,turnCompleteAfterInputMs:probe.turnCompleteAt?Math.round(probe.turnCompleteAt-probe.lastInput):null}:{}),
-        sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput),playbackAfterLastInputMs:playbackAfterInputMs(probe)}:null};
+        ...(detailed?{firstWordPresent:probe.firstWordPresent??null,wireSource:!!probe.wireSource,wireTranslation:!!probe.wireTranslation,sourceLanguageCodes:probe.sourceLanguageCodes??[],wireAudioSeconds:probe.wireAudioSeconds??0,wireNonzeroSeconds:probe.wireNonzeroSeconds??0,playbackEndToReadyMs:probe.readyAt&&probe.playbackEndedAt?Math.round(probe.readyAt-probe.playbackEndedAt):null,playbackEndAfterInputMs:probe.playbackEndedAt?Math.round(probe.playbackEndedAt-probe.lastInput):null,readyAfterInputMs:probe.readyAt?Math.round(probe.readyAt-probe.lastInput):null,audibleEndToReadyMs:probe.readyAt&&probe.lastAudibleAt?Math.round(probe.readyAt-probe.lastAudibleAt):null,lastWireAudioAfterInputMs:probe.lastWireAudioAt?Math.round(probe.lastWireAudioAt-probe.lastInput):null,generationCompleteAfterInputMs:probe.generationCompleteAt?Math.round(probe.generationCompleteAt-probe.lastInput):null,turnCompleteAfterInputMs:probe.turnCompleteAt?Math.round(probe.turnCompleteAt-probe.lastInput):null}:{}),
+        sourceCaptionMs:probe.sourceAt&&Math.round(probe.sourceAt-probe.firstInput),translatedCaptionMs:probe.translationAt&&Math.round(probe.translationAt-probe.firstInput),playbackMs:probe.playbackAt&&Math.round(probe.playbackAt-probe.firstInput),playbackAfterLastInputMs:playbackAfterInputMs(probe),...(evidence.startsWith('v1-')?{translationUpdates:probe.translationUpdates??null}:{})}:null};
     mkdirSync(receiptDirectory,{recursive:true});writeFileSync(`${receiptDirectory}/${evidence?evidence+'-':''}${item.name}-${Date.now()}.json`,JSON.stringify(receipt,null,2)+'\n');
     info.annotations.push({type:'safe-live-result',description:JSON.stringify(receipt)});
     if(cleanupFailed)throw new Error('live_browser_cleanup_failed');

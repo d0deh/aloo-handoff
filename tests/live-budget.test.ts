@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {acquireTaskLease,initializeTaskBudget,readTaskBudget,extendVoiceBudget,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
+import {acquireTaskLease,initializeTaskBudget,readTaskBudget,extendV1Budget,LIVE_TASK_LIMIT,LIVE_TASK_SCOPE} from '../scripts/live-budget';
 vi.mock('node:fs',async importOriginal=>{
  const actual=await importOriginal<typeof import('node:fs')>();
  return {...actual,renameSync:vi.fn(actual.renameSync)};
@@ -124,23 +124,23 @@ it('requires the LAYOUT limit extension and preserves all 110 historical entries
  expect(JSON.parse(readFileSync(path,'utf8')).entries.slice(0,110)).toEqual(historical.entries);
  expect(()=>initializeTaskBudget(path)).toThrow('budget_already_initialized');
 });
-it('extends VOICE by twenty units and preserves all 154 previous entries',()=>{
- const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path),id=lease.reserve('retained-history',154);lease.finish(id);lease.release();
- const old=JSON.parse(readFileSync(path,'utf8'));old.limit=154;writeFileSync(path,JSON.stringify(old));
+it('extends V1 by six units and preserves all 172 previous entries',()=>{
+ const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path),id=lease.reserve('retained-history',172);lease.finish(id);lease.release();
+ const old=JSON.parse(readFileSync(path,'utf8'));old.limit=174;writeFileSync(path,JSON.stringify(old));
  expect(()=>readTaskBudget(path)).toThrow('budget_corrupt');
- expect(extendVoiceBudget(path)).toMatchObject({used:154,limit:174,remaining:20});
- expect(JSON.parse(readFileSync(path,'utf8'))).toEqual({...old,limit:174});
- const extended=readFileSync(path,'utf8');expect(extendVoiceBudget(path).used).toBe(154);expect(readFileSync(path,'utf8')).toBe(extended);
- const next=acquireTaskLease(path);expect(next.reserve('next-authorized',2)).toBe(155);next.release();
+ expect(extendV1Budget(path)).toMatchObject({used:172,limit:180,remaining:8});
+ expect(JSON.parse(readFileSync(path,'utf8'))).toEqual({...old,limit:180});
+ const extended=readFileSync(path,'utf8');expect(extendV1Budget(path).used).toBe(172);expect(readFileSync(path,'utf8')).toBe(extended);
+ const next=acquireTaskLease(path);expect(next.reserve('next-authorized',2)).toBe(173);next.release();
 });
 it('refuses the extension with a live lease, reserved history, unsupported cap or a different baseline',()=>{
  const path=ledger();initializeTaskBudget(path);const lease=acquireTaskLease(path);
- expect(()=>extendVoiceBudget(path)).toThrow('budget_lease_busy');
+ expect(()=>extendV1Budget(path)).toThrow('budget_lease_busy');
  const id=lease.reserve('fixture-history',150);lease.finish(id);lease.release();
- const old=JSON.parse(readFileSync(path,'utf8'));old.limit=154;
+ const old=JSON.parse(readFileSync(path,'utf8'));old.limit=174;
  const unfinished={...old,entries:old.entries.map((entry:Record<string,unknown>,index:number)=>index?entry:{...entry,outcome:'reserved',finishedAt:undefined})};
- for(const [value,error] of [[unfinished,'budget_incomplete'],[old,'budget_unexpected_voice_baseline'],[{...old,limit:170},'budget_corrupt']] as const){
-   writeFileSync(path,JSON.stringify(value));const before=readFileSync(path,'utf8');expect(()=>extendVoiceBudget(path)).toThrow(error);expect(readFileSync(path,'utf8')).toBe(before);expect(existsSync(path+'.lock')).toBe(false);
+ for(const [value,error] of [[unfinished,'budget_incomplete'],[old,'budget_unexpected_v1_baseline'],[{...old,limit:170},'budget_corrupt']] as const){
+   writeFileSync(path,JSON.stringify(value));const before=readFileSync(path,'utf8');expect(()=>extendV1Budget(path)).toThrow(error);expect(readFileSync(path,'utf8')).toBe(before);expect(existsSync(path+'.lock')).toBe(false);
  }
 });
 it('rejects concurrent processes rather than waiting or guessing a stale lock',()=>{

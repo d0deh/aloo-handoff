@@ -229,3 +229,12 @@ describe('native phone cleanup and safe evidence',()=>{
     expect(screenshot).toHaveBeenCalledWith({path:'fixture.png',fullPage:false,animations:'disabled',caret:'hide'});
   });
 });
+
+it('allows V1 tail comparisons only for the two Hold cases on the preview',()=>{
+  const next='https://alo-next.d0deh7.workers.dev';
+  for(const evidence of ['v1-fixed','v1-adaptive'])for(const only of ['en-ar-hold','ar-en-hold'])
+    expect(liveBrowserOptions(['--live','--url',next,'--case',only,'--evidence',evidence],undefined)).toMatchObject({baseURL:next,only,evidence});
+  expect(()=>liveBrowserOptions(['--live','--case','en-ar-hold','--evidence','v1-fixed'],undefined)).toThrow('live_browser_v1_scope');
+  expect(()=>liveBrowserOptions(['--live','--url',next,'--case','en-ar-auto','--evidence','v1-adaptive'],undefined)).toThrow('live_browser_v1_scope');
+  expect(()=>liveBrowserOptions(['--live','--url',next,'--case','en-ar-hold','--evidence','v1-other'],undefined)).toThrow('live_browser_invalid_evidence');
+});

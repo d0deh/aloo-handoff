@@ -2,6 +2,7 @@ import type { AudioFrame, Language, Mode, ProviderId, SessionCredential, Side, T
 import { normalizeLanguage, supportsPair } from '../providers/languages';
 import type { UtteranceMetric } from './metrics';
 import { TapSpeech, tapTiming } from './tap';
+import { DEFAULT_TUNING, type Tuning } from './tuning';
 import { shortSpeechTurnLimit, speechSentenceLength, speechTextLimit, updateSpeechText } from './speech-sentences';
 import { SpeechPlaybackError, type SpeechFailureReason } from './speech-failure';
 import type { LiveExchange } from './gpt-live';
@@ -66,6 +67,8 @@ type Options = {
   initialHistory?: Exchange[];
   onMetric?: (metric: UtteranceMetric) => void;
   now?: () => number;
+  /** Read once when the conversation starts; a turn never mixes two values. */
+  tuning?: Pick<Tuning, 'tapQuietMs' | 'tapUnfinishedMs' | 'autoQuietMs'>;
 };
 type Turn = {
   id: number;
@@ -151,7 +154,9 @@ export class ConversationController {
   private saudiFailures = 0;
   private readonly now: () => number;
 
+  private readonly tuning: NonNullable<Options['tuning']>;
   constructor(private readonly options: Options) {
+    this.tuning = {...DEFAULT_TUNING, ...options.tuning};
     this.now = options.now ?? (() => performance.now());
     const history=options.initialHistory?.map(exchange=>({...exchange}))??[];
     this.turnCount=history.reduce((max,exchange)=>Math.max(max,exchange.id),0);
@@ -335,7 +340,7 @@ export class ConversationController {
       ? [...this.state.history,{id:this.state.turnId,side:previousSide,...this.state.captions[previousSide]}]
       : this.state.history;
     this.turn = { id:++this.turnCount, mode:this.state.mode, side, start:now, wallStart:new Date().toISOString(), end:null, responseStart:null, firstSource:{a:null,b:null}, firstTranslation:{a:null,b:null}, firstReceived:{a:null,b:null}, firstAudio:null, lastEvent:now, lastVoice:now, hasVoice:false, releaseRequested:false, seconds:0, inputSecondsAtStart:{a:this.providers.a?.getInputSecondsSent?.()??null,b:this.providers.b?.getInputSecondsSent?.()??null}, outputSeconds:0, muted:this.state.muted, pending:{a:[],b:[]}, source:{a:'',b:''}, translated:{a:'',b:''}, sourceLanguage:{}, translationLanguage:{}, replay:[], playing:false, lastDrainAt:null, finished:{a:false,b:false}, input:[],bufferedSeconds:0,connecting:false };
-    if (this.turn.mode === 'hold') this.turn.tap = new TapSpeech(now);
+    if (this.turn.mode === 'hold') this.turn.tap = new TapSpeech(now,{quietMs:this.tuning.tapQuietMs,unfinishedQuietMs:this.tuning.tapUnfinishedMs});
     this.update({turnId:this.turn.id,history,phase:'listening',activeSide:side,speakingSide:null,captions:emptyCaptions(),error:null,
       ...(this.state.fallback==='long_utterance'?{fallback:null}:{})});
     this.safetyTimer = setTimeout(() => {
@@ -389,7 +394,7 @@ export class ConversationController {
       if ((!this.providers[turn.side!] || this.warming[turn.side!]) && !turn.connecting) void this.prepareHold(turn);
       if (!turn.connecting) this.flushInput(turn);
     } else this.sendFrame(frame);
-    if (this.turn === turn && this.state.mode === 'auto' && now - turn.lastVoice >= 600) this.endInput(turn.lastVoice);
+    if (this.turn === turn && this.state.mode === 'auto' && now - turn.lastVoice >= this.tuning.autoQuietMs) this.endInput(turn.lastVoice);
   }
   private markVoice(frame: AudioFrame, now: number) {
     if (!this.turn) return;

@@ -22,6 +22,7 @@ export function Icon({name}:{name:string}){
     'speaker-off':<><path d="m4 9 4 0 5-5v16l-5-5H4zM17 9l5 6M22 9l-5 6"/></>,
     close:<path d="m6 6 12 12M18 6 6 18"/>,
     wave:<path d="M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4"/>,
+    settings:<path d="M4 7h9m4 0h3M4 17h3m4 0h9M15 4v6M9 14v6"/>,
     back:<path d="m14 5-7 7 7 7M7 12h14"/>,
   };
   return <svg className={`icon ${['back','replay','play'].includes(name)?'directional':''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]??paths.mic}</svg>;

@@ -61,13 +61,13 @@ class FakeProvider implements TranslationProvider {
   onError(callback:(code:string)=>void) {this.error=callback;}
   onTurnEnd(callback:()=>void) {this.done=callback;}
 }
-function make(settings: Partial<ConversationSettings> = {}, speakArabic?: SpeakArabic) {
+function make(settings: Partial<ConversationSettings> = {}, speakArabic?: SpeakArabic, tuning?: ConstructorParameters<typeof ConversationController>[0]['tuning']) {
   const audio = new FakeAudio();
   const sessions: Record<Side, FakeProvider[]> = {a:[],b:[]};
   const metrics: UtteranceMetric[] = [];
   const getCredentials = vi.fn(async () => ({a:{token:'ephemeral-a',expiresAt:999999,target:'en'},b:{token:'ephemeral-b',expiresAt:999999,target:'ar'}} as Record<Side,SessionCredential>));
   const controller = new ConversationController({settings:{provider:'gemini',a:'ar',b:'en',mode:'hold',...settings},audio,getCredentials,speakArabic,
-    createProvider:side => {const provider=new FakeProvider();sessions[side].push(provider);return provider;},onMetric:metric=>metrics.push(metric),now:()=>Date.now()});
+    createProvider:side => {const provider=new FakeProvider();sessions[side].push(provider);return provider;},onMetric:metric=>metrics.push(metric),now:()=>Date.now(),tuning});
   return {controller,audio,sessions,metrics,getCredentials};
 }
 async function settle(audio:FakeAudio) {await vi.advanceTimersByTimeAsync(250);audio.drainHandler();await vi.advanceTimersByTimeAsync(7000);}
@@ -1008,4 +1008,24 @@ it('a stale tail-flush callback cannot detach the next turn release timer from P
   (f.audio as ConversationAudio).flushCapture=flush;await f.controller.start();f.controller.hold('a');f.audio.frameHandler(frame());f.controller.release('a');await vi.advanceTimersByTimeAsync(250);
   f.controller.pause();await f.controller.resume();f.controller.hold('b');f.audio.frameHandler(frame());f.controller.release('b');acknowledge();await vi.advanceTimersByTimeAsync(0);
   f.controller.pause();expect(vi.getTimerCount()).toBe(0);await vi.advanceTimersByTimeAsync(1000);expect(flush).toHaveBeenCalledOnce();expect(f.controller.getSnapshot().phase).toBe('paused');f.controller.end();
+});
+
+it.each([[undefined,600],[{autoQuietMs:1200,tapQuietMs:2500,tapUnfinishedMs:4000},1200]] as const)('ends an Auto turn after the chosen quiet time (%j)',async(tuning,quiet)=>{
+  const f=make({mode:'auto'},undefined,tuning);await f.controller.start();
+  f.audio.frameHandler(frame());
+  await vi.advanceTimersByTimeAsync(quiet-100);f.audio.frameHandler(frame(0));
+  expect(f.sessions.a[0].endInput).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame(0));
+  expect(f.sessions.a[0].endInput).toHaveBeenCalledOnce();
+  f.controller.end();
+});
+
+it('a chosen tap wait ends a tapped turn at that time and not before',async()=>{
+  const f=make({},undefined,{autoQuietMs:600,tapQuietMs:1000,tapUnfinishedMs:0});await f.controller.start();
+  f.controller.hold('a');f.audio.frameHandler(frame());
+  f.sessions.a[0].source({text:'I need the gate and',language:'en'});
+  for(let time=100;time<1000;time+=100){await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame(0));expect(f.controller.tapRelease('a',f.controller.getSnapshot().turnId)).toBeNull();}
+  await vi.advanceTimersByTimeAsync(100);f.audio.frameHandler(frame(0));
+  expect(f.controller.tapRelease('a',f.controller.getSnapshot().turnId)).toBe('speech');
+  f.controller.end();
 });

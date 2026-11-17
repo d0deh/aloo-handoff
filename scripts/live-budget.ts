@@ -3,8 +3,10 @@ import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSyn
 import {resolve} from 'node:path';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-// VOICE authorizes up to twenty additional Live credential units from entry 154.
-export const LIVE_TASK_LIMIT=174 as const;
+// VOICE authorized twenty units from entry 154 (cap 174). V1 (2026-11-17, owner
+// approval of up to $2 of paid testing) adds six: 174 -> 180.
+export const LIVE_TASK_LIMIT=180 as const;
+const PREVIOUS_LIMIT=174;
 // CLI commands run from the repository root. A wrong cwd fails closed with
 // budget_missing; no command initializes or substitutes another ledger.
 const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');
@@ -96,20 +98,20 @@ export function initializeTaskBudget(path=DEFAULT_LEDGER):BudgetStatus {
 }
 /** Read-only reporting; does not initialize, reserve or bypass the task lock. */
 export function readTaskBudget(path=DEFAULT_LEDGER):BudgetStatus{return summary(readLedger(resolve(path)));}
-/** Explicit VOICE cutover. Preserve every prior credential reservation. */
-export function extendVoiceBudget(path=DEFAULT_LEDGER):BudgetStatus {
+/** Explicit V1 cutover. Preserve every prior credential reservation. */
+export function extendV1Budget(path=DEFAULT_LEDGER):BudgetStatus {
  const ledgerPath=resolve(path),lockPath=`${ledgerPath}.lock`,lock=createLock(lockPath);
  try{
    const raw=readJson(ledgerPath),previousLimit=object(raw)?raw.limit:undefined;
-   if(previousLimit!==154&&previousLimit!==LIVE_TASK_LIMIT)fail('budget_corrupt');
+   if(previousLimit!==PREVIOUS_LIMIT&&previousLimit!==LIVE_TASK_LIMIT)fail('budget_corrupt');
    const ledger=readLedger(ledgerPath,previousLimit as number);
    if(ledger.entries.some(entry=>entry.outcome==='reserved'))fail('budget_incomplete');
    if(ledger.limit===LIVE_TASK_LIMIT)return summary(ledger);
-   if(ledger.used!==154)fail('budget_unexpected_voice_baseline');
+   if(ledger.used<154)fail('budget_unexpected_v1_baseline');
    const before=fingerprint(ledger),next={...ledger,limit:LIVE_TASK_LIMIT};
    writeAtomic(ledgerPath,next,()=>{
      assertOwner(lockPath,lock);
-     if(fingerprint(readLedger(ledgerPath,154))!==before)fail('budget_changed');
+     if(fingerprint(readLedger(ledgerPath,PREVIOUS_LIMIT))!==before)fail('budget_changed');
    });
    return summary(next);
  }finally{removeLock(lockPath,lock);}
