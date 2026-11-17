@@ -55,7 +55,9 @@ export class TapSpeech {
 // Other languages keep the ordinary pause. A full stop or question mark wins.
 const openEndings = new Set([
   'and','but','or','so','because','the','a','an','to','of','with','for','in','on','at','if','that','my','your','um','uh','like',
+  'is','are','was','were','where','what','which','how','when','from','about','into','than',
   'و','او','أو','لكن','بس','عشان','علشان','لأن','لان','في','من','على','إلى','الى','مع','عن','اللي','الذي','التي','يعني','ثم','إذا','اذا','لو','امم','اه',
+  'وين','فين','كم','متى','ايش','وش','عند','لين','حتى',
 ]);
 export function endsMidSentence(text: string) {
   const trimmed = text.trim();

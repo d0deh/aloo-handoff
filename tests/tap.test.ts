@@ -65,7 +65,9 @@ describe('tap turn evidence', () => {
 
   it.each([
     ['Where is the gate and', true], ['وين البوابة عشان', true], ['I want to,', true], ['أبغى أروح في', true],
+    ['The price is', true], ['Can you tell me where', true], ['البوابة وين', true], ['السعر كم', true],
     ['Where is the gate?', false], ['وين البوابة؟', false], ['Thank you', false], ['شكرا', false], ['', false],
+    ['How much is it?', false], ['Can you help me', false], ['كم؟', false],
   ])('treats %j as unfinished: %s', (text, open) => {
     expect(endsMidSentence(text)).toBe(open);
   });
