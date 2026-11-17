@@ -334,3 +334,11 @@ Needs the owner:
 - Causes reproduced: the client discarded daily-limit errors and reported its five-minute cap as idle; response codes and participant messages are now specific. Two of six Arabic outputs used formal wording; the Riyadh instruction now includes examples. These changes have not been tested live.
 - The deployed server scheduled a deadline but, after the browser had confirmed session closure, its alarm retried and retained the row; a separate closed-session attach returned an empty HTTP 503. Server-initiated closure, real-speaker echo, another language pair, physical phones and a live seventh-start refusal remain unverified; the other two production starts were preserved.
 - Final verification: build, lint and typecheck passed; 541 unit tests passed. The browser run excluding matrices had 270 passes, four skips and one failure in the existing held-turn view-switch test; that test passed on an isolated recheck, but the original failure remains unexplained. Deployment was withheld and the existing alo-next deployment remains unchanged.
+
+## 2026-11-17 — GPT-Live direct audio (reviewer)
+
+- Measured with real GPT-Live sessions on a local production build, fake microphone, mic and speaker output recorded on the audio clock. Unloaded page: old and new both about 1.6 s from end of speech to first audio, no gaps.
+- With the page main thread blocked 450 ms every 900 ms (a busy phone or a throttled tab): old 2.11-2.40 s with gaps up to 240 ms and clicks; new 0.99-1.39 s, no gaps or clicks. At 200 ms stalls: old 1.57-1.67 s, new 1.06-1.44 s. Arabic to English 1.40-1.51 s.
+- Cause: the reply was copied to the main thread in 20 ms pieces and rescheduled, and the microphone was copied through two worklets; any stall became a gap. Now the mic track goes to WebRTC and the reply plays from the remote stream into the shared output node. The mic gate also restarted its 250 ms tail on every quiet frame; it now drains once per reply.
+- Captions are attributed by the translation script when the two languages differ in script (still unattributed for en/fr, ar/ur pairs).
+- Not verified: the deployed link with a real conversation (needs the tester passcode), iPhone Safari playback of the remote stream, speaker echo, accent. Deployed version 0df18fae.
