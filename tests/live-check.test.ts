@@ -9,6 +9,7 @@ import { decodePcm16, encodePcm16 } from '../src/providers/pcm';
 import { parseArguments } from '../scripts/live-check.mjs';
 import { LIVE_TASK_LIMIT, type TaskLease } from '../scripts/live-budget';
 import type { Language, SocketTransport } from '../src/providers/types';
+import { geminiInstruction } from '../src/providers/gemini-instruction';
 
 const speech = (language: Language): Speech => ({ frame: { samples: new Float32Array(4800).fill(0.2), sampleRate: 24000 },
   sample: { requestedLanguage: language, spokenLanguage: language, fallback: false, file: `${language}.wav` } });
@@ -378,7 +379,7 @@ describe('credential-free live harness', () => {
       if (experiment === 'no-resumption') delete expected.sessionResumption;
       if (experiment === 'target-control') {
         expected.generationConfig.translationConfig.targetLanguageCode = 'es';
-        delete expected.systemInstruction;
+        expected.systemInstruction = { parts: [{ text: geminiInstruction('es') }] };
       }
       if (experiment === 'guide-transcripts') {
         expected.generationConfig.inputAudioTranscription = {}; expected.generationConfig.outputAudioTranscription = {};
