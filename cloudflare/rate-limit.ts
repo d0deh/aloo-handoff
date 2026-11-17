@@ -7,17 +7,25 @@ export class AloRateLimiter extends DurableObject<{ OPENAI_API_KEY?: string }> {
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS buckets (key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires INTEGER NOT NULL)');
     ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS buckets_expiry ON buckets (expires)');
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS live_deadlines (id TEXT PRIMARY KEY, deadline INTEGER NOT NULL)');
+    // When to stop retrying. Rows from before this column get one more window.
+    if (!ctx.storage.sql.exec<{ name: string }>("SELECT name FROM pragma_table_info('live_deadlines') WHERE name = 'giveup'").toArray().length)
+      ctx.storage.sql.exec('ALTER TABLE live_deadlines ADD COLUMN giveup INTEGER');
   }
 
-  async scheduleLiveClose(id: string, deadline: number) {
-    if (!/^live_[A-Za-z0-9_-]{1,128}$/.test(id) || !Number.isSafeInteger(deadline) || deadline < Date.now() - 60000 || deadline > Date.now() + 600000) throw new Error('invalid_session');
-    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO live_deadlines (id, deadline) VALUES (?, ?)', id, deadline);
+  /**
+   * Attaching to a session that already ended has no documented response (one
+   * returned an empty 503), so retries stop `retryForMs` after the deadline.
+   */
+  async scheduleLiveClose(id: string, deadline: number, retryForMs = 900000) {
+    if (!/^live_[A-Za-z0-9_-]{1,128}$/.test(id) || !Number.isSafeInteger(deadline) || deadline < Date.now() - 60000 || deadline > Date.now() + 600000 ||
+      !Number.isSafeInteger(retryForMs) || retryForMs < 0 || retryForMs > 3600000) throw new Error('invalid_session');
+    this.ctx.storage.sql.exec('INSERT OR REPLACE INTO live_deadlines (id, deadline, giveup) VALUES (?, ?, ?)', id, deadline, deadline + retryForMs);
     const earliest = this.ctx.storage.sql.exec<{ deadline: number }>('SELECT MIN(deadline) AS deadline FROM live_deadlines').toArray()[0].deadline;
     await this.ctx.storage.setAlarm(earliest);
   }
 
   async alarm() {
-    const due = this.ctx.storage.sql.exec<{ id: string }>('SELECT id FROM live_deadlines WHERE deadline <= ?', Date.now()).toArray();
+    const due = this.ctx.storage.sql.exec<{ id: string; giveup: number }>('SELECT id, COALESCE(giveup, deadline + 900000) AS giveup FROM live_deadlines WHERE deadline <= ?', Date.now()).toArray();
     await Promise.all(due.map(async session => {
       try {
       if (!this.env.OPENAI_API_KEY) throw new Error('provider_not_configured');
@@ -42,12 +50,18 @@ export class AloRateLimiter extends DurableObject<{ OPENAI_API_KEY?: string }> {
       });
       this.ctx.storage.sql.exec('DELETE FROM live_deadlines WHERE id = ?', session.id);
       } catch {
-        // Retry independently so one unavailable session cannot block others.
-        this.ctx.storage.sql.exec('UPDATE live_deadlines SET deadline = ? WHERE id = ?', Date.now() + 60000, session.id);
+        // Retry independently so one unavailable session cannot block others,
+        // and stop once the retry window has passed.
+        if (Date.now() >= session.giveup) this.ctx.storage.sql.exec('DELETE FROM live_deadlines WHERE id = ?', session.id);
+        else this.ctx.storage.sql.exec('UPDATE live_deadlines SET deadline = ?, giveup = ? WHERE id = ?', Date.now() + 60000, session.giveup, session.id);
       }
     }));
     const next = this.ctx.storage.sql.exec<{ deadline: number | null }>('SELECT MIN(deadline) AS deadline FROM live_deadlines').toArray()[0].deadline;
     if (next !== null) await this.ctx.storage.setAlarm(Math.max(Date.now(), next));
+  }
+
+  pendingLiveCloses(): number {
+    return this.ctx.storage.sql.exec<{ count: number }>('SELECT COUNT(*) AS count FROM live_deadlines').toArray()[0].count;
   }
 
   take(key: string, limit: number, seconds: number, amount = 1): boolean {

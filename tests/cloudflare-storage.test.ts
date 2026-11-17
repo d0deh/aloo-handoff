@@ -17,6 +17,7 @@ const script = `${source}
 import {createHash, createHmac, timingSafeEqual, randomUUID} from 'node:crypto';
 import {isIP} from 'node:net';
 export default { async fetch(request, env) {
+  if(new URL(request.url).pathname==='/pending-closes')return Response.json(await env.ALO_LIMITS.getByName('alo-limits').pendingLiveCloses());
   if(new URL(request.url).pathname==='/close-count')return env.LIVE_FIXTURE.fetch('https://fixture/count');
   if (new URL(request.url).pathname === '/runtime') {
     const a=createHash('sha256').update('fixture').digest();
@@ -74,6 +75,18 @@ describe('SQLite Durable Object through RateLimitStore', () => {
     const response = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_fixture',Date.now()+250])});
     expect(response.ok).toBe(true);
     await vi.waitFor(async () => expect(await (await runtime.dispatchFetch('http://localhost/close-count')).json()).toEqual({closes:1}), { timeout: 5000 });
+  });
+  it('stops retrying a session that cannot be attached once its retry window ends', async () => {
+    const pending = async () => (await runtime.dispatchFetch('http://localhost/pending-closes')).json();
+    const kept = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_gone_later',Date.now()+100])});
+    expect(kept.ok).toBe(true);
+    const gone = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_gone',Date.now()+100,0])});
+    expect(gone.ok).toBe(true);
+    const before = await pending() as number;
+    // The fixture answers 503 for both. One stops at once; the other retries in a minute.
+    await vi.waitFor(async () => expect(await pending()).toBe(before - 1), { timeout: 5000 });
+    const bad = await runtime.dispatchFetch('http://localhost/schedule-live', {method:'POST',body:JSON.stringify(['alo-limits','live_bad',Date.now()+100,3600001])});
+    expect(bad.ok).toBe(false);
   });
   it('serializes concurrent clients at exactly sixty global attempts and thirty per-IP units', async () => {
     const a=store(), b=store();
