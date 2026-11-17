@@ -21,10 +21,15 @@ export function speechSentenceLength(text: string, complete: boolean): number {
 }
 
 /** Gemini often sends deltas. Also accept cumulative snapshots and corrections
- * with a shared multi-word prefix, without appending the whole sentence again. */
+ * with a shared multi-word prefix or the same last two words, without
+ * appending the whole sentence again. */
 export function updateSpeechText(previous: string, update: string): string {
   if (!previous || /^\s/u.test(update)) return previous+update;
   if (update.startsWith(previous)) return update;
   const prefix=previous.match(/^\S+\s+\S+\s+/u)?.[0];
-  return prefix&&update.startsWith(prefix) ? update : previous+update;
+  if (prefix&&update.startsWith(prefix)) return update;
+  const words=(text: string) => text.replace(/[.!?؟…,،]+["»”]?$/u,'').trim().split(/\s+/u);
+  const before=words(previous), after=words(update);
+  const sameEnd=before.length>=3 && Math.abs(after.length-before.length)<=1 && after.slice(-2).join(' ')===before.slice(-2).join(' ');
+  return sameEnd ? update : previous+update;
 }
