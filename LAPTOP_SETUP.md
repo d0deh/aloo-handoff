@@ -54,6 +54,8 @@ npm run test:e2e
 
 The browser suite uses fixture credentials and blocks external test traffic. `npm run live:check -- --fixture` is a separate credential-free protocol check. Real provider tests require explicit authorization under `AGENTS.md` and can cost money. Read `AGENTS.md`, `README.md` and the linked local skills before continuing development; the `.agents` instructions are included in the repository. The repository alone does not transfer this computer's Codex chats, account sessions, or globally installed tools and skills.
 
+On a fresh Windows clone, the build can change the generated cache version in `public/sw.js` because its asset hash depends on checked-out file bytes and line endings. The build and tests can still pass. Check `git status` and review `git diff` before committing; do not assume this generated change is part of your feature. The dependency installer may also report advisories: review `npm audit` before choosing updates, rather than running an automatic fix on the project lockfile.
+
 ## Continue work and return to the desktop
 
 On the laptop, start by checking `git status` and `git pull --ff-only origin redesign` when your worktree is clean. Make and test your changes, review `git status` and `git diff`, explicitly stage only intended files, then commit and push:
