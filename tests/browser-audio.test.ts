@@ -160,7 +160,11 @@ function microphoneFixture(audioSession?: {type:string}) {
   const requests=vi.fn(async()=>stream());
   vi.stubGlobal('navigator',{audioSession,mediaDevices:{getUserMedia:requests}});
   const worklets:Worklet[]=[];
-  class Worklet {port={onmessage:null as ((event:{data:Record<string,unknown>})=>void)|null,postMessage:vi.fn(),close:vi.fn()};connect=vi.fn();disconnect=vi.fn();constructor(){worklets.push(this);}}
+  class Worklet {
+    onprocessorerror: (()=>void) | null = null;
+    port={onmessage:null as ((event:{data:Record<string,unknown>})=>void)|null,postMessage:vi.fn(),close:vi.fn()};
+    connect=vi.fn();disconnect=vi.fn();constructor(){worklets.push(this);}
+  }
   vi.stubGlobal('AudioWorkletNode',Worklet);
   const audio=new BrowserAudio();const error=vi.fn(),interrupt=vi.fn(),frames=vi.fn();audio.onError(error);audio.onInterruption(interrupt);audio.onFrame(frames);
   return {audio,tracks,requests,stream,worklets,error,interrupt,frames};
@@ -240,6 +244,48 @@ it('stops a later permission grant after worklet loading fails',async()=>{
   (f.audio.context as unknown as Context).audioWorklet.addModule=()=>Promise.reject(new Error('module_failed'));
   await expect(f.audio.initialize()).rejects.toThrow('module_failed');grant(f.stream());await Promise.resolve();
   expect(f.tracks[0].stop).toHaveBeenCalledOnce();expect(f.worklets).toHaveLength(0);f.audio.close();
+});
+
+it('can reacquire the microphone after a transient capture module failure', async () => {
+  const f = microphoneFixture();
+  const load = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+  (f.audio.context as unknown as Context).audioWorklet.addModule = load;
+  await expect(f.audio.initialize()).rejects.toThrow();
+  expect(f.tracks[0].stop).toHaveBeenCalledOnce();
+  await f.audio.initialize();
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(f.audio.microphoneTrack()).toBe(f.tracks[1]);
+  f.audio.close();
+});
+
+it('reports capture processor failure only for the current microphone', async () => {
+  const f = microphoneFixture();
+  await f.audio.initialize();
+  const staleError = f.worklets[0].onprocessorerror!;
+  f.audio.releaseMicrophone();
+  await f.audio.initialize();
+  staleError();
+  expect(f.error).not.toHaveBeenCalled();
+  f.worklets[1].onprocessorerror!();
+  expect(f.error).toHaveBeenCalledWith('audio_processing_failed');
+  f.audio.close();
+});
+
+it('meters and gates a direct WebRTC microphone without starting a PCM capture processor', async () => {
+  const f = microphoneFixture();
+  const context = f.audio.context as unknown as Context;
+  const load = vi.spyOn(context.audioWorklet, 'addModule');
+  await f.audio.initialize('direct');
+  expect(load).not.toHaveBeenCalled();
+  expect(f.worklets).toHaveLength(0);
+  f.audio.setCapture(true);
+  context.analysers[1].value = .25;
+  expect(f.audio.readLevels().microphone).toBe(.25);
+  expect(f.tracks[0].enabled).toBe(true);
+  f.audio.setCapture(false);
+  expect(f.tracks[0].enabled).toBe(false);
+  f.audio.close();
+  expect(f.tracks[0].stop).toHaveBeenCalledOnce();
 });
 
 it('reads real microphone RMS only while capture is live, with an inaudible analyser and reused buffers',async()=>{

@@ -40,6 +40,12 @@ describe('session boundary',()=>{
     await expect(mintCredentials('openai',['en'],'server-secret',f)).rejects.toThrow('provider_access_denied');
   });
 
+  it.each(['gemini','openai'] as const)('rejects redirects during %s credential issuance', async provider => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(null, {status:307, headers:{Location:'/moved'}}));
+    await expect(mintCredentials(provider, ['en'], 'fixture', fetcher)).rejects.toThrow('provider_unavailable');
+    expect(fetcher.mock.calls[0][1].redirect).toBe('manual');
+  });
+
   it('sends a fresh nonpersonal hashed safety identifier for each OpenAI mint invocation',async()=>{
     const expiresAt=Math.floor(Date.now()/1000)+60;
     const fetcher=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({value:'ek_fixture',expires_at:expiresAt})));

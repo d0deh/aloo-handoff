@@ -50,14 +50,23 @@ export default function SettingsPage(){
   },[]);
   // Each choice is written alone, re-reading the stored value first so another
   // tab's or page's change to a different choice is never overwritten.
-  function save(key:string,value:string,apply:()=>void){try{localStorage.setItem(key,value);apply();setStorageError(false);}catch{setStorageError(true);}}
+  function save<T extends Settings | Tuning | ArabicVoice>(key:string, nextValue:()=>T, apply:(value:T)=>void) {
+    try {
+      const value = nextValue();
+      localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+      apply(value);
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
   function saveSettings(change:Partial<Settings>){
-    const next={...readSettings(readStoredValue(SETTINGS_STORAGE_KEY),readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)),...change};
-    save(SETTINGS_STORAGE_KEY,JSON.stringify(next),()=>setSettings(next));
+    save(SETTINGS_STORAGE_KEY, () => ({
+      ...readSettings(readStoredValue(SETTINGS_STORAGE_KEY), readStoredValue(LEGACY_SETTINGS_STORAGE_KEY)), ...change
+    }), setSettings);
   }
   function saveTuning<K extends keyof Tuning>(key:K,value:Tuning[K]){
-    const next=changeTuning(readTuning(readStoredValue(TUNING_STORAGE_KEY)),key,value);
-    save(TUNING_STORAGE_KEY,JSON.stringify(next),()=>setTuning(next));
+    save(TUNING_STORAGE_KEY, () => changeTuning(readTuning(readStoredValue(TUNING_STORAGE_KEY)), key, value), setTuning);
   }
   const pairOk=(provider:ProviderId)=>supportsPair(provider,settings.a,settings.b);
   const seconds=(ms:number)=>`${ms/1000} ${t.seconds}`;
@@ -70,8 +79,10 @@ export default function SettingsPage(){
     <div className="segmented">{tuningOptions[key].map(value=><button key={value} disabled={loading} aria-pressed={tuning[key]===value} onClick={()=>saveTuning(key,value as never)}>{label(value)}</button>)}</div>
   </fieldset>;
   function resetTiming(){
-    const next={...readTuning(readStoredValue(TUNING_STORAGE_KEY)),...Object.fromEntries(TIMING_KEYS.map(key=>[key,DEFAULT_TUNING[key]]))} as Tuning;
-    save(TUNING_STORAGE_KEY,JSON.stringify(next),()=>setTuning(next));
+    save(TUNING_STORAGE_KEY, () => ({
+      ...readTuning(readStoredValue(TUNING_STORAGE_KEY)),
+      ...Object.fromEntries(TIMING_KEYS.map(key=>[key,DEFAULT_TUNING[key]]))
+    }), setTuning);
   }
   return <main className="settings" lang={locale} dir={ar?'rtl':'ltr'}>
     <header className="page-header"><h1>{t.title}</h1><nav>
@@ -88,7 +99,7 @@ export default function SettingsPage(){
       {(['hold','auto'] as const).map(mode=><button key={mode} disabled={loading} aria-pressed={settings.mode===mode} onClick={()=>saveSettings({mode})}>{mode==='hold'?t.tap:t.auto}</button>)}
     </div></fieldset>
     <fieldset className="setting"><legend>{t.voice}</legend><div className="segmented">
-      {(['live','saudi'] as const).map(value=><button key={value} disabled={loading} aria-pressed={voice===value} onClick={()=>save(ARABIC_VOICE_STORAGE_KEY,value,()=>setVoice(value))}>{t[value]}</button>)}
+      {(['live','saudi'] as const).map(value=><button key={value} disabled={loading} aria-pressed={voice===value} onClick={()=>save(ARABIC_VOICE_STORAGE_KEY,()=>value,setVoice)}>{t[value]}</button>)}
     </div></fieldset>
     <h2>{t.sound}</h2>
     {SOUND_KEYS.map(row)}

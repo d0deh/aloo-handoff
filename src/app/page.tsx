@@ -68,7 +68,6 @@ export default function Home(){
   const tapRelease=useCallback<ConversationController['tapRelease']>((side,turnId)=>controller.current?.tapRelease(side,turnId)??null,[]);
   const starting=useRef(false);
   const sessionId=useRef(0);
-  const wake=useRef<WakeLockSentinel|null>(null);
   const t=copy[locale];
   const providerAvailable=providers?.[settings.provider]===true;
   const providerUnavailable=providers!==null&&!providers[settings.provider];
@@ -164,7 +163,21 @@ export default function Home(){
     window.addEventListener('online',load);if(navigator.onLine)load();
     return()=>{mounted=false;window.removeEventListener('online',load);window.removeEventListener('offline',cancel);cancel();};
   },[]);
-  useEffect(()=>{if(snapshot?.phase==='paused'||snapshot?.phase==='error'){void wake.current?.release();wake.current=null;}},[snapshot?.phase]);
+  const keepScreenOn = snapshot?.phase === 'ready' || snapshot?.phase === 'listening' ||
+    snapshot?.phase === 'translating' || snapshot?.phase === 'speaking';
+  useEffect(() => {
+    if (!keepScreenOn || !('wakeLock' in navigator)) return;
+    let finished = false;
+    let lock: WakeLockSentinel | undefined;
+    void navigator.wakeLock.request('screen').then(granted => {
+      if (finished) return granted.release();
+      lock = granted;
+    }).catch(() => { /* Continuing without a screen lock is supported. */ });
+    return () => {
+      finished = true;
+      void lock?.release().catch(() => {});
+    };
+  }, [keepScreenOn]);
   useEffect(()=>{
     try{
       // A view preference never changes the provider, languages or audio session.
@@ -185,10 +198,9 @@ export default function Home(){
     };
     const pagehide=()=>controller.current?.end();
     document.addEventListener('visibilitychange',hidden);window.addEventListener('offline',offline);window.addEventListener('pagehide',pagehide);
-    return()=>{controller.current?.end();void wake.current?.release();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pagehide);};
+    return()=>{controller.current?.end();document.removeEventListener('visibilitychange',hidden);window.removeEventListener('offline',offline);window.removeEventListener('pagehide',pagehide);};
   },[]);
   useEffect(()=>{if(settingsLoaded)safeWrite(SETTINGS_STORAGE_KEY,JSON.stringify(settings));},[settings,settingsLoaded]);
-  async function lockScreen(){try{if('wakeLock'in navigator)wake.current=await navigator.wakeLock.request('screen');}catch{/* Optional API: denied/unsupported is not a session failure. */}}
   async function begin(continuing=false){
     if(starting.current||!providerAvailable)return;
     starting.current=true;
@@ -232,7 +244,6 @@ export default function Home(){
         setConsent(false);setOpeningScreen(false);setSnapshot({...current.getSnapshot()});
       },'forward');
       await started;
-      if(sessionId.current===id&&['ready','listening'].includes(current.getSnapshot().phase))await lockScreen();
     }catch(error){
       if(sessionId.current===id){controller.current?.end();controller.current=null;audioRef.current=null;finishViewTransition();setConsent(false);setOpeningScreen(false);setSnapshot(null);setHomeError(error instanceof Error?error.message:'connection_failed');}
     }finally{if(sessionId.current===id)starting.current=false;}
@@ -248,8 +259,11 @@ export default function Home(){
     if(openingScreen)return;
     gate.current?.close();setAccessForm(false);setConsent(false);
   }
-  function end(){focusAfterEnd.current=true;++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;void wake.current?.release();wake.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');}
-  function resume(){void controller.current?.resume().then(()=>{if(['ready','listening'].includes(controller.current?.getSnapshot().phase??''))void lockScreen();});}
+  function end(){
+    if (controller.current?.getSnapshot().error === 'tester_access_required') setAccess('required');
+    focusAfterEnd.current=true;++sessionId.current;controller.current?.end();controller.current=null;audioRef.current=null;starting.current=false;setOpeningScreen(false);transitionView(()=>setSnapshot(null),'back');
+  }
+  function resume(){void controller.current?.resume();}
   function selectLanguage(value:Language){
     if(!picker)return;
     const other=picker==='a'?'b':'a';

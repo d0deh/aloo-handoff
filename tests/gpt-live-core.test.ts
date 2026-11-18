@@ -3,6 +3,16 @@ import { LiveFragments, LiveGate } from '../src/core/gpt-live';
 
 afterEach(() => vi.useRealTimers());
 describe('GPT-Live fragments', () => {
+  it('keeps an explicit language for later fragments until a new turn starts', () => {
+    const turns = new LiveFragments('en', 'ar', vi.fn());
+    const output = {type:'session.output_transcript.delta', start_ms:1, end_ms:20};
+    turns.append({...output, delta:'في ', language:'ar-SA'});
+    turns.append({...output, start_ms:20, end_ms:100, delta:'Heathrow Terminal Five'});
+    expect(turns.current().side).toBe('a');
+    turns.finish();
+    turns.append({...output, start_ms:110, end_ms:140, delta:'Yes'});
+    expect(turns.current().side).toBe('b');
+  });
   it('groups fragments, attributes by language code or script, and rejects late fragments', () => {
     const complete = vi.fn(); const turns = new LiveFragments('en', 'ar', complete);
     turns.append({ type: 'session.input_transcript.delta', delta: 'Hello', start_ms: 10, end_ms: 100 });

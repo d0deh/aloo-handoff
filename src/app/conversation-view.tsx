@@ -381,7 +381,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
   const action=needsHome?onEnd:snapshot.phase==='paused'?onResume:snapshot.phase==='error'?onReconnect:onManual;
   const actionLabel=needsHome?labels.home:snapshot.phase==='paused'?labels.resume:snapshot.phase==='error'?labels.reconnect:labels.manual;
   const actionKey:RecoveryAction=needsHome?'home':phase==='paused'?'resume':phase==='error'?'reconnect':'manual';
-  const namedAction=recovery&&phase!=='paused';
+  const namedAction=recovery&&(phase!=='paused'||needsHome);
   const primaryAction=phase==='paused'?onResume:()=>controller.pause();
   const primaryLabel=phase==='paused'?labels.resume:labels.pause;
   return <main ref={surface} className="conversation" data-provider={settings.provider} data-layout={layout} data-active-side={activeSide??''} data-recovery={namedAction} data-inline-notice={!!messageCode&&!namedAction} data-mode={snapshot.mode} data-screen="conversation" data-phase={snapshot.phase} data-fields-off={stopped} data-waiting={waiting} onPointerDownCapture={()=>controller.recordInteraction()} onPointerUpCapture={()=>controller.recordInteraction()} onKeyDownCapture={()=>controller.recordInteraction()} onClickCapture={()=>controller.recordInteraction()} dir={ar?'rtl':'ltr'}>
@@ -400,7 +400,7 @@ export function ConversationView({snapshot,settings,locale,layout,onLayoutChange
     <div className="conversation-center">
       <div className="session-controls" role="toolbar" aria-label={ar?'أدوات المحادثة':'Conversation controls'}>
         <button className="end-button" aria-label={labels.end} onClick={onEnd}><Icon name="close"/></button>
-        <button className="session-primary" disabled={phase==='connecting'||phase==='error'} aria-label={primaryLabel} onClick={primaryAction}><Icon name={phase==='paused'?'play':'pause'}/></button>
+        <button className="session-primary" disabled={phase==='connecting'||phase==='error'||needsHome} aria-label={primaryLabel} onClick={primaryAction}><Icon name={phase==='paused'?'play':'pause'}/></button>
         {settings.provider!=='gpt-live'&&<button className="session-replay" aria-label={labels.replay} disabled={!snapshot.canReplay||snapshot.phase!=='ready'} onClick={()=>controller.replay()}><Icon name="replay"/></button>}
         <button aria-label={snapshot.muted?labels.unmute:labels.mute} aria-pressed={snapshot.muted} onClick={()=>controller.setMuted(!snapshot.muted)}><Icon name={snapshot.muted?'speaker-off':'speaker'}/></button>
         <button className="layout-switch" aria-label={layout==='upright'?(ar?'وجهاً لوجه':'Face to face'):(ar?'عرض مستقيم':'Upright view')} aria-pressed={layout==='face-to-face'} onClick={switchLayout}><Icon name={layout==='upright'?'facing':'upright'}/></button>

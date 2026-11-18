@@ -6,6 +6,33 @@ const stored = (page: import('@playwright/test').Page) => page.evaluate(() => ({
   voice: localStorage.getItem('alo.arabic-voice'),
 }));
 
+test('a failed preference read leaves the saved choice intact and lets the user retry', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('alo.locale', 'en'));
+  await page.goto('/settings');
+  const auto = page.getByRole('button', {name:'Auto', exact:true});
+  await expect(auto).toBeEnabled();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.evaluate(() => {
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === 'alo.settings.v2') {
+        Storage.prototype.getItem = original;
+        throw new DOMException('Storage unavailable', 'SecurityError');
+      }
+      return original.call(this, key);
+    };
+  });
+  await auto.click();
+  const error = page.getByRole('main').getByRole('alert');
+  await expect(error).toContainText('Settings could not be saved');
+  await expect(auto).toHaveAttribute('aria-pressed', 'false');
+  await auto.click();
+  await expect(auto).toHaveAttribute('aria-pressed', 'true');
+  await expect(error).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('each Settings choice changes only itself and survives a reload', async ({ page, blockedNetwork }) => {
   await page.addInitScript(() => localStorage.setItem('alo.locale', 'en'));
   await page.route('**/api/access', route => route.fulfill({ json: { access: true, providers: { openai: true, gemini: true, 'gpt-live': true } } }));

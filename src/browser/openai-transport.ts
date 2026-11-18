@@ -139,7 +139,13 @@ export class OpenAIWebRTCTransport implements RealtimeTransport {
         if (!current() || typeof data !== 'string') return;
         try {
           const event: unknown = JSON.parse(data);
-          if (this.livePair && event && typeof event === 'object' && (event as {type?:unknown}).type === 'session.started') resolveReady();
+          if (this.livePair && event && typeof event === 'object' && 'type' in event) {
+            if (event.type === 'session.started') resolveReady();
+            // A provider-initiated close is already confirmed. Close the data
+            // channel before notifying the controller so cleanup won't send a
+            // second close request and wait for another acknowledgement.
+            if (event.type === 'session.closed') channel.close();
+          }
           handlers.message(event);
         } catch { fail('invalid_provider_event'); }
       };

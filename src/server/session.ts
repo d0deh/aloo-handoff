@@ -38,7 +38,7 @@ export async function mintCredentials(provider: ProviderId, targets: Language[],
     const response = await fetcher(openai
       ? 'https://api.openai.com/v1/realtime/translations/client_secrets'
       : 'https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
-      method:'POST', cache:'no-store', signal:AbortSignal.timeout(15_000),
+      method:'POST', cache:'no-store', redirect:'manual', signal:AbortSignal.timeout(15_000),
       headers:openai ? {'Content-Type':'application/json',Authorization:`Bearer ${key}`,'OpenAI-Safety-Identifier':safetyIdentifier} : {'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify(request),
     });

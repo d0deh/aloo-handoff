@@ -21,7 +21,6 @@ export class GptLiveController {
   private delegationCount = 0;
   constructor(private readonly settings: Settings, private readonly audio: BrowserAudio, initialHistory: Exchange[] = [], private readonly voice: 'gleam' | 'marin' = 'gleam') {
     this.state = { turnId: 1, history: initialHistory, liveHistory: [], phase: 'connecting', mode: 'auto', micLive: false, muted: false, activeSide: null, speakingSide: null, canReplay: false, fallback: null, error: null, captions: { a: {source:'',translation:''}, b: {source:'',translation:''} } };
-    audio.onFrame(frame => this.transport?.sendAudio(frame));
     audio.onDrain(() => this.gate?.drained());
     audio.onError(code => this.pause(code));
     audio.onInterruption(code => this.pause(code));
@@ -44,6 +43,10 @@ export class GptLiveController {
   private event(value: unknown) {
     if (!value || typeof value !== 'object') return;
     const event = value as {type?:unknown;delta?:unknown;start_ms?:unknown;end_ms?:unknown;language?:unknown};
+    if (event.type === 'session.closed') {
+      this.pause('connection_lost');
+      return;
+    }
     if (event.type === 'session.input_transcript.delta') this.gate?.speech();
     if (event.type === 'session.input_transcript.delta' || event.type === 'session.output_transcript.delta') {
       this.fragments?.append(event);
@@ -71,7 +74,7 @@ export class GptLiveController {
     const epoch = ++this.epoch;
     this.update({ phase: 'connecting', error: null });
     const unlocked = this.audio.unlock();
-    const initialized = this.audio.initialize();
+    const initialized = this.audio.initialize('direct');
     try {
       await Promise.all([unlocked, initialized]);
       if (epoch !== this.epoch) return;

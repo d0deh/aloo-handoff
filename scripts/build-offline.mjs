@@ -52,7 +52,12 @@ await copyFile(join(root,'src/app/fonts/IBMPlexSans-400.woff2'),join(root,'publi
 await copyFile(join(root,'src/app/fonts/IBMPlexSansArabic-500.woff2'),join(root,'public/offline-fonts/arabic.woff2'));
 const files=['offline.html','offline.css','offline.js','icon.svg','offline-fonts/latin.woff2','offline-fonts/arabic.woff2'];
 const hash=createHash('sha256');
-for (const file of files) hash.update(await readFile(join(root,'public',file)));
+for (const file of files) {
+  const bytes = await readFile(join(root, 'public', file));
+  // Git for Windows may check out text assets with CRLF. The offline shell
+  // should get a new version only when its content changes.
+  hash.update(file.endsWith('.woff2') ? bytes : bytes.toString('utf8').replaceAll('\r\n', '\n'));
+}
 const template=await readFile(join(root,'scripts/service-worker.template.js'),'utf8');
 await writeFile(join(root,'public/sw.js'),template.replace('__OFFLINE_VERSION__',hash.digest('hex').slice(0,16)));
 await writeFile(join(root,'public/_headers'),staticAssetHeaders());

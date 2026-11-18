@@ -29,7 +29,7 @@ export class AloRateLimiter extends DurableObject<{ OPENAI_API_KEY?: string }> {
     await Promise.all(due.map(async session => {
       try {
       if (!this.env.OPENAI_API_KEY) throw new Error('provider_not_configured');
-      const response = await fetch(`https://api.openai.com/v1/live/sessions/${encodeURIComponent(session.id)}/attach`, { headers: { Upgrade: 'websocket', Authorization: `Bearer ${this.env.OPENAI_API_KEY}` }, signal: AbortSignal.timeout(10000) });
+      const response = await fetch(`https://api.openai.com/v1/live/sessions/${encodeURIComponent(session.id)}/attach`, { headers: { Upgrade: 'websocket', Authorization: `Bearer ${this.env.OPENAI_API_KEY}` }, redirect: 'manual', signal: AbortSignal.timeout(10000) });
       // The session may already have ended. A 404 is not confirmation of its
       // final usage, but retaining it would retry a nonexistent session forever.
       if (response.status === 404) { this.ctx.storage.sql.exec('DELETE FROM live_deadlines WHERE id = ?', session.id); return; }

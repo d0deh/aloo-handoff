@@ -71,7 +71,7 @@ export class BrowserAudio implements ConversationAudio {
     await resumed;
   }
 
-  async initialize() {
+  async initialize(input: 'pcm' | 'direct' = 'pcm') {
     if (this.closed) throw new Error('audio_closed');
     if (this.stream) return;
     if (!navigator.mediaDevices?.getUserMedia || !this.context.audioWorklet) throw new Error('audio_unsupported');
@@ -91,8 +91,13 @@ export class BrowserAudio implements ConversationAudio {
         }, error => {
           throw new Error(error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError') ? 'mic_denied' : 'mic_unavailable');
         });
-      this.workletModule ??= this.context.audioWorklet.addModule('/capture-worklet.js');
-      const [stream] = await Promise.all([permission, this.workletModule]);
+      if (input === 'pcm') {
+        this.workletModule ??= this.context.audioWorklet.addModule('/capture-worklet.js').catch(error => {
+          this.workletModule = undefined;
+          throw error;
+        });
+      }
+      const [stream] = await Promise.all([permission, input === 'pcm' ? this.workletModule : undefined]);
       if (this.closed || epoch !== this.microphoneEpoch) return;
       this.stream = stream;
       this.pendingStream = undefined;
@@ -106,8 +111,12 @@ export class BrowserAudio implements ConversationAudio {
       this.microphoneMeter.fftSize = 256;
       // AnalyserNode works with an unconnected output: never route the mic to speakers.
       this.source.connect(this.microphoneMeter);
+      if (input === 'direct') return; // WebRTC sends the track itself.
       const node = new AudioWorkletNode(this.context, 'alo-capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       this.captureNode = node;
+      node.onprocessorerror = () => {
+        if (this.captureNode === node) this.errorHandler('audio_processing_failed');
+      };
       node.port.onmessage = event => {
         if (this.closed || epoch !== this.microphoneEpoch || this.captureNode !== node) return;
         if (event.data.flushed && event.data.generation === this.generation) {
@@ -134,6 +143,7 @@ export class BrowserAudio implements ConversationAudio {
     this.stream = undefined;
     this.pendingStream = undefined;
     if (this.captureNode) {
+      this.captureNode.onprocessorerror = null;
       this.captureNode.port.onmessage = null;
       this.captureNode.port.close();
       this.captureNode.disconnect();

@@ -22,7 +22,7 @@ export function languageByScript(text: string, a: Language, b: Language): Langua
 export class LiveFragments {
   private source = '';
   private translation = '';
-  private outputLanguage?: Language;
+  private reportedLanguage?: Language;
   private lastOutputEnd = -1;
   private lastEnd = -1;
   private watermark = -1;
@@ -39,8 +39,7 @@ export class LiveFragments {
       this.translation = (this.translation + event.delta).slice(0, 4000);
       this.lastOutputEnd = Math.max(this.lastOutputEnd, event.end_ms);
       const detected = typeof event.language === 'string' ? normalizeLanguage(event.language) : undefined;
-      if (detected === this.a || detected === this.b) this.outputLanguage = detected;
-      else this.outputLanguage = languageByScript(this.translation, this.a, this.b) ?? this.outputLanguage;
+      if (detected === this.a || detected === this.b) this.reportedLanguage = detected;
     }
   }
   finish() {
@@ -48,11 +47,12 @@ export class LiveFragments {
       this.complete(this.current());
     }
     this.watermark = Math.max(this.watermark, this.lastEnd);
-    this.source = ''; this.translation = ''; this.outputLanguage = undefined; this.lastOutputEnd = -1; this.lastEnd = -1;
+    this.source = ''; this.translation = ''; this.reportedLanguage = undefined; this.lastOutputEnd = -1; this.lastEnd = -1;
   }
   current(): LiveExchange {
-    const side = this.outputLanguage === this.a ? 'b' : this.outputLanguage === this.b ? 'a' : null;
-    return { source: this.source, translation: this.translation, side, ...(this.outputLanguage ? { outputLanguage: this.outputLanguage } : {}) };
+    const outputLanguage = this.reportedLanguage ?? languageByScript(this.translation, this.a, this.b);
+    const side = outputLanguage === this.a ? 'b' : outputLanguage === this.b ? 'a' : null;
+    return { source: this.source, translation: this.translation, side, ...(outputLanguage ? { outputLanguage } : {}) };
   }
   close() { this.closed = true; this.source = ''; this.translation = ''; }
 }

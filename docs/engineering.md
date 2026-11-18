@@ -18,7 +18,7 @@ Keep the six-asset offline allowlist. Never cache API, audio, transcripts or liv
 
 APP_NAME_AR and APP_NAME_EN in src/core/settings.ts are the runtime name constants. Keep one-time migration and completion markers so clearing data never resurrects old records. The cookie rename requires one sign-in. Preserve existing folder, Git and hosting names and historical QA exceptions in [rename notes](rename-notes.md).
 
-Fresh users default to Gemini, Arabic/English and Hold. Honor saved explicit provider choices. The switch lives only on /debug. Home reads server availability booleans and blocks Start for an unconfigured selection. Use the exact models gpt-realtime-translate and gemini-3.5-live-translate-preview. OpenAI cannot output Arabic, Urdu, Turkish or Bengali. Read both provider research files and current official docs before protocol changes. Every panel uses that participant's language through src/core/panel-copy.ts.
+Fresh users default to Gemini, Arabic/English and Hold. Honor saved explicit provider choices. Provider and speaking mode are selected on `/settings`. The `/debug` page shows measurements. Home reads server availability booleans and blocks Start for an unconfigured selection. Use the exact models gpt-realtime-translate and gemini-3.5-live-translate-preview. OpenAI cannot output Arabic, Urdu, Turkish or Bengali. Read both provider research files and current official docs before protocol changes. Every panel uses that participant's language through src/core/panel-copy.ts.
 
 ## Audio and interaction
 

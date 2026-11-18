@@ -36,7 +36,7 @@ export async function limitLiveStart(request: NextRequest, store: RateLimitStore
 export async function createLiveSession(offer: ReturnType<typeof liveOffer>, key: string, fetcher: typeof fetch = fetch) {
   const started = Date.now();
   const response = await fetcher('https://api.openai.com/v1/live/sessions', {
-    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(20000),
+    method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(20000),
     body: JSON.stringify({ session: { model: 'gpt-live-1', instructions: liveInstructions(offer.a, offer.b, offer.voice), audio: { output: { voice: offer.voice } }, store: false }, transport: { type: 'webrtc', sdp: offer.sdp } }),
   });
   if (!response.ok) throw new SessionError(response.status === 401 || response.status === 403 ? 'provider_access_denied' : 'provider_unavailable', 502);

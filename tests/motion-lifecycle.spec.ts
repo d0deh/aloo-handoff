@@ -23,6 +23,26 @@ async function prepare(page:Page) {
   return fixture;
 }
 
+test('releases a screen wake lock granted after the user ends the conversation', async ({page}) => {
+  await prepare(page);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'wakeLock', {configurable:true, value:{
+      request: () => new Promise(resolve => {
+        document.body.dataset.wake = 'requested';
+        window.addEventListener('grant-test-lock', () => resolve({
+          release: async () => { document.body.dataset.wake = 'released'; }
+        }), {once:true});
+      })
+    }});
+  });
+  await page.getByRole('button', {name:'Start conversation', exact:true}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-wake', 'requested');
+  await page.getByRole('button', {name:'End', exact:true}).click();
+  await expect(page.getByRole('button', {name:'Start conversation', exact:true})).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('grant-test-lock')));
+  await expect(page.locator('body')).toHaveAttribute('data-wake', 'released');
+});
+
 async function holdVisualUpdate(page:Page) {
   await page.evaluate(()=>{
     Object.defineProperty(document,'startViewTransition',{configurable:true,value:(update:()=>void)=>{

@@ -67,6 +67,16 @@ describe('GPT-Live conversation lifecycle', () => {
     expect(controller.getSnapshot()).toMatchObject({phase:'paused',error:'gpt_live_connection_lost'});
     controller.end();
   });
+  it('releases the mic when the provider closes a session before the data channel closes', async () => {
+    const f = audioFixture();
+    const controller = new GptLiveController(DEFAULT_SETTINGS, f.audio as unknown as BrowserAudio);
+    await controller.start();
+    expect(f.audio.initialize).toHaveBeenCalledWith('direct');
+    fixture.current!.handlers!.message({type:'session.closed'});
+    expect(controller.getSnapshot()).toMatchObject({phase:'paused', micLive:false});
+    expect(f.audio.releaseMicrophone).toHaveBeenCalledOnce();
+    controller.end();
+  });
   it('gives both participants actionable messages for the cap, refusal and drop', () => {
     expect(participantRecovery('en','session_limit')).toMatch(/five-minute.*Resume/);
     expect(participantRecovery('ar','session_limit')).toMatch(/خمس دقائق.*متابعة/);

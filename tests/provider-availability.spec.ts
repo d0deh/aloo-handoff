@@ -74,3 +74,26 @@ test('GPT-Live daily refusal tells both participants to try tomorrow',async({pag
  await expect(page.locator('[data-message-side="b"]')).toContainText('حاول غدًا');
  expect(blockedNetwork).toEqual([]);
 });
+
+for (const provider of ['gemini','gpt-live'] as const) {
+  test(`a tester whose access expires can sign back in from ${provider}`, async ({page}) => {
+    await page.addInitScript(provider => {
+      localStorage.setItem('alo.locale', 'en');
+      localStorage.setItem('alo.settings.v2', JSON.stringify({provider, a:'en', b:'ar', mode:'hold'}));
+      localStorage.setItem(provider === 'gemini' ? 'alo.consent.v1' : 'alo.gpt-live-consent.v1', 'yes');
+    }, provider);
+    await page.route('**/api/access', route => route.fulfill({json:{access:true, providers:{openai:true, gemini:true, 'gpt-live':true}}}));
+    let attempts = 0;
+    await page.route(provider === 'gemini' ? '**/api/session' : '**/api/gpt-live', route => {
+      attempts++;
+      return route.fulfill({status:401, json:{error:'tester_access_required'}});
+    });
+    await page.goto('/');
+    const start = page.getByRole('button', {name:'Start conversation', exact:true});
+    await start.click();
+    await page.getByRole('button', {name:'Home', exact:true}).click();
+    await start.click();
+    await expect(page.getByRole('heading', {name:'Tester access'})).toBeVisible();
+    expect(attempts).toBe(1);
+  });
+}
