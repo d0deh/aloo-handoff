@@ -3,12 +3,13 @@ import {closeSync,fsyncSync,lstatSync,openSync,readFileSync,renameSync,unlinkSyn
 import {resolve} from 'node:path';
 
 export const LIVE_TASK_SCOPE='gemini-live-fix-2026-11-12';
-// FIX_PROMPT adds twenty units to DESIGN's hundred; all 90 prior entries remain.
-export const LIVE_TASK_LIMIT=120 as const;
+// LAYOUT authorizes 30 two-credential conversations: 60 new units after 110 used.
+// Every replacement credential consumes another unit; all prior entries remain.
+export const LIVE_TASK_LIMIT=170 as const;
 // CLI commands run from the repository root. A wrong cwd fails closed with
 // budget_missing; no command initializes or substitutes another ledger.
 const DEFAULT_LEDGER=resolve('docs/live-fix-budget.json');
-const MAX_LEDGER_BYTES=32768;
+const MAX_LEDGER_BYTES=65536;
 type Outcome='finished'|'failed'|'abandoned';
 type Entry={id:number;labelHash:string;reservedAt:string;outcome:'reserved'|Outcome;finishedAt?:string};
 type Ledger={version:1;scope:typeof LIVE_TASK_SCOPE;limit:typeof LIVE_TASK_LIMIT;used:number;entries:Entry[]};
@@ -17,6 +18,8 @@ export type BudgetStatus={scope:typeof LIVE_TASK_SCOPE;used:number;limit:typeof 
 export interface TaskLease {
  /** Atomically consume slots before any request; browser conversations need two. Returns the first ID. */
  reserve(label:string,amount?:number):number;
+ /** One fresh direction inside the same exclusive browser conversation lease. */
+ reserveReplacement(label:string):number;
  /** Finish the entire batch by its first ID, after all transport/session resources are closed. */
  finish(id:number,outcome?:Outcome):void;
  status():BudgetStatus;
@@ -100,34 +103,35 @@ export function acquireTaskLease(path=DEFAULT_LEDGER):TaskLease {
  let ledger:Ledger;
  try{ledger=readLedger(ledgerPath);if(ledger.entries.some(entry=>entry.outcome==='reserved'))fail('budget_incomplete');}
  catch(error){removeLock(lockPath,lock);throw error;}
- let released=false,pending:{first:number;last:number}|undefined;
+ let released=false;const pending=new Map<number,{first:number;last:number}>();
  const check=()=>{
   if(released)fail('budget_lease_closed');assertOwner(lockPath,lock);
   const disk=readLedger(ledgerPath);if(fingerprint(disk)!==fingerprint(ledger))fail('budget_changed');
  };
  const persist=(next:Ledger)=>{writeAtomic(ledgerPath,next,check);ledger=next;};
  const finish=(id:number,outcome:Outcome='finished')=>{
-  check();const batch=pending;if(!batch||batch.first!==id||!['finished','failed','abandoned'].includes(outcome))fail('budget_invalid_finish');
+  check();const batch=pending.get(id);if(!batch||!['finished','failed','abandoned'].includes(outcome))fail('budget_invalid_finish');
   const entries=ledger.entries.map(entry=>entry.id>=batch!.first&&entry.id<=batch!.last?{...entry,outcome,finishedAt:new Date(Math.max(Date.now(),Date.parse(entry.reservedAt))).toISOString()}:entry);
-  persist({...ledger,entries});pending=undefined;
+  persist({...ledger,entries});pending.delete(id);
  };
- return {
-  reserve(label,amount=1){
-   check();if(pending!==undefined)fail('budget_session_active');
+ const reserve=(label:string,amount:number,replacement=false)=>{
+   check();if(replacement?!pending.size:pending.size>0)fail(replacement?'budget_no_active_session':'budget_session_active');
    if(!Number.isSafeInteger(amount)||amount<1)fail('budget_invalid_amount');
    if(amount>LIVE_TASK_LIMIT-ledger.used)fail('budget_exhausted');
    if(typeof label!=='string'||!label.trim()||label.length>200)fail('budget_invalid_label');
    const first=ledger.used+1,last=ledger.used+amount;
-   // Never persist free text: labels may accidentally contain keys or transcripts.
    const labelHash=createHash('sha256').update(label).digest('hex'),reservedAt=new Date().toISOString();
    const entries:Entry[]=Array.from({length:amount},(_,index)=>({id:first+index,labelHash,reservedAt,outcome:'reserved'}));
-   persist({...ledger,used:last,entries:[...ledger.entries,...entries]});pending={first,last};return first;
-  },
+   persist({...ledger,used:last,entries:[...ledger.entries,...entries]});pending.set(first,{first,last});return first;
+ };
+ return {
+  reserve:(label,amount=1)=>reserve(label,amount),
+  reserveReplacement:label=>reserve(label,1,true),
   finish,
   status(){check();return summary(ledger);},
   release(){
    if(released)return;
-   check();if(pending!==undefined)finish(pending.first,'abandoned');
+   check();for(const id of [...pending.keys()])finish(id,'abandoned');
    removeLock(lockPath,lock);released=true;
   },
  };

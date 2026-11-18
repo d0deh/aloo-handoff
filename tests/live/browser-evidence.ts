@@ -68,6 +68,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   if(typeof AudioBufferSourceNode!=='undefined'){
     const start=AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start=function(...args:Parameters<AudioBufferSourceNode['start']>){
+      if(window.__aloEvidenceInputNodes?.has(this))return start.apply(this,args);
       const data=this.buffer?.getChannelData(0);
       if(probe.firstInput&&this.buffer){
         probe.playbackNodesStarted=(probe.playbackNodesStarted??0)+1;
@@ -86,7 +87,7 @@ export function installLiveProbe({manualInstall=false,firstLanguage='en'}={}){
   const NativeWorklet=window.AudioWorkletNode;
   window.AudioWorkletNode=class extends NativeWorklet {
     constructor(context:BaseAudioContext,name:string,options?:AudioWorkletNodeOptions){
-      super(context,name,options);if(name!=='alo-capture')return;
+      super(context,name,options);if(name!=='alo-capture'||options?.processorOptions?.evidenceReference)return;
       this.port.addEventListener('message',event=>{
         const samples=event.data.samples as Float32Array|undefined;if(!samples)return;
         let squares=0;for(const sample of samples)squares+=sample*sample;

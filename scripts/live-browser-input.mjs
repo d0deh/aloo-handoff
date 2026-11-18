@@ -13,6 +13,8 @@ function readPcm(input){
   if(!format||format.length<16||!data||format.readUInt16LE(0)!==1||format.readUInt16LE(2)!==1||format.readUInt16LE(14)!==16)throw new Error('fixture_requires_mono_pcm16');
   return {format,data,rate:format.readUInt32LE(4)};
 }
+/** Known synthetic source only; caller keeps returned samples in test memory. */
+export function readSpeechFixture(input){const {data,rate}=readPcm(input);return {rate,samples:Array.from({length:data.length/2},(_,index)=>data.readInt16LE(index*2)/32768)};}
 function writePcm(output,format,pcm){
   const header=Buffer.alloc(44);
   header.write('RIFF');header.writeUInt32LE(pcm.length+36,4);header.write('WAVEfmt ',8);header.writeUInt32LE(16,16);format.copy(header,20,0,16);header.write('data',36);header.writeUInt32LE(pcm.length,40);
