@@ -96,7 +96,8 @@ for (const input of ['pointer','Enter'] as const) test(`closing with ${input} ke
   await expect(wait).toHaveAttribute('lang','ar');await expect(wait).toBeVisible();
   await expect(page.getByTestId('source-b')).toBeVisible();
   await expect(button).toHaveAttribute('aria-disabled','false');
-  await expect(button).toHaveCSS('background-color','rgb(62, 200, 255)');
+  // After release the control returns to its resting tint while the translation is pending.
+  await expect(button).toHaveCSS('background-color','rgb(29, 37, 47)');
   fixture.translate('ar','','ممكن نتقابل بعد الصلاة؟','en',2);
   await expect(page.getByTestId('listener-translation')).toHaveText('ممكن نتقابل بعد الصلاة؟');
 });

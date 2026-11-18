@@ -40,7 +40,7 @@ test('each Settings choice changes only itself and survives a reload', async ({ 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, nofollow');
-  await expect(page.locator('.settings-version')).toHaveText(/^Version 1\.1 · \S+$/);
+  await expect(page.locator('.settings-version')).toHaveText(/^Version 1\.2 · \S+$/);
 
   const group = (name: string) => page.getByRole('group', { name, exact: true });
   const pick = async (groupName: string, option: string) => {

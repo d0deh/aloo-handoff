@@ -42,7 +42,7 @@
 }
 .consent [role=alert] { color:var(--danger); font-size:var(--text-sm); }
 .consent > :is(.text-button,button:last-child) { border-radius:var(--radius); color:var(--muted); }
-.consent .start-button { color:var(--bg); background:var(--text); }
+.consent .start-button { color:var(--bg); background:var(--primary); }
 .consent .start-button:disabled { color:var(--muted); background:var(--surface-2); }
 
 .install-control { display:flex; align-items:center; justify-content:center; gap:var(--s2); color:var(--muted); }
@@ -73,7 +73,7 @@
 .setting legend { color:var(--muted); font-size:var(--text-sm); }
 .setting .segmented { grid-template-columns:repeat(var(--count,2),minmax(0,1fr)); border-color:var(--line-strong); background:var(--surface); }
 .setting .segmented button { min-block-size:var(--touch); padding-inline:var(--s1); white-space:nowrap; font-variant-numeric:tabular-nums; }
-.setting .segmented button[aria-pressed=true] { color:var(--text); background:var(--surface-2); outline:1px solid var(--line-strong); }
+.setting .segmented button[aria-pressed=true] { color:var(--bg); background:var(--primary); }
 .setting .segmented button:disabled { color:var(--muted); opacity:.5; }
 .settings h2 { margin-block:var(--s8) var(--s4); }
 .settings-actions { margin-block:var(--s6) var(--s8); }
@@ -128,7 +128,7 @@
 .error-page > .brand-wordmark { margin-block-end:var(--s6); }
 .error-page > .icon { color:var(--muted); }
 .error-page p { font-size:var(--text-md); color:var(--muted); }
-.error-page .start-button,.debug .recovery-action { background:var(--text); color:var(--bg); }
+.error-page .start-button,.debug .recovery-action { background:var(--primary); color:var(--bg); }
 .error-page .start-button:disabled { color:var(--muted); background:var(--surface-2); }
 .error-page input { inline-size:100%; min-inline-size:0; min-block-size:var(--touch); padding:var(--s3); border:1px solid var(--line-strong); border-radius:var(--radius); background:var(--surface); }
 .error-page [role=alert] { color:var(--danger); }

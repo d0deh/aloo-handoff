@@ -63,22 +63,27 @@ test('Home defaults to Gemini with Arabic and English and provider choice lives 
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}').provider, SETTINGS_STORAGE_KEY)).toBe('openai');
 });
 
-test('theme follows system until a saved choice overrides first paint',async({page,blockedNetwork})=>{
-  await page.emulateMedia({colorScheme:'dark'});
+test('theme starts dark, follows the system only when chosen, and a saved choice sets first paint',async({page,blockedNetwork})=>{
+  await page.emulateMedia({colorScheme:'light'});
   await page.goto('/');
   const root=page.locator('html');
+  // Dark is the default on a first visit, even on a phone set to light.
   await expect(root).toHaveAttribute('data-theme','dark');
-  await page.emulateMedia({colorScheme:'light'});
-  await expect(root).toHaveAttribute('data-theme','light');
   const trigger=page.getByRole('button',{name:'المظهر',exact:true});
   await trigger.click();
-  await page.getByRole('button',{name:'داكن',exact:true}).click();
+  await page.getByRole('button',{name:'حسب النظام',exact:true}).click();
   await expect(trigger).toBeFocused();
+  await expect(root).toHaveAttribute('data-theme','light');
+  await page.emulateMedia({colorScheme:'dark'});
   await expect(root).toHaveAttribute('data-theme','dark');
+  await trigger.click();
+  await page.getByRole('button',{name:'فاتح',exact:true}).click();
+  await expect(trigger).toBeFocused();
+  await expect(root).toHaveAttribute('data-theme','light');
   await page.route('**/_next/static/chunks/*.js',route=>route.abort());
   await page.reload();
-  await expect(root).toHaveAttribute('data-theme','dark');
-  await expect(root).toHaveCSS('background-color','rgb(10, 11, 13)');
+  await expect(root).toHaveAttribute('data-theme','light');
+  await expect(root).toHaveCSS('background-color','rgb(241, 242, 244)');
   expect(blockedNetwork).toEqual([]);
 });
 

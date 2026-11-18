@@ -296,7 +296,7 @@ export default function Home(){
 
       {homeError&&<p className="home-error" role="alert">{errorText(homeError,t)}</p>}
       {providerUnavailable&&<div id="provider-unavailable" className="provider-notice" role="alert"><p className="home-error">{t.unavailable(providerNames[settings.provider])}</p><Link className="recovery-action" href="/settings">{t.changeProvider}</Link></div>}
-      <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="play"/></button>
+      <button ref={startButton} className="start-button home-start" disabled={access==='loading'||openingScreen||!providerAvailable} aria-busy={access==='loading'||openingScreen} aria-haspopup={access==='required'?'dialog':undefined} aria-describedby={providerUnavailable?'provider-unavailable':undefined} onClick={event=>start(event.currentTarget)}>{openingScreen?t.connecting:t.start}<Icon name="mic"/></button>
     </div>
     <footer inert={gateOpen}>{!gateOpen&&<InstallControl locale={locale}/>}<Link href="/privacy">{t.privacy}</Link><Link href="/terms">{locale==='ar'?'الشروط':'Terms'}</Link></footer>
     {picker&&<LanguagePicker locale={locale} side={picker} provider={settings.provider} value={settings[picker]} label={picker==='a'?t.languageA:t.languageB} onChange={selectLanguage} onClose={()=>setPicker(null)}/>}

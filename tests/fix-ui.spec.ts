@@ -69,15 +69,16 @@ test('Auto landscape keeps a full translated line clear of its status pill',asyn
   expect(size.viewport).toBeGreaterThanOrEqual(size.line);
 });
 
-test('Start inverts the page colors with a solid fill in each theme',async({page})=>{
-  await installFixture(page);await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});await page.goto('/');
+test('Start is a solid primary fill with page-coloured lettering in each theme',async({page})=>{
+  await installFixture(page);await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   const button=page.locator('.home-start');await expect(button).toBeEnabled();
   const colors=()=>button.evaluate(element=>{const style=getComputedStyle(element),pageStyle=getComputedStyle(document.body);return {fill:style.backgroundColor,image:style.backgroundImage,text:style.color,pageFill:getComputedStyle(document.documentElement).backgroundColor,pageText:pageStyle.color};});
   const dark=await colors();
-  await page.emulateMedia({colorScheme:'light'});
-  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+  await page.evaluate(()=>localStorage.setItem('alo.theme','light'));await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme','light');await expect(button).toBeEnabled();
   const light=await colors();
-  for(const theme of [dark,light])expect(theme).toMatchObject({image:'none',fill:theme.pageText,text:theme.pageFill});
+  for(const theme of [dark,light]){expect(theme).toMatchObject({image:'none',text:theme.pageFill});expect(theme.fill).not.toBe(theme.pageFill);}
   expect(light.fill).not.toBe(dark.fill);
   await page.screenshot({path:'test-results/fix-home-light.png',animations:'disabled'});
 });

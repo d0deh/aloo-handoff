@@ -28,6 +28,8 @@ it.each(colorBlocks)('keeps text and voice labels AA in %s',(_theme,block)=>{
       expect(contrast(color(foreground),color(background)),`${foreground}/${background}`).toBeGreaterThanOrEqual(4.5);
     }
   }
+  // Text also sits on each person's soft tint.
+  for(const background of ['tint-a','tint-b']) for(const foreground of ['text','muted']) expect(contrast(color(foreground),color(background)),`${foreground}/${background}`).toBeGreaterThanOrEqual(4.5);
 });
 
 it('keeps both voice fills AA with their dark text',()=>{

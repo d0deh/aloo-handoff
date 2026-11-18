@@ -355,3 +355,9 @@ Needs the owner:
 ## 2026-11-17 — Version 1.1: sound choices (reviewer)
 
 - From the voice research (`reports/Natural voice for Aloo translation.md`): Settings › Sound adds "Even out volume" (On keeps the −18 dBFS leveller and tanh soft clipper; Off plays Gemini, Saudi and OpenAI-translate replies as received) and "GPT Voice speaker" (Gleam, or Marin with a warm, unhurried delivery line in English and Gulf Arabic that keeps the translation-only rule). The server accepts only `gleam` or `marin`. Defaults are unchanged. Restore default timing leaves these alone. Fixture-tested only; no listening or live provider check yet.
+
+## 2026-11-18 — Version 1.2: calm colour redesign and Astra's fixes (reviewer)
+
+- Astra's fixes (commit 154c5c9): an expired passcode reopens the passcode form, the microphone processor can be retried on Resume, GPT Voice sends the mic track directly and pauses when the provider closes, a reported output language holds for the whole turn, late wake locks are released, Settings keeps the previous choice when storage cannot be read, credentialed provider requests do not follow redirects.
+- Redesign, approved by the user from a full-size mockup after rejecting a plain white build and a washed-out grey one: each person keeps a soft gold or sky tint on their language field, talk control and translation card; a talk control fills with full colour while listening; the spoken words sit large in the middle of the thread; dark is the first-visit default, with Light and System in the theme sheet; no pure white or black. `brand.test.ts` now also checks text and muted text on both tints.
+- Six browser tests that encoded the old colours, the listening ring and the system-theme default were updated to the new design. Fixture-only browser runs; no paid provider calls; not yet checked on a real phone.

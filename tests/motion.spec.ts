@@ -20,7 +20,7 @@ type MotionProbe = {
   rafIntervals: number[];
   suppressedRaf: number;
   transitions: number;
-  feedback: { pointer: string; ringVisible: boolean; firstRafMs: number }[];
+  feedback: { pointer: string; fillChanged: boolean; firstRafMs: number }[];
   pointerTargets: string[];
 };
 declare global { interface Window { __aloMotionProbe: MotionProbe } }
@@ -47,10 +47,11 @@ async function instrument(page: Page, suppressMeter = false) {
       if (event instanceof PointerEvent) {
         const button = event.target.closest('button')!;
         const at = performance.now();
-        // The solid fill does not change; capture adds an outline on the first frame.
+        const resting = getComputedStyle(button).backgroundColor;
+        // Capture fills the plain control with the speaker's colour on the first frame.
         requestAnimationFrame(() => {
           const style=getComputedStyle(button);
-          probe.feedback.push({ pointer: event.pointerType, ringVisible:style.outlineStyle==='solid'&&parseFloat(style.outlineWidth)>=3, firstRafMs: performance.now() - at });
+          probe.feedback.push({ pointer: event.pointerType, fillChanged:style.backgroundColor!==resting, firstRafMs: performance.now() - at });
         });
       }
     };
@@ -268,7 +269,7 @@ test('mouse and touch begin signature feedback by the first RAF without deferrin
   await ready(page);
   const probe = await page.evaluate(() => window.__aloMotionProbe);
   expect(probe.feedback.map(feedback => feedback.pointer)).toEqual(['mouse', 'touch']);
-  for (const feedback of probe.feedback) expect(feedback.ringVisible).toBe(true);
+  for (const feedback of probe.feedback) expect(feedback.fillChanged).toBe(true);
   expect(probe.presses).toHaveLength(2);
   expect(probe.presses.every(press => press.sameEvent)).toBe(true);
   probe.presses.forEach((press, index) => expect(press.workletMs).toBeLessThanOrEqual(probe.feedback[index].firstRafMs));

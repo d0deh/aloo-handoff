@@ -10,8 +10,9 @@ export type ThemePreference=typeof modes[number];
 function readPreference():ThemePreference {
   try {
     const value=localStorage.getItem(THEME_STORAGE_KEY);
-    return value==='dark'||value==='light'?value:'system';
-  }catch{return 'system';}
+    // Dark is the default; System follows the phone only when chosen.
+    return value==='system'||value==='light'?value:'dark';
+  }catch{return 'dark';}
 }
 
 function apply(preference:ThemePreference){
