@@ -1,0 +1,5 @@
+# Differential review audit
+
+Audited full-capture validation, exact-byte inheritance and native segment coverage. One integrity gap was found: the final coverage checker initially rehashed images but did not revalidate fresh manifests/receipts/source snapshots after inspection. The scratch-only repair reruns `validate_evidence` with the recorded run ID, capture window and snapshot paths, then requires exact equality with the original validation record. Three focused regressions passed, including changed metadata with unchanged image hashes.
+
+No remaining material issue found in the audited paths. Fresh generation still validates all 4,438 images before deduplication; only encoded-file SHA256 matches inherit a named completed prior review. New images require every native-scale segment, no pixel gaps, complete named sheet review and final hashes. This verifies evidence integrity and declared coverage, not the truth of visual judgments or physical-phone behavior. All ten helper regressions passed together in 22.308s; compilation passed. The full test output is verification.log. No final capture or visual completion is claimed.

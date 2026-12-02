@@ -1,0 +1,69 @@
+# Part 2 draft (not yet applied)
+
+Files to copy after the Part 1 commit boundary:
+
+- src/core/conversation.ts
+- src/browser/session.ts
+- src/server/session.ts
+- src/server/access.ts
+- src/app/api/session/route.ts
+- tests/conversation.test.ts
+- tests/browser-session.test.ts
+- tests/session.test.ts
+- tests/access.test.ts
+
+Root integration: `getCredentials: (side?) => requestCredentials(settings, side)`.
+Hold buttons may be activated in Hold mode in ready, translating, or speaking;
+they remain blocked during listening, connecting, paused, error, and ended.
+No provider or browser-audio implementation changes are required by this draft.
+
+Hold takeover gates capture, synchronously stops playback/clears its queue, ends
+the old local turn, closes the used old connection, and opens capture without
+awaiting credentials. Untouched opposite-direction connections remain usable.
+A used direction is replaced with a fresh one-use credential on the first local
+voiced frame. Quiet taps do not mint. Connection identity and controller epoch
+reject callbacks from closed sessions, including asynchronous late callbacks.
+
+At least the latest 300 ms of pre-voice input stays in a rolling memory buffer. After local
+voice, every frame remains FIFO while credentials/setup complete. Setup has a
+10 s deadline and a 10.5 s PCM buffer cap; failure gates capture and cleans up.
+Release still waits 250 ms and flushes the partial worklet buffer. If it happens
+before setup, input flushes before endInput; Gemini's existing paced 1.6 s tail
+remains unchanged. The response window is not spent during network setup.
+
+After native drain, Hold becomes ready after 350 ms. This is permission to take
+over, not a false server-completion assertion: the prior turn stays attached, so
+late continuation can update/play in that same exchange. A deliberate next
+press closes the old connection before a new local turn is opened. Auto keeps
+its existing 3 s fallback and 800 ms quarantine. Both modes retain all cost guards.
+
+`POST /api/session` accepts optional `side: 'a' | 'b'`: a returns only `toB`, b
+returns only `toA`. Omission keeps the pair response. Authentication precedes
+body parsing. The existing atomic mint and daily stores charge actual credential
+count (one for replacement, two for initial pair); Gemini tokens keep `uses: 1`.
+
+Tradeoff: repeated same-direction speech incurs one additional credential mint
+and setup delay; captured audio is buffered rather than clipped. A new pair's
+first two opposite-direction turns use the already-open sockets. Reconnection
+does not guarantee shorter provider translation latency; live timing must prove
+capture/readiness results. Provider audio billing still applies to audio already
+processed, even if playback was interrupted.
+
+Official documentation consulted:
+
+- https://aistudio.google.com/docs/live-api/live-translate — continuous interpreter
+  model, not an ordinary turn-based agent; no translation-specific reliable
+  per-utterance cancellation/attribution contract.
+- https://aistudio.google.com/api-reference/live#BidiGenerateContentServerContent —
+  general completion/interruption signals, independent transcription ordering,
+  and no stable per-utterance ID for the translated audio stream.
+- https://aistudio.google.com/docs/live-api/ephemeral-tokens — one-use tokens and
+  new-session lifetime; fresh connections need fresh credentials.
+- https://aistudio.google.com/docs/live-api/session-management — resumption keeps
+  prior state and therefore is not a clean attribution boundary.
+- https://aistudio.google.com/docs/pricing#gemini-3.5-live-translate-preview —
+  audio-token pricing; no separate connection-minute price listed.
+
+Scratch validation: 158 focused unit tests (seven files), strict TypeScript on
+changed files/dependencies, and scoped ESLint pass. The unit setup prohibits
+external network. No provider calls, deployment, or repo source edits occurred.

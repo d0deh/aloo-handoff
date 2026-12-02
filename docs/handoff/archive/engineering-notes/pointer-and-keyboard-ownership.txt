@@ -1,0 +1,26 @@
+# M3 speaker patch
+
+Prepared outside the checkout as requested. No repository source, provider connection, deployment, or commit was changed.
+
+Apply `speaker-fixes.patch` from `C:/Users/Admin/Desktop/tarjimak` after M2 is committed. `git apply --check` passed against that checkout on 2026-11-13. The patch changes exactly:
+
+- `src/app/conversation-view.tsx`
+- `src/core/panel-copy.ts`
+- `tests/e2e.spec.ts`
+- `tests/localization.test.ts`
+
+The component starts hold synchronously before attempting pointer capture. It tracks the owning pointer or keyboard key; other pointers cannot end it. Release, cancel, lost capture, button blur, pointer leave, and a captured pointer moving beyond the button's rotated screen bounds all release the hold. Existing controller release-tail behavior stays in the controller.
+
+Talk accessible names use the same state-dependent text as the visible label. Each of the ten localized processing notices uses one `{provider}` placeholder; the selected OpenAI or Google Gemini brand is isolated with `bdi dir="ltr"`. Existing Arabic/Mandarin compatibility assertions are updated.
+
+Validation in the isolated `project/` copy:
+
+- Production build passed using `npm run build -- --webpack`. Standard Turbopack cannot resolve this copy's dependency junction outside its isolated filesystem root; no production config was changed. Parent should run the normal build after applying.
+- Lint and complete TypeScript checks passed.
+- All nine new focused browser cases and two existing conversation compatibility cases passed. One initial new test released before a fixture frame existed; it now waits for actual sent audio and rendered captions before release, and passed on rerun.
+- Existing motion suite: five passed; explicit historical baseline-generation test skipped. Same-event input, baseline worklet timing, capture/playback continuity, mouse/touch feedback, meter behavior and reduced motion passed.
+- Unit results are in `test-final.log`. The first isolated full run lacked its read-only `docs/live-check.md` fixture; copying that existing fixture fixed the isolated setup. No test expectation was relaxed.
+
+No helper or tag line was removed. The provider alternative in the notice was replaced by the provider actually in use; talk accessibility labels no longer add a language suffix or claim an inactive hold action.
+
+`original/` contains the four unmodified source snapshots; `project/` contains the isolated tested result; `source-files.json` records hashes. Only the patch's four files should be integrated. The isolated Playwright port-3013 config, logs, generated assets and dependency junction are not part of the patch. Desktop Chromium fixtures do not verify physical phones or live translation quality.

@@ -1,0 +1,15 @@
+# Scratch fix ready for Part 3 integration
+
+Only apply `part3-first-packet.patch` after parent authorizes Part 3. It touches core conversation and its unit tests, nothing in the app/UI or live harness. Main source was never changed in this preparation.
+
+- Each Hold turn marks release requested once, preventing overlapping first-flush requests.
+- If no voice has arrived yet, flush pending capture before deciding silence. An actual silent result cancels without provider audio, synthetic padding or replacement credentials.
+- Real voice retains the existing 250 ms tail measured from physical release, including time spent waiting for the first flush. Capture remains gated before playback; stop-before-capture takeover code is unchanged.
+- Initial and final flush callbacks check turn identity; stale failures cannot fail a later turn. Final flush cleanup also cannot erase a newer turn's timer reference.
+- Replacement connection setup receives exact FIFO onset/middle/partial-tail samples; only real speech mints its singleton.
+
+Validation: all 98 conversation unit tests PASS (84 existing + 14 new) in `fixed-tests.log`. Focused standalone TypeScript check passes. This is fixture/worklet evidence only, no native or provider timing claim.
+
+New checks cover the actual production worklet with an 80 ms pending first packet, fresh/replacement delivery, true silence, 250 ms deadline after delayed acknowledgement, duplicate releases, replacement FIFO, End/Pause, stale resolve/reject after Resume, current sync/async failure, synchronous provider error during flush, and stale final-flush timer cleanup.
+
+The existing BrowserAudio flush deadline is 1 second. A delayed worklet acknowledgement can exceed the 250 ms tail; the controller preserves input until acknowledgement rather than discarding it. It does not extend the tail by another 250 ms after acknowledgement.
